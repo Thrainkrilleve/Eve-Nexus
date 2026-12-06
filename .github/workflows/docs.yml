@@ -1,0 +1,64 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Builds the docs site with MkDocs and uploads it to Read the Docs.
+# Every branch, tag and pull request becomes its own Read the Docs version.
+# Without the READTHEDOCS_TOKEN secret (forks, Dependabot)
+# the site is still built, so broken links fail here, but nothing is uploaded.
+
+name: Docs
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: docs-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  docs:
+    name: Docs site
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    env:
+      HAS_RTD_TOKEN: ${{ secrets.READTHEDOCS_TOKEN != '' }}
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Install MkDocs (hash-pinned)
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/docs-venv"
+          "$RUNNER_TEMP/docs-venv/bin/pip" install --quiet --require-hashes --no-deps -r docs/site/requirements.txt
+
+      - name: Build the site
+        run: |
+          "$RUNNER_TEMP/docs-venv/bin/mkdocs" build --strict
+
+      - name: Upload to Read the Docs
+        if: ${{ env.HAS_RTD_TOKEN == 'true' }}
+        uses: readthedocs/upload-action@80f3c6547919b97858e61ffbe3a4990a25959f9a # v1
+        with:
+          token: ${{ secrets.READTHEDOCS_TOKEN }}
+          project-slug: eve-nexus
+          html: _build/html

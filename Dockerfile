@@ -6,7 +6,7 @@
 #   docker compose build      (or: docker build -t eve-nexus .)
 
 # 1. Web UI (embedded into the binary by rust-embed, so it must exist before step 2).
-FROM node:26-bookworm-slim AS web
+FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -14,7 +14,7 @@ COPY web/ ./
 RUN npm run build
 
 # 2. Server. Migrations are compiled in, too.
-FROM rust:1.100-slim-bookworm AS server
+FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea254483aebf9e93fbac6f3bc AS server
 # OpenSSL for webauthn-rs (passkeys and security keys, admin MFA).
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pkg-config libssl-dev \
@@ -33,7 +33,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
 #    webauthn-rs (admin MFA). Nothing else.
 #    bookworm-slim lags the security archive, so upgrade before installing anything.
 #    That picks up the fixed libpam, zlib, and zstd packages.
-FROM debian:bookworm-slim
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates libssl3 \

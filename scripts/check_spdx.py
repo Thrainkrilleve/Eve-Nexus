@@ -58,6 +58,7 @@ SKIP_DIRS = {
     "dist",
     "target",
     "web/dist",
+    "_build",
 }
 
 STYLE = {

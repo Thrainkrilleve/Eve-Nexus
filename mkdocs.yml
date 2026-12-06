@@ -1,0 +1,83 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Docs site published to Read the Docs by .github/workflows/docs.yml.
+# Build locally:
+#   uv venv <dir> && uv pip install -p <dir> --require-hashes -r docs/site/requirements.txt
+#   <dir>/bin/mkdocs serve   (keep <dir> outside the repo)
+site_name: EVE Nexus
+site_description: Self-hosted auth and member management for EVE Online alliances and corporations.
+repo_url: https://github.com/Thrainkrilleve/Eve-Nexus
+edit_uri: blob/main/docs/
+docs_dir: docs
+site_dir: _build/html
+strict: true
+
+# Build files, not pages.
+exclude_docs: |
+  /site/
+
+theme:
+  name: material
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      toggle:
+        icon: material/brightness-7
+        name: Switch to dark mode
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      toggle:
+        icon: material/brightness-4
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - tables
+  - toc:
+      permalink: true
+      # GitHub-style anchors, so links between wiki pages work on GitHub and here.
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.highlight
+  - pymdownx.superfences
+
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
+nav:
+  - Home: index.md
+  - Running Nexus:
+      - Overview: wiki/Home.md
+      - Requirements: wiki/Requirements.md
+      - Installation: wiki/Installation.md
+      - Configuration: wiki/Configuration.md
+      - Operations: wiki/Operations.md
+      - Troubleshooting: wiki/Troubleshooting.md
+      - Getting help: wiki/Getting-Help.md
+      - Development: wiki/Development.md
+  - Security:
+      - Threat model: security/threat-model.md
+      - Incident runbook: security/incident-runbook.md
+      - CI security checks: security/ci.md
+  - Design:
+      - Coalition structure: design/coalition-structure.md
+      - Character and user management: design/character-and-user-management.md
+      - OIDC provider: design/oidc-provider.md
+      - Admin MFA: design/admin-mfa.md
+      - IT operations: design/it-operations.md
+      - Redesign concepts: design/redesign-concepts.md
+      - Visual direction: design/visual-direction-options.md
+  - Decisions:
+      - "0001: Multi-tenancy": decisions/0001-multi-tenancy.md
+  - Roadmap: ROADMAP.md
