@@ -1,0 +1,400 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: EVE Nexus CI
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+
+# Read-only token: CI only needs to check out the code.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the older run.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+
+# Runs on GitHub-hosted ubuntu-latest until the repository variable CI_RUNS_ON is
+# set to ["self-hosted","linux","x64","nexus"]. See docs/security/ci.md.
+# A self-hosted runner never takes a pull request from a fork.
+
+jobs:
+  # 0. First-party sources carry the AGPL SPDX header. Always runs: it is cheap,
+  # and a docs-only change can still add a source file.
+  spdx:
+    name: SPDX headers
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Require SPDX license headers
+        run: python3 scripts/check_spdx.py
+
+  # 1. Type-check and build the React frontend
+  frontend:
+    name: Frontend (React + TypeScript)
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout can't fetch
+      # (it creates a SHA-1 repository), so check out with plain git instead.
+      - name: Check out (SHA-256 repository)
+        working-directory: .
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Decide whether this job has work
+        id: scope
+        working-directory: .
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SCOPE_JOB: app
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job "${SCOPE_JOB}"
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No web inputs in this diff. The check stays green."
+          fi
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.scope.outputs.run == 'true'
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        if: steps.scope.outputs.run == 'true'
+        run: npm ci
+
+      - name: Audit npm dependencies
+        if: steps.scope.outputs.run == 'true'
+        run: npm audit --audit-level=high
+
+      - name: Type-check and build
+        if: steps.scope.outputs.run == 'true'
+        run: npm run build
+
+      - name: Upload web/dist for rust-embed
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: web-dist
+          path: web/dist
+          retention-days: 1
+
+  # 2. Licenses, advisories, duplicate crates, and crate sources. No compile.
+  cargo-deny:
+    name: cargo-deny
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Decide whether this job has work
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SCOPE_JOB: deps
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job "${SCOPE_JOB}"
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No dependency inputs in this diff. The check stays green."
+          fi
+
+      # `cargo deny` shells out to `cargo metadata`. ubuntu-latest has no toolchain.
+      # The self-hosted image already has 1.100.1 under CARGO_HOME. Its /tmp is
+      # noexec, so this action's rustup-init cannot run there.
+      - name: Install Rust toolchain
+        if: steps.scope.outputs.run == 'true' && runner.environment != 'self-hosted'
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: "1.100.1"
+
+      # cargo-deny-action v2 is a Docker action. This runner has no Docker client
+      # and no socket. The binary is the same 0.22.2 musl build that action ships.
+      # On the self-hosted runner the image toolchain is /opt/cargo/bin, which is
+      # not on the job PATH. A later job reuses that directory.
+      - name: Install cargo-deny
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          version=0.22.2
+          archive="cargo-deny-${version}-x86_64-unknown-linux-musl.tar.gz"
+          if [ -d /opt/cargo ]; then
+            cargo_home=/opt/cargo
+          else
+            cargo_home="${CARGO_HOME:-${HOME}/.cargo}"
+          fi
+          bindir="${cargo_home}/bin"
+          mkdir -p "${bindir}"
+          # The cargo volume can lose the rustup proxies. The image still has them.
+          if [ ! -x /opt/cargo/bin/cargo ] && [ -x /opt/cargo-seed/bin/cargo ]; then
+            cp -R /opt/cargo-seed/bin/. /opt/cargo/bin/
+          fi
+          if [ ! -d /opt/rustup/toolchains ] && [ -d /opt/rustup-seed/toolchains ]; then
+            mkdir -p /opt/rustup
+            cp -R /opt/rustup-seed/. /opt/rustup/
+          fi
+          if ! "${bindir}/cargo-deny" --version 2>/dev/null | grep -q "cargo-deny ${version}"; then
+            curl -fsSL -o "${archive}" "https://github.com/EmbarkStudios/cargo-deny/releases/download/${version}/${archive}"
+            echo "9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf  ${archive}" | sha256sum -c -
+            tar -xzf "${archive}" --strip-components=1 -C "${bindir}" "cargo-deny-${version}-x86_64-unknown-linux-musl/cargo-deny"
+            chmod 0755 "${bindir}/cargo-deny"
+            rm -f "${archive}"
+          fi
+          "${bindir}/cargo-deny" --version | grep -q "cargo-deny ${version}"
+          echo "${bindir}" >> "${GITHUB_PATH}"
+          echo "CARGO_HOME=${cargo_home}" >> "${GITHUB_ENV}"
+
+      # Same flags cargo-deny-action used: log level warn, repo Cargo.toml, all features.
+      - name: Run cargo deny
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          if [ -x /opt/cargo/bin/cargo ]; then
+            export PATH="/opt/cargo/bin:${PATH}"
+          fi
+          if ! command -v cargo >/dev/null; then
+            echo "cargo is not on PATH and /opt/cargo/bin/cargo is missing." >&2
+            ls -la /opt/cargo/bin /opt/cargo-seed/bin >&2 || true
+            exit 1
+          fi
+          cargo deny --log-level warn --manifest-path ./Cargo.toml --all-features check
+
+  # 3. Format, lint and test the Rust workspace against Postgres 17
+  rust:
+    name: Backend (Rust + Postgres 17)
+    needs: frontend
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+
+    steps:
+      # This repository uses SHA-256 object IDs, which actions/checkout can't fetch
+      # (it creates a SHA-1 repository), so check out with plain git instead.
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Decide whether this job has work
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          SCOPE_JOB: app
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job "${SCOPE_JOB}"
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No Rust inputs in this diff. The check stays green."
+          fi
+
+      # No `services:` container: that needs a Docker socket, and this runner
+      # has none. Self-hosted jobs use the compose Postgres on the `ci` network
+      # (host `postgres`, not published). GitHub-hosted jobs start their own.
+      - name: Postgres for tests
+        if: steps.scope.outputs.run == 'true'
+        env:
+          SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          set -euo pipefail
+          if [ "${SELF_HOSTED}" = "true" ]; then
+            for _ in $(seq 1 30); do
+              if pg_isready -h postgres -p 5432 -U nexus -d nexus_test; then
+                # The compose database outlives each job. Start from an empty schema so a
+                # migration recorded by another branch can't fail this run.
+                PGPASSWORD=nexus_ci_pass psql -h postgres -U nexus -d nexus_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+                echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@postgres:5432/nexus_test" >> "$GITHUB_ENV"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Postgres service 'postgres' on the ci network did not become ready." >&2
+            exit 1
+          fi
+          if ! command -v docker >/dev/null || [ ! -S /var/run/docker.sock ]; then
+            echo "GitHub-hosted Postgres needs Docker, and this runner has no socket." >&2
+            exit 1
+          fi
+          docker rm -f nexus-ci-pg >/dev/null 2>&1 || true
+          docker run -d --name nexus-ci-pg --rm \
+            -e POSTGRES_USER=nexus \
+            -e POSTGRES_PASSWORD=nexus_ci_pass \
+            -e POSTGRES_DB=nexus_test \
+            -p 127.0.0.1:5432:5432 \
+            postgres:17.12-alpine
+          for _ in $(seq 1 30); do
+            if docker exec nexus-ci-pg pg_isready -U nexus -d nexus_test; then
+              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Postgres did not become ready" >&2
+          exit 1
+
+      - name: Download web/dist for rust-embed
+        if: steps.scope.outputs.run == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: web-dist
+          path: web/dist
+
+      # The image already has 1.100.1, rustfmt and clippy. dtolnay/rust-toolchain
+      # installs rustup via /tmp, and this runner's /tmp is noexec.
+      - name: Use image Rust toolchain
+        if: steps.scope.outputs.run == 'true' && runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          if [ ! -x /opt/cargo/bin/cargo ] && [ -x /opt/cargo-seed/bin/cargo ]; then
+            mkdir -p /opt/cargo/bin
+            cp -R /opt/cargo-seed/bin/. /opt/cargo/bin/
+          fi
+          if [ ! -d /opt/rustup/toolchains ] && [ -d /opt/rustup-seed/toolchains ]; then
+            mkdir -p /opt/rustup
+            cp -R /opt/rustup-seed/. /opt/rustup/
+          fi
+          if [ ! -x /opt/cargo/bin/cargo ] || [ ! -x /opt/cargo/bin/rustc ]; then
+            echo "The runner image toolchain is missing under /opt/cargo/bin." >&2
+            ls -la /opt/cargo/bin /opt/cargo-seed/bin >&2 || true
+            exit 1
+          fi
+          echo "/opt/cargo/bin" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=/opt/cargo" >> "$GITHUB_ENV"
+          echo "RUSTUP_HOME=/opt/rustup" >> "$GITHUB_ENV"
+
+      # Pinned at 1.100.1, the same toolchain as docker/ci-runner. Do not go below 1.94.
+      - name: Install Rust toolchain
+        if: steps.scope.outputs.run == 'true' && runner.environment != 'self-hosted'
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: "1.100.1"
+          components: rustfmt, clippy
+
+      - name: Require Rust 1.94 or newer
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          ver=$(rustc --version | awk '{print $2}')
+          major=${ver%%.*}
+          minor=${ver#*.}
+          minor=${minor%%.*}
+          if [ "$major" -lt 1 ] || { [ "$major" -eq 1 ] && [ "$minor" -lt 94 ]; }; then
+            echo "Rust ${ver} is older than 1.94" >&2
+            exit 1
+          fi
+          echo "Rust ${ver} (>= 1.94)"
+
+      - name: Cache Cargo dependencies
+        if: steps.scope.outputs.run == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Check formatting
+        if: steps.scope.outputs.run == 'true'
+        run: cargo fmt --all -- --check
+
+      - name: Clippy lints
+        if: steps.scope.outputs.run == 'true'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      # `cargo test` builds the whole workspace, so no separate build step is needed.
+      - name: Run tests
+        if: steps.scope.outputs.run == 'true'
+        run: cargo test --workspace

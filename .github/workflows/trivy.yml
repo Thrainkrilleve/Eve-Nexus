@@ -1,0 +1,109 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Trivy
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "40 4 * * *"
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: trivy-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  trivy:
+    name: trivy
+    # Filesystem scan: lockfiles, Dockerfiles and the tree. No image build and no
+    # Docker socket, so the self-hosted runner stays off the host engine.
+    # Fork pull requests never reach that runner.
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      # Push to main and the nightly run always scan. A pull request scans only
+      # when dependencies or Dockerfiles changed; otherwise the check stays green.
+      - name: Decide whether this job has work
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job docker
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No dependency or Docker inputs in this pull request. The check stays green."
+          fi
+
+      # The trivy-action image runs through Docker. This job uses the CLI so a
+      # self-hosted runner does not need a daemon. It does not see apt packages
+      # that exist only inside a built image; the release workflow still builds
+      # that image on GitHub-hosted runners.
+      - name: Install Trivy
+        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          version=0.77.0
+          archive="trivy_${version}_Linux-64bit.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/aquasecurity/trivy/releases/download/v${version}/${archive}"
+          echo "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6  ${archive}" | sha256sum -c -
+          tar -xzf "$archive" trivy
+          mkdir -p "$HOME/.local/bin"
+          install -m 0755 trivy "$HOME/.local/bin/trivy"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      # Do not pass --cache-dir. The self-hosted runner sets TRIVY_CACHE_DIR to
+      # a persistent directory; overriding it puts the DB back on the 1 GB home tmpfs.
+      - name: Scan the repository
+        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        run: trivy fs --scanners vuln --severity CRITICAL,HIGH --ignore-unfixed --exit-code 1 --format sarif --output trivy-results.sarif .
+
+      # Code scanning may not be enabled on the repository (it is paid on private ones).
+      # continue-on-error keeps that missing feature from failing the job.
+      # A fixable CRITICAL or HIGH finding still fails the scan step above.
+      - name: Upload SARIF
+        if: always() && hashFiles('trivy-results.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: trivy-results.sarif
+          category: trivy

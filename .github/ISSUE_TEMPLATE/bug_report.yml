@@ -1,0 +1,33 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Bug report
+description: Something in EVE Nexus is broken
+body:
+  - type: markdown
+    attributes:
+      value: |
+        If this is a security vulnerability, stop. Do not file it here.
+        Follow SECURITY.md (GitHub private vulnerability reporting once this
+        repository is public, or the email address in that file).
+  - type: checkboxes
+    id: not-security
+    attributes:
+      label: Confirm
+      options:
+        - label: This is not a security vulnerability
+          required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what you saw instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Release, image tag, or commit. `main` is fine.
+    validations:
+      required: true

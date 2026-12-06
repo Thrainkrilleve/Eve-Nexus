@@ -1,0 +1,74 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: OpenSSF Scorecard
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "20 5 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scorecard-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scorecard:
+    name: OpenSSF Scorecard
+    # Scorecard's GraphQL ListCommits query is rejected on a private repository (a fork)
+    # when the job uses the default GITHUB_TOKEN ("Resource not accessible by
+    # integration"). This job turns on by itself when the repository is made
+    # public. A read-only fine-grained PAT stored as SCORECARD_TOKEN is passed
+    # as repo_token when it is set. A job condition cannot read secrets (the
+    # workflow file is rejected), so that token does not start this job while
+    # the repository is private; delete this condition to run it there.
+    # Stays on GitHub-hosted runners. This job is off while the repository is
+    # private, and docs/security/ci.md says to remove the self-hosted runner
+    # before the repository is made public.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+      id-token: write
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Run Scorecard
+        uses: ossf/scorecard-action@23f22cd43608bae7a1f1fa2603d7314dee9538a5 # v2.6.0
+        with:
+          results_file: results.sarif
+          results_format: sarif
+          # Publish only for a public repository. A private run, even with
+          # SCORECARD_TOKEN, must not send the score to the public API.
+          publish_results: ${{ github.event.repository.private == false }}
+          # Prefer the fine-grained PAT when it is set. The default token is
+          # enough once the repository is public.
+          repo_token: ${{ secrets.SCORECARD_TOKEN || github.token }}
+
+      - name: Upload SARIF
+        if: always() && hashFiles('results.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif
+          category: scorecard

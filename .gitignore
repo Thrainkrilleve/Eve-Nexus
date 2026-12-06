@@ -1,0 +1,24 @@
+# Rust
+/target/
+
+# Web
+/web/node_modules/
+/web/dist/
+
+# Local secrets and env
+.env
+.env.*
+!.env.example
+
+# Self-hosted runner caches (bind-mounted; may be large)
+/docker/ci-runner/data/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# TypeScript incremental build info
+*.tsbuildinfo

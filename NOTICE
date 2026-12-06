@@ -1,0 +1,28 @@
+EVE Nexus
+Copyright (C) 2026 Thrainkrilleve
+
+This program is licensed under the GNU Affero General Public License, version 3
+only (SPDX: AGPL-3.0-only). The full license is in the LICENSE file. There is
+no option to use a later version of the license.
+
+EVE Nexus is network server software. Section 13 of the GNU AGPL requires that
+anyone who modifies the program and lets users interact with that modified
+version over a network also offer those users the corresponding source. The
+web interface shows a Source link. Set SOURCE_URL to the repository for the
+version you run. When SOURCE_URL is unset, the link is:
+
+    https://github.com/Thrainkrilleve/Eve-Nexus
+
+EVE Online
+
+CCP's Developer License Agreement requires a proprietary notice substantially
+as follows:
+
+    © 2014 CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all
+    related logos and images are trademarks or registered trademarks of
+    CCP hf.
+
+EVE Online and the EVE logo are registered trademarks of CCP hf. All rights
+reserved. This material is used with limited permission of CCP hf. EVE Nexus
+is not affiliated with, sponsored by, or endorsed by CCP. CCP is not
+responsible for this software.

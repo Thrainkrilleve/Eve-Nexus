@@ -1,0 +1,252 @@
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { useEffect, useState } from "react";
+import { NavLink, Outlet } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Clock, LogOut, Search } from "lucide-react";
+import { CommandPalette } from "./CommandPalette";
+import { LIVE_NAV_SECTIONS } from "../nav";
+import { hasPermission, useMe } from "../lib/me";
+import { useAllianceAccent } from "../lib/palette";
+import { SignInShowcase } from "./SignInShowcase";
+import { apiSend } from "../lib/api";
+import { SourceLink } from "./SourceLink";
+import { MfaNag } from "./StepUp";
+
+export function AppShell() {
+  const { state } = useMe();
+  const me = state.status === "ready" ? state.me : null;
+  const main = me ? (me.characters.find((c) => c.is_main) ?? me.characters[0]) : undefined;
+  useAllianceAccent(main?.alliance_id, main?.corporation_id);
+
+  const [collapsed, setCollapsed] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [utcTime, setUtcTime] = useState(() => new Date().toISOString().slice(11, 19));
+
+  useEffect(() => {
+    const timer = setInterval(() => setUtcTime(new Date().toISOString().slice(11, 19)), 1000);
+    return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setCmdOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  const sections = LIVE_NAV_SECTIONS.map((s) => ({
+    ...s,
+    items: s.items.filter((i) => hasPermission(me, i.permission)),
+  })).filter((s) => s.items.length > 0);
+
+  if (state.status === "signed_out") {
+    return <SignInShowcase ssoCancelled={new URLSearchParams(window.location.search).get("sso_error") === "cancelled"} />;
+  }
+
+  return (
+    <div className={`flex h-screen flex-col overflow-hidden bg-canvas ${compact ? "density-compact" : ""}`}>
+      {/* Top 54px Command Bar */}
+      <header className="flex h-[54px] shrink-0 items-center justify-between border-b border-line bg-rail px-4">
+        <div className="flex items-center gap-3">
+          <div className="grid h-7 w-7 place-items-center rounded-md bg-accent text-xs font-extrabold text-canvas">
+            N
+          </div>
+          <span className="text-sm font-bold tracking-wider text-slate-100">EVE NEXUS</span>
+          <button
+            onClick={() => setCollapsed((c) => !c)}
+            className="ml-2 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+          </button>
+        </div>
+
+        {/* Global Cmd+K Trigger */}
+        {me && (
+          <button
+            onClick={() => setCmdOpen(true)}
+            className="hidden w-80 items-center justify-between rounded-lg border border-line bg-surface px-3 py-1.5 text-xs text-slate-400 hover:border-slate-600 hover:text-slate-200 md:flex"
+          >
+            <span className="flex items-center gap-2">
+              <Search className="h-3.5 w-3.5" />
+              Jump to a page...
+            </span>
+            <kbd className="rounded border border-slate-700 bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">
+              Ctrl+K
+            </kbd>
+          </button>
+        )}
+
+        {/* Right Telemetry Strip */}
+        <div className="flex items-center gap-3">
+          <button
+            onClick={() => setCompact((d) => !d)}
+            className="rounded-md border border-line bg-surface px-2.5 py-1 text-xs font-medium text-slate-300 hover:border-slate-600"
+            title="Toggle table density"
+          >
+            {compact ? "Compact" : "Comfortable"}
+          </button>
+
+          {me && <TokenHealthPill valid={me.token_health.valid_tokens} total={me.token_health.total_characters} />}
+
+          <div className="font-mono-tabular flex items-center gap-1.5 text-xs text-slate-400">
+            <Clock className="h-3.5 w-3.5 text-slate-500" />
+            {utcTime} UTC
+          </div>
+
+          {me && (
+            <button
+              type="button"
+              className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              title="Sign out every other device. This browser stays signed in."
+              onClick={() => void apiSend("POST", "/api/v1/me/sessions/revoke-others")}
+            >
+              Other devices
+            </button>
+          )}
+          {me && (
+            <form method="post" action="/sso/logout">
+              <button
+                type="submit"
+                className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+                title="Sign out"
+                aria-label="Sign out"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
+            </form>
+          )}
+        </div>
+      </header>
+
+      <div className="flex flex-1 overflow-hidden">
+        {/* Collapsible 220px Left Rail */}
+        {me && (
+          <aside
+            className={`shrink-0 overflow-y-auto border-r border-line bg-rail transition-all duration-150 ${
+              collapsed ? "w-14 px-2 py-4" : "w-[220px] px-3 py-4"
+            }`}
+          >
+            {sections.map((section) => (
+              <div key={section.title} className="mb-5">
+                {!collapsed && (
+                  <div className="px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase">
+                    {section.title}
+                  </div>
+                )}
+                <nav className="space-y-0.5" aria-label={section.title}>
+                  {section.items.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <NavLink
+                        key={item.to}
+                        to={item.to}
+                        end={item.to === "/"}
+                        viewTransition
+                        title={collapsed ? item.label : undefined}
+                        aria-label={item.label}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 rounded-md py-1.5 text-[13px] transition-colors ${
+                            collapsed ? "justify-center px-0" : "px-2.5"
+                          } ${
+                            isActive
+                              ? "bg-accent/12 font-semibold text-accent"
+                              : "text-slate-400 hover:bg-raised hover:text-slate-100"
+                          }`
+                        }
+                      >
+                        <Icon className="h-4 w-4 shrink-0" />
+                        {!collapsed && <span className="truncate">{item.label}</span>}
+                      </NavLink>
+                    );
+                  })}
+                </nav>
+              </div>
+            ))}
+          </aside>
+        )}
+
+        {/* Primary Workspace */}
+        <main className="flex-1 overflow-y-auto p-6">
+          {me && <MfaNag />}
+          <SessionGate />
+        </main>
+      </div>
+
+      {me && <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />}
+
+      <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line bg-rail px-4 py-1 text-[10px] text-slate-500">
+        <p className="min-w-0 truncate">
+          EVE Online and the EVE logo are registered trademarks of CCP hf. All rights reserved. Not endorsed by CCP.
+        </p>
+        <SourceLink className="shrink-0 hover:text-slate-300" />
+      </footer>
+    </div>
+  );
+}
+
+function TokenHealthPill({ valid, total }: { valid: number; total: number }) {
+  const attention = total - valid;
+  const healthy = attention === 0;
+  return (
+    <NavLink
+      to="/characters"
+      viewTransition
+      // Stay on the client router. A document prefetch of this href is sent with no
+      // session cookie, and Cloudflare answers that with 503.
+      prefetch="none"
+      discover="none"
+      className={`flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold ${
+        healthy
+          ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-400"
+          : "border-amber-500/40 bg-amber-500/15 text-amber-300"
+      }`}
+    >
+      <span
+        className={`h-2 w-2 rounded-full ${
+          healthy ? "bg-emerald-400 shadow-[0_0_8px_var(--color-ok)]" : "bg-amber-400 shadow-[0_0_8px_var(--color-warn)]"
+        }`}
+      />
+      <span>
+        {healthy
+          ? `${valid}/${total} Alts Synced`
+          : `${attention} Alt${attention === 1 ? "" : "s"} Need${attention === 1 ? "s" : ""} Re-Auth`}
+      </span>
+    </NavLink>
+  );
+}
+
+/** Renders the routed page only once the session is known. */
+function SessionGate() {
+  const { state, reload } = useMe();
+  if (state.status === "loading") {
+    return <div className="text-xs text-slate-500">Loading session…</div>;
+  }
+  if (state.status === "error") {
+    return (
+      <Panel title="Could not reach EVE Nexus">
+        <p className="text-xs text-slate-400">{state.message}</p>
+        <button onClick={reload} className="mt-3 rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600">
+          Retry
+        </button>
+      </Panel>
+    );
+  }
+  return <Outlet />;
+}
+
+function Panel({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="mx-auto mt-16 max-w-md rounded-xl border border-line bg-surface p-6">
+      <h1 className="mb-2 text-lg font-bold text-slate-100">{title}</h1>
+      {children}
+    </div>
+  );
+}

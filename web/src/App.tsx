@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { AppShell } from "./components/AppShell";
+import { Overview } from "./pages/Overview";
+import { Characters } from "./pages/Characters";
+import { SystemHealth } from "./pages/SystemHealth";
+import { AccessControl } from "./pages/AccessControl";
+import { Groups } from "./pages/Groups";
+import { Services } from "./pages/Services";
+import { Home } from "./pages/Home";
+import { Organisation } from "./pages/Organisation";
+import { Pilot } from "./pages/Pilot";
+import { Account } from "./pages/Account";
+import { Members } from "./pages/Members";
+import { Wallets } from "./pages/Wallets";
+import { UserDetail, Users } from "./pages/Users";
+import { AuditLog } from "./pages/AuditLog";
+import { Tunnel } from "./pages/Tunnel";
+import { Emergency } from "./pages/Emergency";
+import { BlacklistPage, ChecksSettings, HrQueue } from "./pages/Checks";
+import { OidcClients } from "./pages/OidcClients";
+import { OidcConsent } from "./pages/OidcConsent";
+import { OidcLogout } from "./pages/OidcLogout";
+import { Security } from "./pages/Security";
+import { StepUpProvider } from "./components/StepUp";
+import { NAV_ITEMS, type NavItem } from "./nav";
+import { MeProvider, hasPermission, useMe } from "./lib/me";
+
+function NotFound() {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-6">
+      <h1 className="text-lg font-bold text-slate-100">Page not found</h1>
+      <p className="mt-1 text-xs text-slate-400">There is no page at this address.</p>
+    </div>
+  );
+}
+
+/** Server-side checks are authoritative; this just avoids rendering pages the user can't use. */
+function Guarded({ item, children }: { item: NavItem; children: React.ReactNode }) {
+  const { state } = useMe();
+  const me = state.status === "ready" ? state.me : null;
+  if (!hasPermission(me, item.permission)) {
+    return (
+      <div className="rounded-xl border border-red-500/30 bg-surface p-6">
+        <h1 className="text-lg font-bold text-slate-100">Access denied</h1>
+        <p className="mt-1 text-xs text-slate-400">
+          {item.permission === "org.lead" ? (
+            "Only leaders of a corporation, alliance or coalition page can open this."
+          ) : item.permission === "superadmin" ? (
+            "Only superadmins can open this."
+          ) : (
+            <>
+              This page requires the <code className="text-red-300">{item.permission}</code> permission.
+            </>
+          )}
+        </p>
+      </div>
+    );
+  }
+  return <>{children}</>;
+}
+
+/** Every live nav item must have a page here (NAV_ITEMS only contains live items). */
+const PAGES: Record<string, React.ReactNode> = {
+  "/": <Overview />,
+  "/home": <Home />,
+  "/characters": <Characters />,
+  "/services": <Services />,
+  "/groups": <Groups />,
+  "/security": <Security />,
+  "/leadership/members": <Members />,
+  "/leadership/wallets": <Wallets />,
+  "/admin/org": <Organisation />,
+  "/admin/users": <Users />,
+  "/admin/audit": <AuditLog />,
+  "/admin/checks": <ChecksSettings />,
+  "/admin/blacklist": <BlacklistPage />,
+  "/hr/queue": <HrQueue />,
+  "/admin/tunnel": <Tunnel />,
+  "/admin/emergency": <Emergency />,
+  "/admin/states": <AccessControl />,
+  "/admin/oidc": <OidcClients />,
+  "/admin/health": <SystemHealth />,
+};
+
+export function App() {
+  return (
+    <MeProvider>
+      <BrowserRouter>
+        <StepUpProvider>
+          <Routes>
+            <Route element={<AppShell />}>
+              {NAV_ITEMS.map((item) => (
+                <Route
+                  key={item.to}
+                  path={item.to}
+                  element={<Guarded item={item}>{PAGES[item.to] ?? <NotFound />}</Guarded>}
+                />
+              ))}
+              {/* Not in the nav: opened from Characters and from member lists. The API decides who may see it. */}
+              <Route path="/pilot/:id" element={<Pilot />} />
+              <Route path="/account/:id" element={<Account />} />
+              <Route path="/oauth/consent" element={<OidcConsent />} />
+              <Route path="/oauth/logout" element={<OidcLogout />} />
+              <Route
+                path="/admin/users/:id"
+                element={
+                  <Guarded item={NAV_ITEMS.find((i) => i.to === "/admin/users")!}>
+                    <UserDetail />
+                  </Guarded>
+                }
+              />
+              <Route path="*" element={<NotFound />} />
+            </Route>
+          </Routes>
+        </StepUpProvider>
+      </BrowserRouter>
+    </MeProvider>
+  );
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Profile concept</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&amp;family=Geist+Mono:wght@400;500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:inherit}a:hover{opacity:0.85}
+</style>
+</helmet>
+<div style="min-height: 860px; box-sizing: border-box; background: {{c.bg}}; color: {{c.text}}; font-family: Geist, sans-serif; font-size: 14px">
+  <header style="border-bottom: 1px solid {{c.border}}">
+    <div style="max-width: 1080px; margin: 0 auto; padding: 0 24px; min-height: 60px; display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+      <span style="font-weight: 700; letter-spacing: -0.02em; font-size: 16px">Nexus</span>
+      <nav aria-label="Primary" style="display: flex; flex-wrap: wrap; gap: 4px; flex: 1">
+        <a href="#" style="text-decoration: none; padding: 0 12px; min-height: 36px; display: flex; align-items: center; border-radius: 8px; background: {{c.hover}}; font-weight: 500">Home</a>
+        <a href="#" style="text-decoration: none; padding: 0 12px; min-height: 36px; display: flex; align-items: center; border-radius: 8px; color: {{c.muted}}">Characters</a>
+        <a href="#" style="text-decoration: none; padding: 0 12px; min-height: 36px; display: flex; align-items: center; border-radius: 8px; color: {{c.muted}}">System Health</a>
+      </nav>
+      <span style="font-family: 'Geist Mono', monospace; font-size: 13px; color: {{c.muted}}">20:23 EVE</span>
+      <button aria-label="Switch light or dark theme" onClick="{{toggle}}" style="width: 36px; height: 36px; display: grid; place-items: center; background: none; border: 1px solid {{c.border}}; border-radius: 8px; color: inherit; cursor: pointer">
+        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"></path></svg>
+      </button>
+      <span role="img" aria-label="Sera Calloway portrait" style="width: 32px; height: 32px; border-radius: 50%; background: {{c.hover}}; display: grid; place-items: center; font-size: 11px; font-weight: 600">SC</span>
+    </div>
+  </header>
+  <main style="max-width: 1080px; margin: 0 auto; padding: 36px 24px; display: flex; flex-direction: column; gap: 28px">
+    <section style="display: flex; flex-wrap: wrap; align-items: center; gap: 24px">
+      <span role="img" aria-label="Sera Calloway portrait" style="width: 96px; height: 96px; border-radius: 50%; background: {{c.hover}}; border: 1px solid {{c.border}}; display: grid; place-items: center; font-size: 24px; font-weight: 600">SC</span>
+      <div style="flex: 1 1 320px">
+        <h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.03em">Sera Calloway</h1>
+        <div style="display: flex; flex-wrap: wrap; gap: 16px; margin-top: 8px; color: {{c.muted}}">
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 4px; background: {{c.hover}}; border: 1px solid {{c.border}}"></span>Northwind Salvage Co.</span>
+          <span style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="width: 18px; height: 18px; border-radius: 4px; background: {{c.hover}}; border: 1px solid {{c.border}}"></span>Ashen Meridian</span>
+          <span>Guest · Superadmin</span>
+        </div>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <a href="#" style="text-decoration: none; padding: 0 16px; min-height: 40px; display: flex; align-items: center; border-radius: 8px; border: 1px solid {{c.border}}; background: {{c.panel}}; font-weight: 500">Grant audit access</a>
+        <a href="#" style="text-decoration: none; padding: 0 16px; min-height: 40px; display: flex; align-items: center; border-radius: 8px; background: {{accent}}; color: #FFFFFF; font-weight: 500">+ Link alt</a>
+      </div>
+    </section>
+    <nav aria-label="Profile sections" style="display: flex; gap: 20px; border-bottom: 1px solid {{c.border}}">
+      <a href="#" style="text-decoration: none; padding: 10px 0; border-bottom: 2px solid {{c.text}}; font-weight: 500">Overview</a>
+      <a href="#" style="text-decoration: none; padding: 10px 0; color: {{c.muted}}">Characters</a>
+      <a href="#" style="text-decoration: none; padding: 10px 0; color: {{c.muted}}">Access</a>
+    </nav>
+    <div style="display: flex; flex-wrap: wrap; gap: 24px">
+      <section style="flex: 2 1 420px">
+        <h2 style="margin: 0 0 12px; font-size: 15px; font-weight: 600">Your characters</h2>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px">
+          <div style="padding: 18px; border: 1px solid {{c.border}}; border-radius: 12px; background: {{c.panel}}; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+            <span role="img" aria-label="Sera Calloway portrait" style="width: 56px; height: 56px; border-radius: 50%; background: {{c.hover}}; display: grid; place-items: center; font-weight: 600">SC</span>
+            <span style="font-weight: 500">Sera Calloway</span>
+            <span style="font-size: 12px; padding: 3px 8px; border-radius: 999px; background: {{c.okBg}}; color: {{c.okFg}}">Main · Synced</span>
+          </div>
+          <a href="#" style="text-decoration: none; padding: 18px; border: 1px dashed {{c.border}}; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; color: {{c.muted}}">
+            <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 50%; border: 1px dashed {{c.border}}; display: grid; place-items: center; font-size: 22px">+</span>
+            Link an alt
+          </a>
+        </div>
+      </section>
+      <section style="flex: 1 1 280px">
+        <h2 style="margin: 0 0 12px; font-size: 15px; font-weight: 600">Account</h2>
+        <div style="border: 1px solid {{c.border}}; border-radius: 12px; background: {{c.panel}}; padding: 16px; display: flex; flex-direction: column; gap: 14px">
+          <div>
+            <div style="display: flex; justify-content: space-between"><span style="color: {{c.muted}}">Token health</span><span style="font-family: 'Geist Mono', monospace">1/1</span></div>
+            <div style="height: 6px; border-radius: 999px; background: {{c.hover}}; margin-top: 8px"><div style="height: 6px; width: 100%; border-radius: 999px; background: {{c.okFg}}"></div></div>
+          </div>
+          <div style="display: flex; justify-content: space-between"><span style="color: {{c.muted}}">State</span><span>Guest</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: {{c.muted}}">Access</span><span>Superadmin</span></div>
+          <div style="display: flex; justify-content: space-between"><span style="color: {{c.muted}}">Needs attention</span><span>Nothing</span></div>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["dark","light"],"default":"dark"},"accent":{"editor":"color","default":"#0B68CB","options":["#0B68CB","#5B5BD6","#18794E","#A35200"]},"$preview":{"width":1280,"height":860}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const theme = (this.state && this.state.theme) || this.props.theme || 'dark';
+    const dark = theme === 'dark';
+    const c = dark
+      ? { bg: '#0B0B0D', panel: '#111114', hover: '#1C1C21', border: '#26262B', text: '#EDEDF0', muted: '#A0A0AB', subtle: '#8A8A94', okBg: '#0E2A1C', okFg: '#5EE29A' }
+      : { bg: '#F7F7F8', panel: '#FFFFFF', hover: '#EEEEF1', border: '#E4E4E8', text: '#0B0B0D', muted: '#55555F', subtle: '#66666F', okBg: '#E3F6EA', okFg: '#146C3C' };
+    return {
+      c,
+      accent: this.props.accent ?? '#0B68CB',
+      toggle: () => this.setState({ theme: dark ? 'light' : 'dark' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

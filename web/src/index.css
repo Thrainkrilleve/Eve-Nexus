@@ -1,0 +1,102 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+@import "tailwindcss";
+
+/* ── Design tokens ──────────────────────────────────────────────────────────────
+   One place for colour, type and motion. Use the Tailwind names (bg-surface, border-line,
+   text-accent, bg-accent/12, ease-nx …) instead of hex values in components.
+   The accent is set at runtime from the pilot's corporation or alliance logo (lib/palette.ts);
+   the value below is the fallback. */
+:root {
+  --nx-accent: #38bdf8;
+  --nx-accent-rgb: 56 189 248;
+}
+
+@theme inline {
+  /* Surfaces, darkest to lightest */
+  --color-canvas: #0b0f14;   /* page background */
+  --color-rail: #0e131b;     /* header and sidebar */
+  --color-surface: #121821;  /* panels and cards */
+  --color-raised: #161e2b;   /* hover, selected rows, inputs */
+  --color-line: #1e293b;     /* borders and dividers */
+
+  /* Brand */
+  --color-accent: var(--nx-accent);
+
+  /* Status */
+  --color-ok: #10b981;
+  --color-warn: #f59e0b;
+  --color-crit: #ef4444;
+
+  /* Charts: categorical series, in order; the last one is "everything else" */
+  --color-chart-1: #f5b544;
+  --color-chart-2: #38bdf8;
+  --color-chart-3: #a78bfa;
+  --color-chart-4: #34d399;
+  --color-chart-5: #fb7185;
+  --color-chart-6: #fb923c;
+  --color-chart-7: #2dd4bf;
+  --color-chart-8: #64748b;
+
+  /* Type */
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Motion */
+  --ease-nx: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: #e2e8f0;
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Compact density overrides for HR / Logistics tables */
+.density-compact td,
+.density-compact th {
+  padding-top: 0.375rem;
+  padding-bottom: 0.375rem;
+  font-size: 0.75rem;
+}
+
+/* ── Motion ─────────────────────────────────────────────────────────────────── */
+
+@keyframes nx-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes nx-portrait-in {
+  from { opacity: 0; transform: scale(1.08); filter: blur(10px) saturate(0.4); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes nx-drift {
+  /* Tailwind 4 positions with the `translate` property, so this only scales and nudges. */
+  from { transform: scale(1); }
+  to { transform: translateY(-2%) scale(1.06); }
+}
+
+/* First visit this session: the full reveal. Afterwards a quick fade so pages still feel alive. */
+.nx-reveal .nx-rise { animation: nx-rise 0.7s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 90ms + 150ms); }
+.nx-reveal .nx-portrait { animation: nx-portrait-in 1.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.nx-quick .nx-rise { animation: nx-rise 0.35s ease-out both; animation-delay: calc(var(--i, 0) * 30ms); }
+.nx-rise:not(.nx-reveal *, .nx-quick *) { animation: nx-rise 0.4s ease-out both; }
+.nx-drift { animation: nx-drift 14s ease-in-out infinite alternate; }
+
+/* Page changes (NavLink/Link `viewTransition`): a short crossfade; pilot portraits morph between pages. */
+::view-transition-old(root),
+::view-transition-new(root) { animation-duration: 0.22s; }
+::view-transition-group(*) { animation-duration: 0.45s; animation-timing-function: cubic-bezier(0.2, 0.7, 0.2, 1); }
+
+@media (prefers-reduced-motion: reduce) {
+  .nx-rise, .nx-portrait, .nx-drift { animation: none !important; }
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) { animation: none !important; }
+}

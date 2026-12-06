@@ -1,0 +1,94 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Ephemeral repo-scoped runner for the always-on Linux server.
+# Caches and the job directory are bind mounts under CI_DATA_DIR (default
+# ./data, next to this file). No named volumes. The host Docker socket is not
+# mounted. This stack is not attached to the production or PaaS networks.
+#
+#   cp .env.example .env
+#   docker compose up -d --build
+
+name: nexus-ci
+
+services:
+  runner:
+    build: .
+    image: nexus-ci-runner:0.1.0
+    restart: unless-stopped
+    init: true
+    user: "1001:1001"
+    env_file: .env
+    environment:
+      RUNNER_WORKDIR: /work
+      RUSTUP_HOME: /opt/rustup
+      CARGO_HOME: /opt/cargo
+      NPM_CONFIG_CACHE: /opt/npm
+      # Vulnerability DB is ~1 GB unpacked. The home directory is a 1 GB tmpfs.
+      TRIVY_CACHE_DIR: /opt/trivy
+      # CodeQL bundle is larger than that tmpfs. The runner uses this directory
+      # instead of $HOME or the work dir. cargo-deny's advisory DB follows
+      # CARGO_HOME (/opt/cargo/advisory-db), not ~/.cargo.
+      RUNNER_TOOL_CACHE: /opt/toolcache
+    volumes:
+      - ${CI_DATA_DIR:-./data}/cargo:/opt/cargo
+      - ${CI_DATA_DIR:-./data}/rustup:/opt/rustup
+      - ${CI_DATA_DIR:-./data}/npm:/opt/npm
+      - ${CI_DATA_DIR:-./data}/trivy:/opt/trivy
+      - ${CI_DATA_DIR:-./data}/toolcache:/opt/toolcache
+      - ${CI_DATA_DIR:-./data}/work:/work
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=1g,mode=1777
+      # exec: Docker tmpfs defaults to noexec, and config.sh must run from here.
+      - /home/runner:rw,exec,nosuid,size=1g,uid=1001,gid=1001,mode=0755
+    depends_on:
+      postgres:
+        condition: service_healthy
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: ${RUNNER_MEMORY:-6g}
+    cpus: "${RUNNER_CPUS:-4}"
+    # Default share is 1024. A lower share yields to production under contention.
+    cpu_shares: 256
+    oom_score_adj: 500
+    networks:
+      - ci
+
+  # Test database for cargo test. Not published on the host.
+  postgres:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    user: "70:70"
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus_ci_pass
+      POSTGRES_DB: nexus_test
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - ${CI_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,size=64m,mode=1777
+      - /run/postgresql:rw,nosuid,size=16m,uid=70,gid=70,mode=0770
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: ${POSTGRES_MEMORY:-1g}
+    cpus: "${POSTGRES_CPUS:-1}"
+    cpu_shares: 128
+    oom_score_adj: 400
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    networks:
+      - ci
+
+networks:
+  ci:
+    name: nexus-ci

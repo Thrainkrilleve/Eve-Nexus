@@ -1,0 +1,48 @@
+# syntax=docker/dockerfile:1
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# EVE Nexus: one static-ish binary with the web UI embedded.
+#   docker compose build      (or: docker build -t eve-nexus .)
+
+# 1. Web UI (embedded into the binary by rust-embed, so it must exist before step 2).
+FROM node:26-bookworm-slim AS web
+WORKDIR /src/web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
+# 2. Server. Migrations are compiled in, too.
+FROM rust:1.100-slim-bookworm AS server
+# OpenSSL for webauthn-rs (passkeys and security keys, admin MFA).
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends pkg-config libssl-dev \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+COPY Cargo.toml Cargo.lock ./
+COPY crates crates
+COPY migrations migrations
+COPY --from=web /src/web/dist web/dist
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,target=/src/target \
+    cargo build --release --locked -p core-api \
+ && cp target/release/core-api /usr/local/bin/core-api
+
+# 3. Runtime: CA certificates for HTTPS to CCP, Discord and Cloudflare, and libssl3 for
+#    webauthn-rs (admin MFA). Nothing else.
+#    bookworm-slim lags the security archive, so upgrade before installing anything.
+#    That picks up the fixed libpam, zlib, and zstd packages.
+FROM debian:bookworm-slim
+RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
+ && apt-get install -y --no-install-recommends ca-certificates libssl3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --system --uid 10001 --no-create-home nexus
+COPY --from=server /usr/local/bin/core-api /usr/local/bin/core-api
+USER nexus
+ENV BIND_ADDR=0.0.0.0:8080
+EXPOSE 8080
+HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
+  CMD ["/usr/local/bin/core-api", "--health"]
+CMD ["core-api"]

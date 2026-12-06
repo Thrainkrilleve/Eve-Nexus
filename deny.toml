@@ -1,0 +1,58 @@
+# License, advisory, and source policy for the Rust workspace.
+# https://embarkstudios.github.io/cargo-deny/
+#
+# cargo-deny 0.22 always fails the advisories check on vulnerabilities.
+# The old `vulnerability = "deny"` key was removed.
+#
+# Unmaintained advisories are a scope, not a lint level: the old
+# `unmaintained = "warn"` key was removed, and a matched scope is an error.
+# `all` keeps that signal for new advisories. The one already in the tree
+# with no patched release is listed under `ignore`, which still prints a note.
+#
+# RUSTSEC-2023-0071 (the rsa Marvin advisory) is not ignored. An earlier change removed
+# rsa 0.9.10 from the lockfile. The remaining rsa 0.10.0 (jsonwebtoken) is
+# not flagged by cargo-deny.
+
+[advisories]
+yanked = "warn"
+unmaintained = "all"
+ignore = [
+    # chrono 0.4 is unmaintained and has no upgrade that clears the advisory.
+    # Replacing it (jiff or time) is a dependency change outside this PR.
+    # Remove this ignore if chrono is replaced or the advisory is withdrawn.
+    { id = "RUSTSEC-2026-0543", reason = "chrono 0.4 has no patched release; replacement is out of scope here" },
+]
+
+[licenses]
+confidence-threshold = 0.8
+# Allowlist is the set cargo-deny actually accepts for this tree, all
+# permissive or weak-copyleft terms compatible with AGPL-3.0-only.
+allow = [
+    "AGPL-3.0-only",
+    "MIT",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "0BSD",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "CDLA-Permissive-2.0",
+    "Unlicense",
+    # webauthn-rs (admin passkeys). File-level copyleft; MPL-2.0 section 3.3 allows
+    # combining it with GPL/AGPL code. Changes to those crates' own files stay MPL.
+    "MPL-2.0",
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+highlight = "all"
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []

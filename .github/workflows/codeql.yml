@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: CodeQL
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    # Nightly, staggered from Trivy so the server is not scanning twice at once.
+    - cron: "17 4 * * *"
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    # codeql-action downloads its own bundle; it does not need a preinstalled CodeQL.
+    # Fork pull requests never reach a self-hosted runner.
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [rust, javascript-typescript]
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      # Push to main and the nightly run always analyse. A pull request analyses
+      # only when dependencies or Dockerfiles changed; otherwise the check stays green.
+      - name: Decide whether this job has work
+        id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job docker
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No dependency or Docker inputs in this pull request. The check stays green."
+          fi
+
+      # CodeQL 2.27 rejects build-mode manual (and autobuild) for Rust.
+      # `none` is the supported mode: the extractor reads the sources directly.
+      - name: Initialize CodeQL
+        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: none
+
+      - name: Analyze
+        id: analyze
+        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:${{ matrix.language }}"
+          output: codeql-sarif
+          # Code scanning may not be enabled on the repository.
+          # Upload below is best-effort so this job still passes without it.
+          upload: never
+
+      - name: Upload SARIF
+        if: always() && steps.analyze.outcome == 'success'
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: codeql-sarif
+          category: "/language:${{ matrix.language }}"

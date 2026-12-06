@@ -1,0 +1,670 @@
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+//! Admin registry for OIDC clients. Permission `admin.oidc.manage` (superadmins bypass).
+
+use std::net::IpAddr;
+
+use axum::{
+    Json, Router,
+    extract::{Path, State},
+    http::{HeaderMap, StatusCode},
+    routing::{get, post, put},
+};
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
+use serde_json::json;
+use uuid::Uuid;
+
+use crate::{
+    AppState,
+    admin::{self, AdminError, audit, bad, db_error},
+    client_ip::ClientIp,
+    session::{self, CurrentAccount},
+};
+
+use super::{
+    crypto,
+    model::{self, ClientRow, SCOPES, ScopeInfo},
+};
+
+pub const PERMISSION: &str = "admin.oidc.manage";
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/admin/oidc", get(overview))
+        .route("/admin/oidc/clients", post(create))
+        .route("/admin/oidc/clients/{id}", put(update).delete(remove))
+        .route("/admin/oidc/clients/{id}/secret", post(rotate_secret))
+        .route("/admin/oidc/keys/rotate", post(rotate_key))
+}
+
+fn require_write(
+    state: &AppState,
+    account: &CurrentAccount,
+    headers: &HeaderMap,
+) -> Result<(), AdminError> {
+    session::require_same_origin(headers, &state.config.public_origin())?;
+    account
+        .require(PERMISSION)
+        .map_err(|(s, m)| (s, m.to_string()))
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Named {
+    id: Uuid,
+    slug: String,
+    name: String,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct KeyInfo {
+    kid: String,
+    created_at: DateTime<Utc>,
+    active: bool,
+    publish_until: Option<DateTime<Utc>>,
+}
+
+#[derive(Serialize)]
+struct RuleOut {
+    state_id: Option<Uuid>,
+    group_id: Option<Uuid>,
+}
+
+#[derive(Serialize)]
+pub(crate) struct ClientOut {
+    pub id: Uuid,
+    pub client_id: String,
+    name: String,
+    kind: String,
+    redirect_uris: Vec<String>,
+    allowed_scopes: Vec<String>,
+    allow_refresh: bool,
+    enabled: bool,
+    created_at: DateTime<Utc>,
+    rules: Vec<RuleOut>,
+}
+
+#[derive(Serialize)]
+struct Overview {
+    clients: Vec<ClientOut>,
+    states: Vec<Named>,
+    groups: Vec<Named>,
+    scopes: &'static [ScopeInfo],
+    signing_keys: Vec<KeyInfo>,
+    /// What a client with no rules does. The UI repeats this next to the rule picker.
+    access_default: &'static str,
+}
+
+#[derive(Deserialize)]
+pub struct RuleIn {
+    #[serde(default)]
+    pub state_id: Option<Uuid>,
+    #[serde(default)]
+    pub group_id: Option<Uuid>,
+}
+
+#[derive(Deserialize)]
+pub(crate) struct ClientBody {
+    pub name: String,
+    #[serde(default)]
+    pub kind: String,
+    pub redirect_uris: Vec<String>,
+    pub allowed_scopes: Vec<String>,
+    #[serde(default)]
+    pub allow_refresh: bool,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub rules: Vec<RuleIn>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+#[derive(Serialize)]
+pub(crate) struct Created {
+    pub client: ClientOut,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub client_secret: Option<String>,
+}
+
+async fn overview(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+) -> Result<Json<Overview>, AdminError> {
+    account
+        .require(PERMISSION)
+        .map_err(|(s, m)| (s, m.to_string()))?;
+    let clients = list_clients(&state.db).await?;
+    let states: Vec<Named> =
+        sqlx::query_as("SELECT id, slug, name FROM states ORDER BY priority DESC, name")
+            .fetch_all(&state.db)
+            .await
+            .map_err(db_error)?;
+    let groups: Vec<Named> = sqlx::query_as("SELECT id, slug, name FROM groups ORDER BY name")
+        .fetch_all(&state.db)
+        .await
+        .map_err(db_error)?;
+    let signing_keys: Vec<KeyInfo> = sqlx::query_as(
+        "SELECT kid, created_at, (retired_at IS NULL) AS active, publish_until
+         FROM oidc_signing_keys
+         WHERE retired_at IS NULL OR publish_until > NOW()
+         ORDER BY created_at DESC",
+    )
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    Ok(Json(Overview {
+        clients,
+        states,
+        groups,
+        scopes: SCOPES,
+        signing_keys,
+        access_default: "A client with no State or group allows only superadmins.",
+    }))
+}
+
+async fn list_clients(db: &sqlx::PgPool) -> Result<Vec<ClientOut>, AdminError> {
+    let rows: Vec<ClientRow> = sqlx::query_as(model::SELECT_CLIENTS)
+        .fetch_all(db)
+        .await
+        .map_err(db_error)?;
+    let rules: Vec<(Uuid, Option<Uuid>, Option<Uuid>)> =
+        sqlx::query_as("SELECT client_id, state_id, group_id FROM oidc_client_rules")
+            .fetch_all(db)
+            .await
+            .map_err(db_error)?;
+    Ok(rows
+        .into_iter()
+        .map(|c| {
+            let rules = rules
+                .iter()
+                .filter(|(id, _, _)| *id == c.id)
+                .map(|(_, state_id, group_id)| RuleOut {
+                    state_id: *state_id,
+                    group_id: *group_id,
+                })
+                .collect();
+            to_out(c, rules)
+        })
+        .collect())
+}
+
+fn to_out(c: ClientRow, rules: Vec<RuleOut>) -> ClientOut {
+    ClientOut {
+        id: c.id,
+        client_id: c.client_id,
+        name: c.name,
+        kind: c.kind,
+        redirect_uris: c.redirect_uris,
+        allowed_scopes: c.allowed_scopes,
+        allow_refresh: c.allow_refresh,
+        enabled: c.enabled,
+        created_at: c.created_at,
+        rules,
+    }
+}
+
+async fn create(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    Json(body): Json<ClientBody>,
+) -> Result<Json<Created>, AdminError> {
+    require_write(&state, &account, &headers)?;
+    let created = create_client(&state.db, account.account_id, ip, &body).await?;
+    Ok(Json(created))
+}
+
+pub(crate) async fn create_client(
+    db: &sqlx::PgPool,
+    actor: Uuid,
+    ip: Option<IpAddr>,
+    body: &ClientBody,
+) -> Result<Created, AdminError> {
+    let name = clean_name(&body.name)?;
+    let kind = match body.kind.as_str() {
+        "confidential" | "public" => body.kind.as_str(),
+        _ => return Err(bad("Kind must be confidential or public")),
+    };
+    let redirects = validate_redirects(&body.redirect_uris)?;
+    let scopes = validate_scopes(&body.allowed_scopes, body.allow_refresh)?;
+    let secret = (kind == "confidential").then(crypto::new_secret);
+    let secret_hash = match &secret {
+        Some(s) => Some(crypto::hash_secret_async(s.clone()).await.map_err(|()| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not store the client secret".into(),
+            )
+        })?),
+        None => None,
+    };
+    let public_id = crypto::new_client_id();
+    let mut tx = db.begin().await.map_err(db_error)?;
+    let rules = validate_rules(&mut tx, &body.rules).await?;
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO oidc_clients
+            (client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+         RETURNING id",
+    )
+    .bind(&public_id)
+    .bind(&name)
+    .bind(kind)
+    .bind(&secret_hash)
+    .bind(&redirects)
+    .bind(&scopes)
+    .bind(body.allow_refresh)
+    .bind(body.enabled)
+    .bind(actor)
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    write_rules(&mut tx, id, &rules).await?;
+    audit(
+        &mut tx,
+        actor,
+        ip,
+        "oidc.client_created",
+        "oidc_client",
+        id,
+        json!({
+            "client_id": public_id,
+            "name": name,
+            "kind": kind,
+            "allow_refresh": body.allow_refresh,
+            "scopes": scopes,
+            "redirects": redirects,
+            "rules": rules.len(),
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    let client = load_one(db, id).await?;
+    Ok(Created {
+        client,
+        client_secret: secret,
+    })
+}
+
+async fn update(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<Uuid>,
+    Json(body): Json<ClientBody>,
+) -> Result<Json<ClientOut>, AdminError> {
+    require_write(&state, &account, &headers)?;
+    Ok(Json(
+        update_client(&state.db, account.account_id, ip, id, &body).await?,
+    ))
+}
+
+pub(crate) async fn update_client(
+    db: &sqlx::PgPool,
+    actor: Uuid,
+    ip: Option<IpAddr>,
+    id: Uuid,
+    body: &ClientBody,
+) -> Result<ClientOut, AdminError> {
+    let name = clean_name(&body.name)?;
+    let redirects = validate_redirects(&body.redirect_uris)?;
+    let scopes = validate_scopes(&body.allowed_scopes, body.allow_refresh)?;
+    let mut tx = db.begin().await.map_err(db_error)?;
+    let exists: Option<String> =
+        sqlx::query_scalar("SELECT client_id FROM oidc_clients WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_error)?;
+    let Some(public_id) = exists else {
+        return Err(admin::not_found("Client"));
+    };
+    let rules = validate_rules(&mut tx, &body.rules).await?;
+    sqlx::query(
+        "UPDATE oidc_clients
+         SET name = $2, redirect_uris = $3, allowed_scopes = $4, allow_refresh = $5,
+             enabled = $6, updated_at = NOW()
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(&name)
+    .bind(&redirects)
+    .bind(&scopes)
+    .bind(body.allow_refresh)
+    .bind(body.enabled)
+    .execute(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    sqlx::query("DELETE FROM oidc_client_rules WHERE client_id = $1")
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    write_rules(&mut tx, id, &rules).await?;
+    audit(
+        &mut tx,
+        actor,
+        ip,
+        "oidc.client_updated",
+        "oidc_client",
+        id,
+        json!({
+            "client_id": public_id,
+            "name": name,
+            "enabled": body.enabled,
+            "allow_refresh": body.allow_refresh,
+            "scopes": scopes,
+            "redirects": redirects,
+            "rules": rules.len(),
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    load_one(db, id).await
+}
+
+async fn remove(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<Uuid>,
+) -> Result<StatusCode, AdminError> {
+    require_write(&state, &account, &headers)?;
+    crate::mfa::require_step_up(
+        &state,
+        &account,
+        crate::mfa::Level::Any,
+        "oidc.client_delete",
+    )
+    .await?;
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+    let row: Option<(String, String)> =
+        sqlx::query_as("DELETE FROM oidc_clients WHERE id = $1 RETURNING client_id, name")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_error)?;
+    let Some((public_id, name)) = row else {
+        return Err(admin::not_found("Client"));
+    };
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        "oidc.client_deleted",
+        "oidc_client",
+        id,
+        json!({ "client_id": public_id, "name": name }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+#[derive(Serialize)]
+struct SecretOut {
+    client_secret: String,
+}
+
+#[derive(Deserialize, Default)]
+struct RotateSecretBody {
+    /// When true, existing refresh tokens keep working. The default revokes them.
+    #[serde(default)]
+    keep_refresh: bool,
+}
+
+async fn rotate_secret(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+    Path(id): Path<Uuid>,
+    body: Option<Json<RotateSecretBody>>,
+) -> Result<Json<SecretOut>, AdminError> {
+    require_write(&state, &account, &headers)?;
+    crate::mfa::require_step_up(
+        &state,
+        &account,
+        crate::mfa::Level::WebAuthn,
+        "oidc.secret_rotate",
+    )
+    .await?;
+    let keep_refresh = body.map(|b| b.keep_refresh).unwrap_or(false);
+    let secret = crypto::new_secret();
+    let hash = crypto::hash_secret_async(secret.clone())
+        .await
+        .map_err(|()| {
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not store the client secret".into(),
+            )
+        })?;
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM oidc_clients WHERE id = $1")
+        .bind(id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    match kind.as_deref() {
+        Some("confidential") => {}
+        Some("public") => return Err(bad("Public clients have no secret")),
+        _ => return Err(admin::not_found("Client")),
+    }
+    sqlx::query("UPDATE oidc_clients SET secret_hash = $2, updated_at = NOW() WHERE id = $1")
+        .bind(id)
+        .bind(&hash)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    if !keep_refresh {
+        sqlx::query(
+            "UPDATE oidc_refresh_tokens SET revoked_at = COALESCE(revoked_at, NOW())
+             WHERE client_id = $1 AND revoked_at IS NULL",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+        sqlx::query(
+            "UPDATE oidc_access_tokens SET revoked_at = COALESCE(revoked_at, NOW())
+             WHERE client_id = $1 AND revoked_at IS NULL",
+        )
+        .bind(id)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    }
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        "oidc.secret_rotated",
+        "oidc_client",
+        id,
+        json!({ "refresh_revoked": !keep_refresh }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(Json(SecretOut {
+        client_secret: secret,
+    }))
+}
+
+async fn rotate_key(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    headers: HeaderMap,
+    ClientIp(ip): ClientIp,
+) -> Result<Json<serde_json::Value>, AdminError> {
+    require_write(&state, &account, &headers)?;
+    crate::mfa::require_step_up(
+        &state,
+        &account,
+        crate::mfa::Level::WebAuthn,
+        "oidc.key_rotate",
+    )
+    .await?;
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+    let kid = crypto::rotate_tx(&mut tx, &state.vault)
+        .await
+        .map_err(|e| {
+            tracing::error!(error = ?e, "OIDC signing key was not rotated");
+            (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not rotate the signing key".into(),
+            )
+        })?;
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        "oidc.key_rotated",
+        "oidc_signing_key",
+        &kid,
+        json!({ "kid": kid }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    crypto::forget_jwks_cache();
+    Ok(Json(json!({ "kid": kid })))
+}
+
+async fn load_one(db: &sqlx::PgPool, id: Uuid) -> Result<ClientOut, AdminError> {
+    let row: Option<ClientRow> = sqlx::query_as(model::SELECT_CLIENT_BY_ID)
+        .bind(id)
+        .fetch_optional(db)
+        .await
+        .map_err(db_error)?;
+    let Some(row) = row else {
+        return Err(admin::not_found("Client"));
+    };
+    let rules: Vec<(Option<Uuid>, Option<Uuid>)> =
+        sqlx::query_as("SELECT state_id, group_id FROM oidc_client_rules WHERE client_id = $1")
+            .bind(id)
+            .fetch_all(db)
+            .await
+            .map_err(db_error)?;
+    Ok(to_out(
+        row,
+        rules
+            .into_iter()
+            .map(|(state_id, group_id)| RuleOut { state_id, group_id })
+            .collect(),
+    ))
+}
+
+fn clean_name(name: &str) -> Result<String, AdminError> {
+    let name = name.trim();
+    if name.is_empty() || name.chars().count() > 80 || name.chars().any(|c| c.is_control()) {
+        return Err(bad("Name must be 1-80 characters"));
+    }
+    Ok(name.to_string())
+}
+
+fn validate_redirects(uris: &[String]) -> Result<Vec<String>, AdminError> {
+    if uris.is_empty() || uris.len() > 10 {
+        return Err(bad("Add between 1 and 10 redirect URIs"));
+    }
+    let mut out = Vec::new();
+    for raw in uris {
+        let uri = raw.trim();
+        model::validate_redirect_uri(uri).map_err(bad)?;
+        if !out.iter().any(|e: &String| e == uri) {
+            out.push(uri.to_string());
+        }
+    }
+    Ok(out)
+}
+
+fn validate_scopes(scopes: &[String], allow_refresh: bool) -> Result<Vec<String>, AdminError> {
+    for s in scopes {
+        if !model::scope_known(s) {
+            return Err(bad(format!("Unknown scope '{s}'")));
+        }
+    }
+    let canon = model::canonical(scopes);
+    if !canon.iter().any(|s| s == "openid") {
+        return Err(bad("openid is required"));
+    }
+    if canon.iter().any(|s| s == "offline_access") && !allow_refresh {
+        return Err(bad(
+            "Turn on refresh tokens to allow the offline_access scope",
+        ));
+    }
+    Ok(canon)
+}
+
+async fn validate_rules(
+    tx: &mut admin::Tx<'_>,
+    rules: &[RuleIn],
+) -> Result<Vec<RuleIn>, AdminError> {
+    if rules.len() > 32 {
+        return Err(bad("Too many access rules"));
+    }
+    let mut out = Vec::new();
+    for r in rules {
+        match (r.state_id, r.group_id) {
+            (Some(state_id), None) => {
+                let exists: bool =
+                    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM states WHERE id = $1)")
+                        .bind(state_id)
+                        .fetch_one(&mut **tx)
+                        .await
+                        .map_err(db_error)?;
+                if !exists {
+                    return Err(bad("Unknown State"));
+                }
+                if !out.iter().any(|e: &RuleIn| e.state_id == Some(state_id)) {
+                    out.push(RuleIn {
+                        state_id: Some(state_id),
+                        group_id: None,
+                    });
+                }
+            }
+            (None, Some(group_id)) => {
+                let exists: bool =
+                    sqlx::query_scalar("SELECT EXISTS (SELECT 1 FROM groups WHERE id = $1)")
+                        .bind(group_id)
+                        .fetch_one(&mut **tx)
+                        .await
+                        .map_err(db_error)?;
+                if !exists {
+                    return Err(bad("Unknown group"));
+                }
+                if !out.iter().any(|e: &RuleIn| e.group_id == Some(group_id)) {
+                    out.push(RuleIn {
+                        state_id: None,
+                        group_id: Some(group_id),
+                    });
+                }
+            }
+            _ => return Err(bad("Each rule names a State or a group")),
+        }
+    }
+    Ok(out)
+}
+
+async fn write_rules(
+    tx: &mut admin::Tx<'_>,
+    client: Uuid,
+    rules: &[RuleIn],
+) -> Result<(), AdminError> {
+    for r in rules {
+        sqlx::query(
+            "INSERT INTO oidc_client_rules (client_id, state_id, group_id) VALUES ($1, $2, $3)",
+        )
+        .bind(client)
+        .bind(r.state_id)
+        .bind(r.group_id)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+    }
+    Ok(())
+}

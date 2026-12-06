@@ -1,0 +1,119 @@
+# Getting Help
+
+## Before you ask
+
+1. Search [Troubleshooting](Troubleshooting.md) for the exact error text.
+2. Search the Discord help forum. Someone may have solved it already.
+3. Check <https://status.eveonline.com>. If CCP's SSO or ESI is down, Nexus can't fix it.
+
+## Ask on Discord
+
+Post in the **#nexus-help** forum, **one post per problem**, using this template:
+
+```
+**What I was doing:**
+(e.g. "first install, signing in for the first time")
+
+**What happened:**
+(exact error text or a screenshot — see "Never share" below)
+
+**What I expected:**
+
+**Setup:**
+- Nexus version: (output of `git rev-parse --short HEAD`)
+- OS: (e.g. Ubuntu 24.04, Windows Server 2022)
+- Database: (Docker postgres:17 / managed / other)
+- In front of Nexus: (Cloudflare Tunnel / Caddy / nginx / nothing)
+
+**System Health:** (screenshot of Admin → System Health, if you can sign in)
+
+**Log:** (the 20–30 lines around the error, see "Sharing logs safely")
+
+**What I've tried:**
+```
+
+Pick the tag that fits (see [the forum tags](#discord-help-section-setup)). When it's fixed, reply
+with what solved it and add the **solved** tag, so the next person finds the answer.
+
+## Never share
+
+These are **Secrets**. Anyone holding them can impersonate your alliance's application or read
+pilots' data:
+
+- The `.env` file, or any line from it
+- `VAULT_MASTER_KEYS`
+- `EVE_CLIENT_SECRET`
+- The password in `DATABASE_URL`
+- Cookies (`nexus_session`), or anything copied from the browser's developer tools
+- Database dumps or `esi_tokens` rows
+
+Your **Client ID** and **public URL** are fine to share.
+
+Pasted a secret by mistake? Delete the message, then rotate the secret: regenerate the EVE Secret
+Key on developers.eveonline.com, change the database password, or rotate the vault key
+([Operations](Operations.md#rotating-the-vault-key)).
+
+## Sharing logs safely
+
+Nexus never writes secrets or tokens to its log. It does write **character IDs** and **IP
+addresses**. For a public channel, replace IPs with `x.x.x.x`.
+
+```bash
+journalctl -u eve-nexus --since "15 min ago" --no-pager | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' > nexus-log.txt
+```
+
+On Windows (NSSM log file):
+
+```powershell
+Get-Content C:\EVE-Nexus\logs\nexus.log -Tail 200 | ForEach-Object { $_ -replace '\d+\.\d+\.\d+\.\d+','x.x.x.x' } | Set-Content nexus-log.txt
+```
+
+For more detail, turn on debug logging first ([Operations → Logs](Operations.md#logs)), reproduce
+the problem, then collect the log.
+
+## Is it a bug?
+
+| It's probably **configuration** if… | It's probably a **bug** if… |
+|---|---|
+| It never worked on this install | It worked, then broke after an upgrade with no config change |
+| System Health shows a warning | The log shows `ERROR` with a database message, or a crash/panic |
+| The error is listed in Troubleshooting | The same steps fail on a clean test install |
+
+Report bugs in the **bug-report** tag, or as a GitHub issue on the Nexus repository, with the same
+template. A crash or panic message is the most useful single thing to include.
+
+## Response expectations
+
+Help is given by volunteers. A clear post with the template filled in gets answered first. For
+something urgent ("nobody in the alliance can sign in"), say so in the title and tag **urgent**.
+
+---
+
+## Discord help section setup
+
+For server admins setting up the help area. Suggested layout:
+
+**Category: NEXUS SUPPORT**
+
+| Channel | Type | Who can post | Purpose |
+|---|---|---|---|
+| `#nexus-announcements` | Announcement | IT leads | Releases, planned downtime, breaking changes |
+| `#nexus-wiki` | Text, read-only | IT leads | Pinned links to this wiki's pages |
+| `#nexus-help` | **Forum** | Everyone | One post per problem, using the template above |
+| `#nexus-it` | Text, private | IT team | Coordination, and anything that involves secrets |
+
+**Forum tags for `#nexus-help`** (Forum settings → Tags, and require a tag on new posts):
+
+`install` · `sign-in` · `names-data` · `proxy-network` · `upgrade` · `bug-report` · `question` · `urgent` · `solved`
+
+**Forum settings:**
+- *Post guidelines:* paste the template and the "Never share" list.
+- *Default layout:* list view; *sort by:* recent activity.
+- *Auto-archive:* after 1 week of inactivity.
+
+**Pinned in `#nexus-wiki`:** links to [Home](Home.md), [Installation](Installation.md),
+[Troubleshooting](Troubleshooting.md) and this page. Once the wiki is published (GitHub Wiki or the
+Nexus site), pin the published URLs instead of repository files.
+
+**Roles:** give `@Nexus IT` the job of triaging `#nexus-help` daily, adding `solved`, and turning
+repeated questions into new Troubleshooting entries.

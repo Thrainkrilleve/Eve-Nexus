@@ -1,0 +1,122 @@
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+import { useCallback, useEffect, useState } from "react";
+import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+
+/** Mirrors `AdminHealthResponse` in crates/core-api/src/api.rs. */
+interface AdminHealth {
+  status: "ok" | "degraded";
+  database: string;
+  public_url: string;
+  eve_sso_callback: string;
+  sde_release: string | null;
+  affiliation_interval_minutes: number;
+  affiliation_worst_case_minutes: number;
+  edge_diagnostics: {
+    peer_ip: string | null;
+    resolved_client_ip: string | null;
+    detected_proto: string;
+    peer_is_trusted_proxy: boolean;
+    cloudflare_ray_present: boolean;
+    warnings: string[];
+  };
+}
+
+type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: AdminHealth };
+
+/** Live view of GET /api/v1/admin/health (requires admin.system.view). */
+export function SystemHealth() {
+  const [state, setState] = useState<LoadState>({ status: "loading" });
+
+  const load = useCallback(() => {
+    setState({ status: "loading" });
+    fetch("/api/v1/admin/health", { credentials: "same-origin" })
+      .then(async (res) => {
+        if (!res.ok) return setState({ status: "error", message: `Server returned ${res.status}` });
+        setState({ status: "ready", data: (await res.json()) as AdminHealth });
+      })
+      .catch((e: unknown) => setState({ status: "error", message: e instanceof Error ? e.message : "Network error" }));
+  }, []);
+
+  useEffect(load, [load]);
+
+  return (
+    <div className="mx-auto max-w-4xl space-y-5">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-slate-100">System Health</h1>
+          <p className="text-xs text-slate-400">Database, static data and how this server sees your network edge.</p>
+        </div>
+        <button
+          onClick={load}
+          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600"
+        >
+          <RefreshCw className="h-3.5 w-3.5" /> Refresh
+        </button>
+      </div>
+
+      {state.status === "loading" && <p className="text-xs text-slate-500">Checking…</p>}
+      {state.status === "error" && <p className="text-xs text-red-300">Could not load health: {state.message}</p>}
+      {state.status === "ready" && <HealthView data={state.data} />}
+    </div>
+  );
+}
+
+function HealthView({ data }: { data: AdminHealth }) {
+  const edge = data.edge_diagnostics;
+  return (
+    <>
+      {edge.warnings.length > 0 ? (
+        <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+          {edge.warnings.map((w) => (
+            <p key={w} className="flex gap-2 text-xs text-amber-200">
+              <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" /> {w}
+            </p>
+          ))}
+        </div>
+      ) : (
+        <p className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs text-emerald-300">
+          <CheckCircle2 className="h-4 w-4" /> No configuration warnings.
+        </p>
+      )}
+
+      <Section title="Core">
+        <Row label="Status" value={data.status} good={data.status === "ok"} />
+        <Row label="Database" value={data.database} good={data.database === "connected"} />
+        <Row label="EVE static data (SDE)" value={data.sde_release ?? "not imported yet"} good={data.sde_release !== null} />
+        <Row label="Public URL" value={data.public_url} />
+        <Row label="EVE SSO callback" value={data.eve_sso_callback} />
+        <Row label="Corp / alliance re-check" value={`every ${data.affiliation_interval_minutes} min (AFFILIATION_INTERVAL_MINUTES)`} />
+        <Row label="Leaving the corp removes access" value={`within ${data.affiliation_worst_case_minutes} min at most (CCP caches for 1 h)`} />
+      </Section>
+
+      <Section title="Network edge (this request)">
+        <Row label="Connecting peer" value={edge.peer_ip ?? "unknown"} />
+        <Row label="Resolved client IP" value={edge.resolved_client_ip ?? "unknown"} />
+        <Row label="Detected protocol" value={edge.detected_proto} />
+        <Row label="Peer is a trusted proxy" value={edge.peer_is_trusted_proxy ? "yes" : "no"} />
+        <Row label="Cloudflare (CF-Ray) seen" value={edge.cloudflare_ray_present ? "yes" : "no"} />
+      </Section>
+    </>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-xl border border-line bg-surface p-4">
+      <h2 className="mb-2 border-b border-line pb-2.5 text-sm font-semibold text-slate-100">{title}</h2>
+      <dl className="divide-y divide-slate-800/60 text-sm">{children}</dl>
+    </div>
+  );
+}
+
+function Row({ label, value, good }: { label: string; value: string; good?: boolean }) {
+  const color = good === undefined ? "text-slate-200" : good ? "text-emerald-300" : "text-amber-300";
+  return (
+    <div className="flex items-center justify-between gap-4 py-2">
+      <dt className="text-xs text-slate-400">{label}</dt>
+      <dd className={`font-mono-tabular truncate text-xs ${color}`}>{value}</dd>
+    </div>
+  );
+}

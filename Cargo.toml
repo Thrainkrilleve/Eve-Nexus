@@ -1,0 +1,53 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/shared-models",
+    "crates/core-api",
+    "crates/esi-engine",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "AGPL-3.0-only"
+
+[workspace.dependencies]
+aes-gcm = "0.11"
+argon2 = "0.6"
+axum = { version = "0.8", features = ["macros"] }
+axum-extra = { version = "0.12", features = ["cookie", "cookie-private"] }
+base64 = "0.23"
+chrono = { version = "0.4", features = ["serde"] }
+csv = "1"
+hex = "0.4"
+hmac = "0.13"
+httpdate = "1"
+# rust_crypto: pure-Rust backend. Without a backend feature, jsonwebtoken 12 panics on first decode.
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
+mime_guess = "2"
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8"] }
+qrcode = { version = "0.15", default-features = false, features = ["svg"] }
+rand = "0.10"
+regex = "1"
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls", "http2", "gzip", "stream"] }
+rust-embed = { version = "8", features = ["compression"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha1 = "0.11"
+sha2 = "0.11"
+# 0.9 splits the old runtime-tokio-rustls feature into runtime-tokio + tls-rustls
+# (ring + webpki roots, same backend as 0.8). mysql / mysql-rsa stay off: this
+# service is postgres-only, and sqlx-mysql's optional rsa dep is the vulnerable crate.
+sqlx = { version = "0.9", features = ["runtime-tokio", "tls-rustls", "postgres", "uuid", "chrono", "ipnetwork", "json", "migrate"] }
+thiserror = "2"
+time = "0.3"
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.7", features = ["trace", "cors", "compression-br", "compression-gzip", "set-header"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+url = "2"
+uuid = { version = "1", features = ["v4", "serde"] }
+webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation"] }
+zeroize = "1"
+dotenvy = "0.15"

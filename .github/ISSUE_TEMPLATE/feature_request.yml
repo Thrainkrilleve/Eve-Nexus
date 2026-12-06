@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name: Feature request
+description: A change you would like in EVE Nexus
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Security vulnerabilities do not belong here. Follow SECURITY.md.
+  - type: checkboxes
+    id: not-security
+    attributes:
+      label: Confirm
+      options:
+        - label: This is not a security vulnerability
+          required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What should Nexus do?
+    validations:
+      required: true

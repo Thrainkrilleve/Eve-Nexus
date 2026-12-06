@@ -1,0 +1,4 @@
+# Normalize to LF everywhere. SQLx checksums migration files byte-for-byte, so CRLF vs LF
+# checkouts would otherwise make the same migration look modified to an existing database.
+* text=auto eol=lf
+*.docx binary
