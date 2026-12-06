@@ -49,11 +49,13 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
           git checkout --quiet --detach FETCH_HEAD
 
-      # Push to main and the nightly run always analyse. A pull request analyses
-      # only when dependencies or Dockerfiles changed; otherwise the check stays green.
+      # Push to main and the nightly run always analyse.
+      # Only the self-hosted runner skips pull requests that change no app code, to save its
+      # time. GitHub-hosted runs always analyze: a code scanning rule waits for CodeQL results
+      # on every pull request, and a skipped run would leave it waiting.
       - name: Decide whether this job has work
         id: scope
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && runner.environment == 'self-hosted'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
@@ -63,7 +65,7 @@ jobs:
             git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
             if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
               set +e
-              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job docker
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job app
               code=$?
               set -e
               if [ "${code}" -eq 2 ]; then
@@ -75,13 +77,13 @@ jobs:
           fi
           echo "run=${run_job}" >> "$GITHUB_OUTPUT"
           if [ "${run_job}" = false ]; then
-            echo "No dependency or Docker inputs in this pull request. The check stays green."
+            echo "No app code in this pull request. The check stays green."
           fi
 
       # CodeQL 2.27 rejects build-mode manual (and autobuild) for Rust.
       # `none` is the supported mode: the extractor reads the sources directly.
       - name: Initialize CodeQL
-        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.run != 'false'
         uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           languages: ${{ matrix.language }}
@@ -89,7 +91,7 @@ jobs:
 
       - name: Analyze
         id: analyze
-        if: github.event_name != 'pull_request' || steps.scope.outputs.run == 'true'
+        if: steps.scope.outputs.run != 'false'
         uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
           category: "/language:${{ matrix.language }}"
