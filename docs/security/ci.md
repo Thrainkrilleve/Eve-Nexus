@@ -79,7 +79,7 @@ scanned: the job builds the API, starts it on `127.0.0.1:8080` against the CI Po
   are listed in `PUBLIC` in the script.
 - **Fuzzing.** A superadmin account and session are inserted into the throwaway database
   (the app has no test-only sign-in). Schemathesis then runs the coverage and fuzzing phases,
-  20 examples per operation, one worker, at most 20 minutes, without following redirects.
+  20 examples per operation, one worker, at most 5 minutes on pull requests and pushes (20 in the weekly and manual runs), without following redirects.
   The only check is `not_a_server_error`. Afterwards the session must still work, so a run
   that signed itself out halfway fails instead of passing on 401s.
 - **Left out of the fuzzing** (`EXCLUDED` in the script): routes that reach EVE SSO or ESI,

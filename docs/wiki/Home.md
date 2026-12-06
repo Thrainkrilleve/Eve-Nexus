@@ -14,6 +14,7 @@ any of this; they just sign in with EVE Online.
 | Fix something that's broken | [Troubleshooting](Troubleshooting.md) |
 | Ask for help on Discord | [Getting Help](Getting-Help.md) |
 | Build Nexus or work on its code | [Development](Development.md) |
+| See what the optional usage report sends | [Telemetry](Telemetry.md) |
 
 ## What Nexus is, in one paragraph
 

@@ -3,6 +3,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { apiGet, apiSend, errorMessage } from "../lib/api";
+import { useMe } from "../lib/me";
 
 /** Mirrors `AdminHealthResponse` in crates/core-api/src/api.rs. */
 interface AdminHealth {
@@ -59,6 +61,7 @@ export function SystemHealth() {
       {state.status === "loading" && <p className="text-xs text-slate-500">Checking…</p>}
       {state.status === "error" && <p className="text-xs text-red-300">Could not load health: {state.message}</p>}
       {state.status === "ready" && <HealthView data={state.data} />}
+      <TelemetryCard />
     </div>
   );
 }
@@ -117,6 +120,83 @@ function Row({ label, value, good }: { label: string; value: string; good?: bool
     <div className="flex items-center justify-between gap-4 py-2">
       <dt className="text-xs text-slate-400">{label}</dt>
       <dd className={`font-mono-tabular truncate text-xs ${color}`}>{value}</dd>
+    </div>
+  );
+}
+
+/** Mirrors `StatusResponse` in crates/core-api/src/telemetry.rs. */
+interface Telemetry {
+  enabled: boolean;
+  receiver: string | null;
+  last_sent_at: string | null;
+  preview: unknown;
+}
+
+/** Opt-in daily report: shows exactly what would be sent, and the switch (superadmin only). */
+function TelemetryCard() {
+  const { state: meState } = useMe();
+  const isSuperadmin = meState.status === "ready" && meState.me.is_superadmin;
+  const [data, setData] = useState<Telemetry | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(() => {
+    apiGet<Telemetry>("/api/v1/admin/telemetry")
+      .then(setData)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  const toggle = async (enabled: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiSend("PUT", "/api/v1/admin/telemetry", { enabled });
+      load();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
+      <h2 className="border-b border-line pb-2.5 text-sm font-semibold text-slate-100">Anonymous usage report</h2>
+      <p className="text-xs text-slate-400">
+        Off unless you turn it on. Once a day Nexus sends the report below to the project, so we can see how many
+        installs are running, which versions, and whether they hit errors. It holds a random ID, the version and three
+        counts. No names, domain, characters or members. The receiver doesn&apos;t keep IP addresses.
+      </p>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+      {data && (
+        <>
+          {data.receiver === null ? (
+            <p className="text-xs text-slate-400">Reports are switched off for this install (TELEMETRY_URL).</p>
+          ) : (
+            <label className="flex items-center gap-2 text-sm text-slate-200">
+              <input
+                type="checkbox"
+                checked={data.enabled}
+                disabled={busy || !isSuperadmin}
+                onChange={(e) => void toggle(e.target.checked)}
+              />
+              Send the daily report
+              {!isSuperadmin && <span className="text-xs text-slate-500">(superadmin only)</span>}
+            </label>
+          )}
+          <dl className="divide-y divide-slate-800/60 text-sm">
+            <Row label="Receiver" value={data.receiver ?? "none"} />
+            <Row label="Last sent" value={data.last_sent_at ? new Date(data.last_sent_at).toLocaleString() : "never"} />
+          </dl>
+          <div>
+            <p className="mb-1 text-xs text-slate-400">Next report, exactly as it would be sent:</p>
+            <pre className="overflow-x-auto rounded-lg border border-line bg-canvas p-3 text-xs text-slate-200">
+              {JSON.stringify(data.preview, null, 2)}
+            </pre>
+          </div>
+        </>
+      )}
     </div>
   );
 }
