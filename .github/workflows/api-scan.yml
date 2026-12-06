@@ -1,0 +1,271 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Starts Nexus with an empty throwaway database inside the job, then:
+#   1. calls every /api/v1 route without a session; each must refuse (scripts/api_scan.py sweep);
+#   2. fuzzes the API as a superadmin with Schemathesis; any 5xx fails the run.
+# Nothing outside the job is scanned. Routes that reach CCP, Discord, Cloudflare or outside
+# URLs are left out of the fuzzing (EXCLUDED in scripts/api_scan.py).
+name: API scan
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-scan-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: "-D warnings"
+  # uv 0.13.13, x86_64 Linux. Checksum from the release's .sha256 file.
+  UV_VERSION: "0.13.13"
+  UV_SHA256: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+
+jobs:
+  scan:
+    name: API scan (sign-in sweep + Schemathesis)
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Decide whether this job has work
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          run_job=true
+          if [ -n "${BASE_SHA}" ] && [ "${BASE_SHA}" != "0000000000000000000000000000000000000000" ]; then
+            git fetch --quiet --depth 1 origin "${BASE_SHA}" || true
+            if git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+              set +e
+              git diff --name-only "${BASE_SHA}" HEAD | python3 scripts/ci_scope.py --job app
+              code=$?
+              set -e
+              if [ "${code}" -eq 2 ]; then
+                run_job=false
+              elif [ "${code}" -ne 0 ]; then
+                exit "${code}"
+              fi
+            fi
+          fi
+          echo "run=${run_job}" >> "$GITHUB_OUTPUT"
+          if [ "${run_job}" = false ]; then
+            echo "No API inputs in this diff. The check stays green."
+          fi
+
+      # Same database setup as the backend job. Self-hosted: the compose Postgres on the
+      # `ci` network, emptied first. GitHub-hosted: a fresh container.
+      - name: Postgres
+        if: steps.scope.outputs.run == 'true'
+        env:
+          SELF_HOSTED: ${{ runner.environment == 'self-hosted' }}
+        run: |
+          set -euo pipefail
+          if [ "${SELF_HOSTED}" = "true" ]; then
+            for _ in $(seq 1 30); do
+              if pg_isready -h postgres -p 5432 -U nexus -d nexus_test; then
+                PGPASSWORD=nexus_ci_pass psql -h postgres -U nexus -d nexus_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+                echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@postgres:5432/nexus_test" >> "$GITHUB_ENV"
+                echo "PSQL=psql -h postgres -U nexus -d nexus_test" >> "$GITHUB_ENV"
+                exit 0
+              fi
+              sleep 1
+            done
+            echo "Postgres service 'postgres' on the ci network did not become ready." >&2
+            exit 1
+          fi
+          docker rm -f nexus-scan-pg >/dev/null 2>&1 || true
+          docker run -d --name nexus-scan-pg --rm \
+            -e POSTGRES_USER=nexus \
+            -e POSTGRES_PASSWORD=nexus_ci_pass \
+            -e POSTGRES_DB=nexus_test \
+            -p 127.0.0.1:5432:5432 \
+            postgres:17.12-alpine
+          for _ in $(seq 1 30); do
+            if docker exec nexus-scan-pg pg_isready -U nexus -d nexus_test; then
+              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
+              echo "PSQL=docker exec -i nexus-scan-pg psql -U nexus -d nexus_test" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Postgres did not become ready" >&2
+          exit 1
+
+      # The API embeds web/dist. The scan only talks to the API, so a placeholder page will do.
+      - name: Placeholder web/dist
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          mkdir -p web/dist
+          printf '<!doctype html><title>Nexus API scan</title>\n' > web/dist/index.html
+
+      - name: Use image Rust toolchain
+        if: steps.scope.outputs.run == 'true' && runner.environment == 'self-hosted'
+        run: |
+          set -euo pipefail
+          if [ ! -x /opt/cargo/bin/cargo ] && [ -x /opt/cargo-seed/bin/cargo ]; then
+            mkdir -p /opt/cargo/bin
+            cp -R /opt/cargo-seed/bin/. /opt/cargo/bin/
+          fi
+          if [ ! -d /opt/rustup/toolchains ] && [ -d /opt/rustup-seed/toolchains ]; then
+            mkdir -p /opt/rustup
+            cp -R /opt/rustup-seed/. /opt/rustup/
+          fi
+          echo "/opt/cargo/bin" >> "$GITHUB_PATH"
+          echo "CARGO_HOME=/opt/cargo" >> "$GITHUB_ENV"
+          echo "RUSTUP_HOME=/opt/rustup" >> "$GITHUB_ENV"
+
+      - name: Install Rust toolchain
+        if: steps.scope.outputs.run == 'true' && runner.environment != 'self-hosted'
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: "1.100.1"
+
+      - name: Cache Cargo dependencies
+        if: steps.scope.outputs.run == 'true'
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: api-scan
+
+      - name: Build the API
+        if: steps.scope.outputs.run == 'true'
+        run: cargo build --locked -p core-api
+
+      # A throwaway install: test vault key, a client id CCP doesn't know, loopback only.
+      - name: Start Nexus
+        if: steps.scope.outputs.run == 'true'
+        env:
+          VAULT_MASTER_KEYS: "1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" # gitleaks:allow (test-only key)
+          NEXUS_DEV_SINGLE_ROLE: "true"
+          PUBLIC_URL: "http://localhost:8080"
+          BIND_ADDR: "127.0.0.1:8080"
+          EVE_CLIENT_ID: "api-scan-not-a-real-client"
+          RUST_LOG: "core_api=info,tower_http=warn"
+        run: |
+          set -euo pipefail
+          nohup ./target/debug/core-api > nexus.log 2>&1 &
+          echo $! > nexus.pid
+          for _ in $(seq 1 120); do
+            if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null 2>&1; then
+              echo "Nexus is up"
+              exit 0
+            fi
+            if ! kill -0 "$(cat nexus.pid)" 2>/dev/null; then
+              echo "Nexus exited during start-up" >&2
+              tail -n 50 nexus.log >&2
+              exit 1
+            fi
+            sleep 1
+          done
+          echo "Nexus did not answer /api/v1/health within 120 s" >&2
+          tail -n 50 nexus.log >&2
+          exit 1
+
+      - name: Every route refuses a request without a session
+        if: steps.scope.outputs.run == 'true'
+        run: python3 scripts/api_scan.py sweep http://127.0.0.1:8080
+
+      # A superadmin and a session, written straight into the throwaway database the way the
+      # tests do it. The app has no test-only sign-in.
+      - name: Scan session
+        if: steps.scope.outputs.run == 'true'
+        env:
+          PGPASSWORD: nexus_ci_pass
+        run: |
+          set -euo pipefail
+          token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
+          echo "::add-mask::${token}"
+          echo "SCAN_TOKEN=${token}" >> "$GITHUB_ENV"
+          $PSQL -v ON_ERROR_STOP=1 -v token="${token}" <<'SQL'
+          WITH a AS (INSERT INTO accounts (is_superadmin) VALUES (TRUE) RETURNING id)
+          INSERT INTO sessions (account_id, token_hash, expires_at)
+          SELECT id, sha256(convert_to(:'token', 'UTF8')), NOW() + INTERVAL '3 hours' FROM a;
+          SQL
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: nexus_session=${token}" http://127.0.0.1:8080/api/v1/me)
+          if [ "$code" != "200" ]; then
+            echo "The scan session isn't accepted (/api/v1/me answered ${code})" >&2
+            exit 1
+          fi
+
+      - name: Install Schemathesis (hash-pinned)
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          dir="${GITHUB_WORKSPACE}/.scan-tools"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/uv.tar.gz" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  $dir/uv.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/uv.tar.gz" -C "$dir" --strip-components=1
+          export UV_CACHE_DIR="$dir/cache"
+          "$dir/uv" venv --quiet --python python3 "$dir/venv"
+          "$dir/uv" pip install --quiet --python "$dir/venv/bin/python" --require-hashes \
+            -r scripts/api-scan-requirements.txt
+          "$dir/venv/bin/st" --version
+
+      - name: Fuzz the API (Schemathesis)
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/api_scan.py spec openapi.json
+          .scan-tools/venv/bin/st run openapi.json \
+            --url http://127.0.0.1:8080 \
+            --checks not_a_server_error \
+            --phases coverage,fuzzing \
+            --max-examples 20 \
+            --max-time 1200 \
+            --max-redirects 0 \
+            --request-timeout 15 \
+            --workers 1 \
+            --header "Cookie: nexus_session=${SCAN_TOKEN}" \
+            --header "Origin: http://localhost:8080" \
+            --report junit --report-dir scan-report \
+            --no-color
+
+      # The fuzzing must not have signed the scan out or broken the server: a run that
+      # lost its session halfway would only have tested the sign-in check.
+      - name: Session and server still fine after the scan
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: nexus_session=${SCAN_TOKEN}" http://127.0.0.1:8080/api/v1/me)
+          if [ "$code" != "200" ]; then
+            echo "After the scan /api/v1/me answered ${code}; part of the scan ran signed out." >&2
+            exit 1
+          fi
+
+      - name: Server log on failure
+        if: failure() && steps.scope.outputs.run == 'true'
+        run: |
+          grep -nE "panicked|ERROR" nexus.log | tail -n 80 || true
+
+      - name: Stop Nexus
+        if: always() && steps.scope.outputs.run == 'true'
+        run: |
+          [ -f nexus.pid ] && kill "$(cat nexus.pid)" 2>/dev/null || true
+          docker rm -f nexus-scan-pg >/dev/null 2>&1 || true

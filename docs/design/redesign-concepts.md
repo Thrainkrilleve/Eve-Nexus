@@ -10,7 +10,7 @@ the first sign-in.
 
 - Live mockups: the private "EVE Nexus UI Redesign Concepts" design canvas. In Play, click the
   sun or moon to switch theme; the Tweaks panel also changes the accent colour.
-- Source: [mockups/](mockups/) (Design Component `.dc.html` files; they render on the canvas).
+- Source: the `mockups/` folder next to this page (Design Component `.dc.html` files; they render on the canvas).
 
 ## Shared foundation
 

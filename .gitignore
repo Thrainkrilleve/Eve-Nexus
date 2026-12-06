@@ -22,3 +22,6 @@ Thumbs.db
 
 # TypeScript incremental build info
 *.tsbuildinfo
+
+# Docs site build output
+/_build/

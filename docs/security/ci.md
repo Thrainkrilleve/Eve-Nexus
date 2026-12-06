@@ -20,6 +20,7 @@ version that commit was. Dependabot's `github-actions` updates keep those pins c
 | CodeQL | push to `main`, nightly, and pull requests that touch dependencies or Dockerfiles. Other pull requests exit 0 | Rust and JavaScript/TypeScript, `build-mode: none` | the analysis itself fails |
 | Gitleaks | pull request and push to `main` | open-source gitleaks CLI, checksum-pinned, scans the checked-out tree | a secret finding |
 | Trivy | push to `main`, nightly, and pull requests that touch dependencies or Dockerfiles. Other pull requests exit 0 | `trivy fs` on the repository. No image build | a CRITICAL or HIGH vulnerability that has a fix |
+| API scan | pull request, push to `main`, weekly, and by hand. A diff without Rust, migration or web changes exits 0 | Starts Nexus with an empty database inside the job, checks that every `/api/v1` route refuses a request without a session, then fuzzes the API as a superadmin with Schemathesis | a route answers without a session, any 5xx, or the scan session stops working |
 | OpenSSF Scorecard | pull request, push to `main`, and weekly, only while the repository is public | Scorecard. Results are published only when the repository is public. `SCORECARD_TOKEN`, when set, is the `repo_token` | the Scorecard action itself fails |
 | Release | tag `v*` only | multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/<owner>/eve-nexus`, keyless cosign signature, Buildx SBOM and provenance, GitHub release draft | the build, push, sign, or draft fails |
 
@@ -62,6 +63,36 @@ when it is set. A job condition cannot read secrets, so that token does not star
 job on a private repository; remove the condition to run it there, and leave
 `publish_results` tied to the repository being public. Do not require the Scorecard
 check while the repository is private: a skipped job is not a passing required check.
+
+### API scan
+
+`.github/workflows/api-scan.yml` and `scripts/api_scan.py`. Nothing outside the job is
+scanned: the job builds the API, starts it on `127.0.0.1:8080` against the CI Postgres
+(emptied first), and stops it at the end.
+
+- **Description of the API.** Nexus has no hand-written OpenAPI file. `api_scan.py spec`
+  reads the `.route(...)` calls and how `main.rs` nests the routers, so the list of paths and
+  methods comes from the code on every run. Bodies and query strings are not described;
+  write endpoints get random JSON objects.
+- **Sign-in sweep.** `api_scan.py sweep` calls every `/api/v1` route without a session. Each
+  must answer 4xx. A 2xx or 3xx, a 5xx, or no answer fails the job. The few public routes
+  are listed in `PUBLIC` in the script.
+- **Fuzzing.** A superadmin account and session are inserted into the throwaway database
+  (the app has no test-only sign-in). Schemathesis then runs the coverage and fuzzing phases,
+  20 examples per operation, one worker, at most 20 minutes, without following redirects.
+  The only check is `not_a_server_error`. Afterwards the session must still work, so a run
+  that signed itself out halfway fails instead of passing on 401s.
+- **Left out of the fuzzing** (`EXCLUDED` in the script): routes that reach EVE SSO or ESI,
+  Discord, Cloudflare or an outside URL, the emergency routes (the maintenance gate would stop
+  the scan), erasing the account and OIDC sign-out. The sweep still checks them without a
+  session, which stops at the sign-in check.
+- **Pinning.** uv is checksum-pinned. Schemathesis and its dependencies are pinned by hash in
+  `scripts/api-scan-requirements.txt`; the regenerate command is at the top of that file.
+- **On the self-hosted runner** it needs no Docker: Python 3 and `psql` from the image, and
+  the compose Postgres. On GitHub-hosted runners Postgres is a container, as in the backend
+  job.
+- The start-up still downloads CCP's public SDE, as any install does. No ESI token exists in
+  the throwaway database, so nothing calls ESI on a pilot's behalf.
 
 ### Gitleaks
 
