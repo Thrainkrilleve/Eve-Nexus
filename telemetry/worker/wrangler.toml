@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+name = "nexus-telemetry"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Request logs would hold IP addresses. Keep them off.
+[observability]
+enabled = false
+
+# Deletes reports older than a year.
+[triggers]
+crons = ["17 3 * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nexus-telemetry"
+# Paste the id that `npx wrangler d1 create nexus-telemetry` prints.
+database_id = "REPLACE_WITH_DATABASE_ID"

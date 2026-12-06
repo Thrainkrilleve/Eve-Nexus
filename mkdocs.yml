@@ -66,6 +66,7 @@ nav:
       - Troubleshooting: wiki/Troubleshooting.md
       - Getting help: wiki/Getting-Help.md
       - Development: wiki/Development.md
+      - Telemetry: wiki/Telemetry.md
   - Security:
       - Threat model: security/threat-model.md
       - Incident runbook: security/incident-runbook.md
@@ -75,6 +76,7 @@ nav:
       - Character and user management: design/character-and-user-management.md
       - OIDC provider: design/oidc-provider.md
       - Admin MFA: design/admin-mfa.md
+      - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
       - Redesign concepts: design/redesign-concepts.md
       - Visual direction: design/visual-direction-options.md

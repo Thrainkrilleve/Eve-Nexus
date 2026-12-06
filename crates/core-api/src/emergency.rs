@@ -1511,6 +1511,7 @@ pub(crate) mod tests {
             oidc_token_ip_per_minute: 30,
             oidc_jwks_per_minute: 30,
             eve_revoke_url: revoke_url,
+            telemetry_url: None,
         });
         let limiter = esi_engine::rate_limit::RateLimitTracker::default();
         let vault = Arc::new(vault);

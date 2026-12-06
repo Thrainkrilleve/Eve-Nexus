@@ -28,6 +28,7 @@ mod scopes;
 mod session;
 mod sso;
 mod state_engine;
+mod telemetry;
 mod throttle;
 mod tokens;
 mod tunnel;
@@ -270,6 +271,7 @@ async fn async_main(
         maintenance,
     };
     jobs::spawn(state.clone());
+    telemetry::spawn(state.clone());
     tunnel::start(&state).await;
     if let Err(e) = oidc::reseal_signing_keys(&state.db, &state.vault).await {
         tracing::error!(error = ?e, "OIDC signing keys were not re-sealed");
@@ -303,6 +305,7 @@ async fn async_main(
         .merge(tunnel::router())
         .merge(emergency::router())
         .merge(mfa::router())
+        .merge(telemetry::router())
         .merge(discord::api_router())
         .merge(oidc::api_router());
 
@@ -325,6 +328,8 @@ async fn async_main(
         state.clone(),
         emergency::gate,
     ));
+    // Counts 5xx responses for the opt-in telemetry report (a number, nothing else).
+    let app = app.layer(axum::middleware::from_fn(telemetry::count_server_errors));
     let app = with_security_headers(app, config.is_https(), config.hsts_include_subdomains)
         .layer(CompressionLayer::new())
         .layer(

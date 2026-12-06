@@ -61,6 +61,9 @@ pub struct AppConfig {
     pub oidc_jwks_per_minute: u32,
     /// Where ESI refresh tokens are revoked. Defaults to CCP. Tests point it at a local server.
     pub eve_revoke_url: String,
+    /// Where the opt-in daily telemetry report goes. `None`: telemetry can't be turned on
+    /// (TELEMETRY_URL=off, or no receiver configured). See `telemetry.rs`.
+    pub telemetry_url: Option<String>,
 }
 
 #[derive(Clone)]
@@ -304,6 +307,8 @@ impl AppConfig {
             );
         }
 
+        let telemetry_url = parse_telemetry_url(env::var("TELEMETRY_URL").ok().as_deref())?;
+
         Ok(Self {
             tunnel_external,
             tunnel_origin,
@@ -327,6 +332,7 @@ impl AppConfig {
             oidc_token_ip_per_minute,
             oidc_jwks_per_minute,
             eve_revoke_url,
+            telemetry_url,
         })
     }
 
@@ -418,6 +424,7 @@ impl fmt::Debug for AppConfig {
             .field("oidc_token_ip_per_minute", &self.oidc_token_ip_per_minute)
             .field("oidc_jwks_per_minute", &self.oidc_jwks_per_minute)
             .field("eve_revoke_url", &self.eve_revoke_url)
+            .field("telemetry_url", &self.telemetry_url)
             .field(
                 "discord",
                 &self.discord.as_ref().map(|d| {
@@ -431,9 +438,48 @@ impl fmt::Debug for AppConfig {
     }
 }
 
+/// Reads TELEMETRY_URL. Unset or empty: the project's receiver, if one is built in.
+/// `off`: telemetry disabled for this install. Anything else must be a plain `https://` URL
+/// without credentials, or startup fails.
+pub fn parse_telemetry_url(raw: Option<&str>) -> Result<Option<String>, String> {
+    let raw = raw.map(str::trim).unwrap_or_default();
+    if raw.is_empty() {
+        return Ok(crate::telemetry::DEFAULT_RECEIVER.map(str::to_string));
+    }
+    if raw.eq_ignore_ascii_case("off") {
+        return Ok(None);
+    }
+    let bad = || "TELEMETRY_URL must be an https:// URL without credentials, or 'off'".to_string();
+    let url = url::Url::parse(raw).map_err(|_| bad())?;
+    if url.scheme() != "https"
+        || url.host_str().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+    {
+        return Err(bad());
+    }
+    Ok(Some(url.to_string()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn telemetry_url_rules() {
+        assert_eq!(
+            parse_telemetry_url(None),
+            Ok(crate::telemetry::DEFAULT_RECEIVER.map(str::to_string))
+        );
+        assert_eq!(parse_telemetry_url(Some(" OFF ")), Ok(None));
+        assert_eq!(
+            parse_telemetry_url(Some("https://receiver.example/v1/report")),
+            Ok(Some("https://receiver.example/v1/report".into()))
+        );
+        assert!(parse_telemetry_url(Some("http://receiver.example/v1/report")).is_err());
+        assert!(parse_telemetry_url(Some("https://user:pw@receiver.example/")).is_err());
+        assert!(parse_telemetry_url(Some("not a url")).is_err());
+    }
 
     #[test]
     fn debug_output_redacts_secrets() {
@@ -467,6 +513,7 @@ mod tests {
             oidc_token_ip_per_minute: 60,
             oidc_jwks_per_minute: 60,
             eve_revoke_url: crate::sso::EVE_REVOKE_URL.into(),
+            telemetry_url: None,
         };
         let out = format!("{cfg:?}");
         assert!(

@@ -30,6 +30,7 @@ Restart Nexus after any change.
 | `OIDC_TOKEN_PER_MINUTE` | no | `120` | How many `/oauth/token` and `/oauth/revoke` requests one client id from one IP may make in a minute. |
 | `OIDC_TOKEN_IP_PER_MINUTE` | no | `60` | How many of those requests one IP may make in a minute, whatever client id it sends. Stops a caller from rotating ids to force a password hash on every try. |
 | `OIDC_JWKS_PER_MINUTE` | no | `60` | How many `/oauth/jwks` requests one client IP may make in a minute. |
+| `TELEMETRY_URL` | no | the project's receiver | Where the opt-in daily usage report goes. `off` disables it for this install, whatever the switch on System Health says. Any other value must be an `https://` URL with no username or password, or Nexus won't start. Nothing is sent until a superadmin turns the report on. See [Telemetry](Telemetry.md). |
 | `RUST_LOG` | no | `core_api=debug,esi_engine=info,tower_http=info,sqlx=warn` | Log detail. See [Operations → Logs](Operations.md#logs). |
 
 ## Common setups

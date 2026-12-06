@@ -228,17 +228,22 @@ jobs:
             -r scripts/api-scan-requirements.txt
           "$dir/venv/bin/st" --version
 
+      # Pull requests and pushes get a 5-minute fuzz so they don't hold the runner. The weekly
+      # run and manual runs get the full 20 minutes. Schemathesis prints little until it ends.
       - name: Fuzz the API (Schemathesis)
         if: steps.scope.outputs.run == 'true'
+        env:
+          SCAN_SECONDS: ${{ (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '1200' || '300' }}
         run: |
           set -euo pipefail
           python3 scripts/api_scan.py spec openapi.json
+          echo "Fuzzing for up to ${SCAN_SECONDS} seconds."
           .scan-tools/venv/bin/st run openapi.json \
             --url http://127.0.0.1:8080 \
             --checks not_a_server_error \
             --phases coverage,fuzzing \
             --max-examples 20 \
-            --max-time 1200 \
+            --max-time "${SCAN_SECONDS}" \
             --max-redirects 0 \
             --request-timeout 15 \
             --workers 1 \

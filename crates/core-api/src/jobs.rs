@@ -216,6 +216,7 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
         }
         Err(e) => {
             tracing::warn!(job_id = job.id, queue = %job.queue, attempt = job.attempts, error = %e, "Background job failed");
+            crate::telemetry::record_job_failure();
             worker::fail_job(&state.db, &job, &e).await
         }
     };
