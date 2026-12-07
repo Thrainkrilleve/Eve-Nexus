@@ -254,7 +254,8 @@ pub async fn required(db: &PgPool) -> Result<bool, sqlx::Error> {
 }
 
 /// Records a proof on the session. A code doesn't replace a passkey proof that is still fresh,
-/// and doesn't extend it either.
+/// and doesn't extend it either. The `COALESCE` matters: on a session that never proved a
+/// factor both columns are NULL, the guard would be NULL, and the proof would silently not stick.
 async fn mark_session(
     conn: &mut PgConnection,
     session: Uuid,
@@ -263,8 +264,8 @@ async fn mark_session(
     sqlx::query(
         "UPDATE sessions SET mfa_at = NOW(), mfa_method = $2
          WHERE id = $1
-           AND NOT ($2 = 'totp' AND mfa_method = 'webauthn'
-                    AND mfa_at > NOW() - make_interval(secs => $3))",
+           AND NOT COALESCE($2 = 'totp' AND mfa_method = 'webauthn'
+                             AND mfa_at > NOW() - make_interval(secs => $3), FALSE)",
     )
     .bind(session)
     .bind(method)
@@ -1586,14 +1587,7 @@ mod tests {
         .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
 
-        // A stale proof: removing the factor asks for a fresh one first.
-        sqlx::query(
-            "UPDATE sessions SET mfa_at = NOW() - INTERVAL '10 minutes' WHERE account_id = $1",
-        )
-        .bind(account)
-        .execute(&db)
-        .await
-        .unwrap();
+        // No proof yet on this session: removing the factor asks for one first.
         let (st, body) = call("DELETE", "/api/v1/me/mfa/totp", json!({})).await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         assert_eq!(body, "step_up_required:any:mfa.remove");
@@ -1605,6 +1599,17 @@ mod tests {
         )
         .await;
         assert_eq!(st, StatusCode::NO_CONTENT, "{body}");
+        let (proof, method): (Option<DateTime<Utc>>, Option<String>) =
+            sqlx::query_as("SELECT mfa_at, mfa_method FROM sessions WHERE account_id = $1")
+                .bind(account)
+                .fetch_one(&db)
+                .await
+                .unwrap();
+        assert!(
+            proof.is_some(),
+            "a code proves a session that never proved anything"
+        );
+        assert_eq!(method.as_deref(), Some("totp"));
         let logged: Option<serde_json::Value> = sqlx::query_scalar(
             "SELECT metadata FROM audit_logs WHERE actor_account_id = $1 AND action = 'mfa.step_up'",
         )
