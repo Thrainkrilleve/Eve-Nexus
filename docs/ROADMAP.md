@@ -93,7 +93,8 @@ Design: [docs/design/coalition-structure.md](design/coalition-structure.md). Bui
 - [x] 3. Automatic tokens: scope categories, one disclosure at first sign-in, per-category switches. Done: disclosure before every EVE sign-in, category picker on Admin → Organisation, switches on Characters, switched-off categories in leaders' member lists
 - [x] 4. In-depth character page (also the leadership background-check view). Done: `/pilot/<id>` from Characters and member lists, ESI sweep per category into summaries, leader views audit-logged, data deleted when a category is switched off
 - [x] 5. Leadership tools: member lists, compliance, checks. Done: **Members** (Management), per-unit member list with checks, registration per corp, CSV export (audit-logged)
-- [ ] 6. Setup wizard, last, tested on a fresh `docker compose up`
+- [ ] 6. Setup wizard, last, tested on a fresh `docker compose up`. It also asks who runs the
+      install, for the privacy policy's "Who runs this site" section (today it says "its administrators")
 
 The OIDC provider was next after step 5; it is built (see Phase 2).
 

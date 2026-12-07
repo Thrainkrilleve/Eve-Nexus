@@ -11,7 +11,6 @@ import { useDisclosure } from "../components/Disclosure";
  */
 export function Privacy() {
   const { info, error } = useDisclosure(false);
-  const org = info?.org_name ?? "The organisation that runs this site";
   const days = info?.report_retention_days;
 
   return (
@@ -24,7 +23,7 @@ export function Privacy() {
           <div>
             <h1 className="text-xl font-bold text-slate-100">Privacy policy</h1>
             <p className="text-xs text-slate-500">
-              Version {info?.policy_version ?? "…"}. This is the policy you agree to on the sign-in screen.
+              Version {info?.policy_version ?? "…"}. Signing in to this site means you agree to this policy.
             </p>
           </div>
         </header>
@@ -32,8 +31,8 @@ export function Privacy() {
 
         <Section title="Who runs this site">
           <p>
-            {org} runs this copy of EVE Nexus on its own server. Your data is stored there. It is not sent to the people who make
-            Nexus, or to anyone else. Signing in goes through EVE Online&apos;s own login page; Nexus never sees your EVE password.
+            This copy of EVE Nexus is run by its administrators on their own server. Your data is stored there. It is not sent
+            to the people who make Nexus, or to anyone else. Signing in goes through EVE Online&apos;s own login page; Nexus never sees your EVE password.
           </p>
           <p>
             If an administrator turns on usage statistics, Nexus sends one small report a day: a random install ID, the version
@@ -98,7 +97,7 @@ export function Privacy() {
               groups or access may need it.
             </li>
             <li>Remove Nexus from your EVE account entirely on CCP&apos;s third-party applications page.</li>
-            <li>For anything else, contact the administrators of {info?.org_name ?? "this site"}.</li>
+            <li>For anything else, contact this site&apos;s administrators.</li>
           </ul>
         </Section>
 
