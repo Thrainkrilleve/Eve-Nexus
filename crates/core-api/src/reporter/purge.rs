@@ -3,7 +3,7 @@
 
 //! Retention for background-check findings.
 //!
-//! Switching a category off, or losing the token (revoked or transferred), stops Nexus reading
+//! Switching a category off, or losing the token (revoked or transferred), stops Sovrel reading
 //! that data and deletes the stored data itself (at once, or at the next sweep). Findings, the
 //! summary and alert text already built from it are kept as a record and expire with the normal
 //! retention window, counted from when the finding was last seen. While the source is withdrawn

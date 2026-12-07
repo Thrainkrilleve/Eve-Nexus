@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! The character page: what Nexus knows about one character, collected from ESI (migration
+//! The character page: what Sovrel knows about one character, collected from ESI (migration
 //! 0012), and the same page as leadership's background-check view.
 //!
 //! - **Collection** (`sweep`, queue `esi.character.sweep`): each section is read for every
@@ -623,7 +623,7 @@ async fn collect(
     })
 }
 
-/// Reads killmails this character is on that Nexus hasn't read yet (public, never change).
+/// Reads killmails this character is on that Sovrel hasn't read yet (public, never change).
 /// A few per run, so a pilot with a long history doesn't use up the ESI budget at once.
 async fn read_killmails(state: &AppState, id: i64) -> Result<(), EsiError> {
     let todo: Vec<(i64, String)> = sqlx::query_as(

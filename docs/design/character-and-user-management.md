@@ -5,7 +5,7 @@ cut) are built. Follows coalition steps 1–5; the setup wizard stays last.
 
 ## Why
 
-Nexus today is closer to a check-in system: it knows who a pilot is, which State they get,
+Sovrel today is closer to a check-in system: it knows who a pilot is, which State they get,
 and whether their token works. The character page (`/pilot/<id>`) shows one-line summaries.
 Leaders can't browse a pilot's assets, wallet or mail. Admins have no way to find an
 account and act on it.
@@ -42,9 +42,9 @@ with Discord alerts and a digest. The flags:
 **AA core user management:** each user's main, State, groups and services. Admins can
 change a user's groups, see group join history, notifications and announcements.
 
-## What Nexus has and lacks
+## What Sovrel has and lacks
 
-| | Nexus today | Gap |
+| | Sovrel today | Gap |
 |---|---|---|
 | Character page | Summary cards per category | No detail lists: assets, journal, mail, contracts, orders, notifications, skill list by group, clones |
 | Account view | Alts sidebar | No account-wide totals (SP, ISK, assets, ships across all characters) |
@@ -108,17 +108,17 @@ Rules:
 
 - **Members filters:** character age, time in corp, SP range, current ship, location or home, last login, and "has character outside".
 - **Background checks: a port of Reporter (aa-reporter 0.17.1), not a rewrite.**
-  Reporter is about 7,500 lines of Python. Its parts map onto Nexus like this:
+  Reporter is about 7,500 lines of Python. Its parts map onto Sovrel like this:
 
-  | Reporter | Nexus |
+  | Reporter | Sovrel |
   |---|---|
-  | `checks/` (registry, `Check` base, character and user contexts) | Rust `Check` trait with the same names, reading Nexus tables instead of CorpTools |
+  | `checks/` (registry, `Check` base, character and user contexts) | Rust `Check` trait with the same names, reading Sovrel tables instead of CorpTools |
   | Checks: `watched_contacts`, `contract_with_unregistered`, `fresh_character`, `shared_corp_history`, `counterparty_corp_cluster`, `corp_hopping`, `hostile_corp_history`, `audit_health`, `hostile_standings`, `hostile_mail`, `hostile_membership`, `awox_kill`, `hostile_fleet`, `isk_with_unregistered`, `donor_burst`, `liquidation_then_outflow` | Same checks, same severities, same thresholds |
   | `engine/` (report, describe, patterns): the plain-English report | Report on the account overview and a "Report" tab; flags in Members |
   | `blacklists`, `lists`, `parties`, `lookups` | Hostile and watch lists on Admin, filled from negative standings plus manual entries |
   | `evidence` | Each finding links to the rows behind it (journal entry, contract, kill, mail header) |
   | `alerts` (Discord webhook, digest, new-user notice) | Discord alerts through the existing Discord settings |
-  | `api_ct` (CorpTools reader), `api_fats` (AFAT reader) | Not needed: Nexus reads its own tables. Fleet checks wait for Fleets & PAPs |
+  | `api_ct` (CorpTools reader), `api_fats` (AFAT reader) | Not needed: Sovrel reads its own tables. Fleet checks wait for Fleets & PAPs |
 
   The checks need the detail tables from section A (journal, contracts, kills, contacts, mail
   headers, corp history), so the port comes after A.
@@ -131,7 +131,7 @@ Filter by actor, target, action and date. Paged. Leaders see entries for account
 
 ## Suggested order
 
-1. **B. User management** plus **D. Audit log viewer.** Smallest, and it turns Nexus into a management system right away.
+1. **B. User management** plus **D. Audit log viewer.** Smallest, and it turns Sovrel into a management system right away.
 2. **A. Account overview, first cut:** Overview, Skills, Clones, Assets, Wallet. These need the new detail tables and sweeps.
 3. **A. continued:** Market and contracts, Mail, Notifications, Contacts, Kills, History.
 4. **C. Members filters and the Reporter port** (checks, report, lists, then Discord alerts).
@@ -140,7 +140,7 @@ Filter by actor, target, action and date. Paged. Leaders see entries for account
 
 - **Mail:** leaders may read mail bodies. Each opened message is audit-logged.
 - **Retention:** journal, transactions, mail, notifications and killmails are kept for **180 days**.
-- **Reporter:** ported from aa-reporter v0.17.1 and built into Nexus. The detection rules are
+- **Reporter:** ported from aa-reporter v0.17.1 and built into Sovrel. The detection rules are
   not in the public repository (see `crates/core-api/src/reporter/checks.rs`).
 - **Blacklisting** (what was called "locking") goes in with Reporter and HR, and joins Reporter's own
   blacklist (`BlacklistEntry`: alliance Google Sheet, corp blacklist, restriction levels). A

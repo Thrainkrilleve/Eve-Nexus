@@ -37,23 +37,23 @@ pub fn random_url_safe(nbytes: usize) -> String {
 }
 
 pub fn new_client_id() -> String {
-    format!("nxc_{}", random_url_safe(16))
+    format!("svc_{}", random_url_safe(16))
 }
 
 pub fn new_secret() -> String {
-    format!("nxs_{}", random_url_safe(32))
+    format!("svs_{}", random_url_safe(32))
 }
 
 pub fn new_code() -> String {
-    format!("nxcd_{}", random_url_safe(32))
+    format!("svcd_{}", random_url_safe(32))
 }
 
 pub fn new_access_token() -> String {
-    format!("nxat_{}", random_url_safe(32))
+    format!("svat_{}", random_url_safe(32))
 }
 
 pub fn new_refresh_token() -> String {
-    format!("nxrt_{}", random_url_safe(32))
+    format!("svrt_{}", random_url_safe(32))
 }
 
 pub fn sha256(data: &str) -> Vec<u8> {
@@ -475,19 +475,19 @@ mod tests {
             "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
         );
         assert_eq!(
-            hex::encode(sha256("nxcd_code-vector")),
-            "3b8765e65dd74c19cb7fdbd16b2b2ce71ba753229b96d15dcf3b0630e97470b4"
+            hex::encode(sha256("svcd_code-vector")),
+            "5a264a60789f2d71b4adb42f87549edd90a00af1f24c1b2bdce67aa22af729ee"
         );
         assert_eq!(
-            hex::encode(sha256("nxrt_refresh-vector")),
-            "799c97a813959fcdaeb50f505ee323b1e581b9db5e4cba612fbdfc1d1afb5b58"
+            hex::encode(sha256("svrt_refresh-vector")),
+            "91e275642aa2e3b61c840777c8ae2f7183aa9eff3a97b364e1bc1f2abee65802"
         );
         assert_eq!(
-            hex::encode(sha256("nxat_fixed-token-vector")),
-            "f2008dba6a039da114a7460244ec2990b062dfa1c5b3ddd0fe8ea854566d307f"
+            hex::encode(sha256("svat_fixed-token-vector")),
+            "fcae745cb22b61423b832f86cde28e6e31e371cf125247d923e62d6475d55390"
         );
         // OIDC at_hash: base64url of the left half of SHA-256(access token).
-        assert_eq!(at_hash("nxat_oidc-access-vector"), "x93ykLS_P86DqcsI3xnq4w");
+        assert_eq!(at_hash("svat_oidc-access-vector"), "4nfAwq53JVYd7wDIFuq-7w");
     }
 
     #[test]
@@ -495,21 +495,21 @@ mod tests {
         let secret = new_secret();
         let hash = hash_secret(&secret).unwrap();
         assert!(verify_secret(&secret, &hash));
-        assert!(!verify_secret("nxs_wrong", &hash));
+        assert!(!verify_secret("svs_wrong", &hash));
         assert!(!hash.contains(&secret));
         // Same Argon2id cost as 0.5's defaults: 19 MiB, 2 passes, 1 lane.
         assert!(hash.starts_with("$argon2id$v=19$m=19456,t=2,p=1$"));
     }
 
     /// PHC string produced by argon2 0.5.3 `Argon2::default()` (Argon2id v19,
-    /// m=19456, t=2, p=1, 16-byte salt) for `nxs_argon2_0_5_fixture`.
+    /// m=19456, t=2, p=1, 16-byte salt) for `svs_argon2_0_5_fixture`.
     /// Verification must keep accepting hashes already stored for clients.
     #[test]
     fn argon2_0_5_phc_still_verifies() {
-        const SECRET: &str = "nxs_argon2_0_5_fixture";
-        const PHC: &str = "$argon2id$v=19$m=19456,t=2,p=1$EREREREREREREREREREREQ$mcjkRBrN8XuVVPJWG9KK5LmYoWeKbpKYTtJ1Y+xI220";
+        const SECRET: &str = "svs_argon2_0_5_fixture";
+        const PHC: &str = "$argon2id$v=19$m=19456,t=2,p=1$EREREREREREREREREREREQ$0VgyBVtmgiluOFEHgq9oMS8/q3q0CvlmiV0Ake7RuxU";
         assert!(verify_secret(SECRET, PHC));
-        assert!(!verify_secret("nxs_wrong", PHC));
+        assert!(!verify_secret("svs_wrong", PHC));
         assert!(PHC.contains("m=19456,t=2,p=1"));
     }
 

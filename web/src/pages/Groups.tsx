@@ -157,7 +157,7 @@ export function Groups() {
         <h1 className="text-xl font-bold text-slate-100">Groups &amp; SIGs</h1>
         <p className="text-xs text-slate-400">
           Special interest groups, squads and roles. Joining a group can give
-          you extra access in Nexus.
+          you extra access in Sovrel.
         </p>
       </div>
 

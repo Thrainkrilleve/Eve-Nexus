@@ -63,7 +63,7 @@ const CLOCK_SKEW_SECS: i64 = 5;
 /// `system_config` key: when true, accounts without a factor are refused step-up actions.
 pub const REQUIRED_KEY: &str = "admin_mfa_required";
 const TOTP_STEP: i64 = 30;
-const ISSUER: &str = "EVE Nexus";
+const ISSUER: &str = "Sovrel";
 
 /// What a dangerous action accepts as proof.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -399,7 +399,7 @@ struct StatusView {
     /// Until when this session may do step-up actions, and with which kind of proof.
     fresh_until: Option<DateTime<Utc>>,
     fresh_method: Option<String>,
-    /// Passkeys need Nexus on https (or `localhost` during development).
+    /// Passkeys need Sovrel on https (or `localhost` during development).
     passkeys_available: bool,
     locked: bool,
 }
@@ -454,7 +454,7 @@ fn webauthn(state: &AppState) -> Result<Webauthn, AdminError> {
     if url.scheme() != "https" && host != "localhost" {
         return Err((
             StatusCode::CONFLICT,
-            "Passkeys need Nexus on https (PUBLIC_URL).".into(),
+            "Passkeys need Sovrel on https (PUBLIC_URL).".into(),
         ));
     }
     let origin = Url::parse(&state.config.public_origin()).map_err(|_| config_error())?;
@@ -559,7 +559,7 @@ async fn main_name(db: &PgPool, account: Uuid) -> Result<String, AdminError> {
     .fetch_optional(db)
     .await
     .map_err(db_error)?;
-    Ok(name.unwrap_or_else(|| "Nexus account".into()))
+    Ok(name.unwrap_or_else(|| "Sovrel account".into()))
 }
 
 #[derive(Deserialize)]

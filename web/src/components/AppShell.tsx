@@ -57,7 +57,7 @@ export function AppShell() {
           <div className="grid h-7 w-7 place-items-center rounded-md bg-accent text-xs font-extrabold text-canvas">
             N
           </div>
-          <span className="text-sm font-bold tracking-wider text-slate-100">EVE NEXUS</span>
+          <span className="text-sm font-bold tracking-wider text-slate-100">EVE SOVREL</span>
           <button
             onClick={() => setCollapsed((c) => !c)}
             className="ml-2 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
@@ -231,7 +231,7 @@ function SessionGate() {
   }
   if (state.status === "error") {
     return (
-      <Panel title="Could not reach EVE Nexus">
+      <Panel title="Could not reach Sovrel">
         <p className="text-xs text-slate-400">{state.message}</p>
         <button onClick={reload} className="mt-3 rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600">
           Retry

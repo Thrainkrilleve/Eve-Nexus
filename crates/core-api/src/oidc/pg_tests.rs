@@ -105,7 +105,7 @@ async fn obtain_code(db: &PgPool, account: Uuid, client_id: &str, scope: &str) -
         assert_eq!(query_of(&back, "state"), "state-demo");
         query_of(&back, "code")
     };
-    assert!(code.starts_with("nxcd_"), "{code}");
+    assert!(code.starts_with("svcd_"), "{code}");
     (code, verifier)
 }
 
@@ -693,8 +693,8 @@ async fn code_pkce_refresh_and_denials() {
         &token_input(
             "authorization_code",
             &open.client.client_id,
-            "nxs_nope",
-            "nxcd_unused",
+            "svs_nope",
+            "svcd_unused",
             &verifier,
             "",
         ),
@@ -703,7 +703,7 @@ async fn code_pkce_refresh_and_denials() {
     .await
     .unwrap_err();
     assert_eq!(with_secret.error, "invalid_client");
-    assert!(public_tokens.access_token.starts_with("nxat_"));
+    assert!(public_tokens.access_token.starts_with("svat_"));
 
     let (_, challenge) = pkce();
     let mut plain = auth_input(&client_id, &challenge, scope);
@@ -755,7 +755,7 @@ async fn code_pkce_refresh_and_denials() {
     let fresh = protocol::consent_submit(&db, member, txn, true, None, chrono::Utc::now())
         .await
         .unwrap();
-    assert!(query_of(&fresh, "code").starts_with("nxcd_"), "{fresh}");
+    assert!(query_of(&fresh, "code").starts_with("svcd_"), "{fresh}");
     let (code, verifier) = obtain_code(&db, member, &client_id, scope).await;
     let first = protocol::issue_token(
         &db,
@@ -1215,7 +1215,7 @@ async fn read_api_scopes_and_revocation() {
 
     // A garbage token and a revoked token are both refused.
     assert!(
-        protocol::check_access_token(&db, "nxat_not-a-real-token")
+        protocol::check_access_token(&db, "svat_not-a-real-token")
             .await
             .is_err()
     );

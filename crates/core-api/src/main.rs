@@ -215,7 +215,7 @@ async fn async_main(
     )?);
 
     let user_agent = format!(
-        "EVE-Nexus/{} (+{})",
+        "Sovrel/{} (+{})",
         env!("CARGO_PKG_VERSION"),
         config.public_url
     );
@@ -349,7 +349,7 @@ async fn async_main(
     tracing::info!(
         bind = %config.bind_addr,
         public_url = %config.public_url,
-        "EVE Nexus core-api listening"
+        "Sovrel core-api listening"
     );
 
     // ConnectInfo exposes the TCP peer so client_ip can apply TRUSTED_PROXIES.
@@ -399,7 +399,7 @@ fn spawn_session_cleanup(db: PgPool) {
 
 /// Browser hardening headers on every response.
 ///
-/// `frame-ancestors 'none'` / `X-Frame-Options: DENY` stop other sites from framing Nexus
+/// `frame-ancestors 'none'` / `X-Frame-Options: DENY` stop other sites from framing Sovrel
 /// (clickjacking the consent and sign-out forms). `form-action` allows this origin, EVE's
 /// authorize host, and Discord's. The disclosure form and the Discord link form post here;
 /// the browser then follows the redirect. Chrome applies `form-action` to every hop of that
@@ -574,7 +574,7 @@ async fn serve_spa(uri: Uri) -> Response {
             None => {
                 return (
                     StatusCode::OK,
-                    "EVE Nexus Core API is running. Build web/dist to serve the embedded Tactical Industrial UI.",
+                    "Sovrel Core API is running. Build web/dist to serve the embedded Tactical Industrial UI.",
                 )
                     .into_response();
             }

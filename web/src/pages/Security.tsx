@@ -57,7 +57,7 @@ export function Security() {
       <header>
         <h1 className="text-xl font-bold text-slate-100">Security</h1>
         <p className="mt-1 text-sm text-slate-400">
-          A second factor on top of your EVE sign-in. Nexus asks for it again
+          A second factor on top of your EVE sign-in. Sovrel asks for it again
           before changes that could hurt the whole install, like granting
           superadmin, the tunnel or revoking every ESI grant, and it stays
           confirmed for 5 minutes.
@@ -133,7 +133,7 @@ function Passkeys({
       </h2>
       <p className="text-xs text-slate-400">
         A YubiKey or other security key, Windows Hello, Touch ID, or a passkey
-        in your phone or password manager. The key keeps its secret; Nexus
+        in your phone or password manager. The key keeps its secret; Sovrel
         stores only its public half. Needed for the most sensitive actions.
       </p>
       {status.credentials.length > 0 && (
@@ -164,7 +164,7 @@ function Passkeys({
       )}
       {!status.passkeys_available ? (
         <p className="text-xs text-slate-500">
-          Passkeys need Nexus on https (PUBLIC_URL).
+          Passkeys need Sovrel on https (PUBLIC_URL).
         </p>
       ) : !supported ? (
         <p className="text-xs text-slate-500">

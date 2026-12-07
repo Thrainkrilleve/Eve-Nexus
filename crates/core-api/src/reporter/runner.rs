@@ -27,7 +27,7 @@ pub const RUN_EVERY: Duration = Duration::minutes(30);
 
 /// Bump when the hostile matching or severity rules change, so stored findings are re-checked
 /// on the next run even if the list itself is the same.
-const HOSTILE_RULES_VERSION: &str = "nexus-1";
+const HOSTILE_RULES_VERSION: &str = "sovrel-1";
 const HOSTILE_FLAGGED: &[&str] = &[
     "isk_with_unregistered",
     "contract_with_unregistered",
@@ -461,10 +461,10 @@ mod tests {
             },
         );
         let lists = EntityLists::new(entries, HashMap::new());
-        // SHA-256("10"), then SHA-256("nexus-1:" + that hex). Stored on the reporter config.
+        // SHA-256("10"), then SHA-256("sovrel-1:" + that hex). Stored on the reporter config.
         assert_eq!(
             hostile_list_fingerprint(&lists),
-            "a7ba1654d07357bb3e4b729be72c55f93e5d701312bc17e61317d22cccf4abd8"
+            "cf854c737479a4ea7470a9f95dff30e194f55a6b86fb44056b2539dcb3e74914"
         );
     }
 }

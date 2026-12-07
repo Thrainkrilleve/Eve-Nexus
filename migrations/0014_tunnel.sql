@@ -1,6 +1,6 @@
 -- Built-in Cloudflare Tunnel (Admin → Tunnel). One row at most.
 --
--- Nexus creates the tunnel, its public hostname and the DNS record through the Cloudflare API,
+-- Sovrel creates the tunnel, its public hostname and the DNS record through the Cloudflare API,
 -- then runs cloudflared itself. Both tokens are sealed with the vault key (AES-GCM, bound to
 -- their purpose), like ESI refresh tokens.
 CREATE TABLE tunnel_config (

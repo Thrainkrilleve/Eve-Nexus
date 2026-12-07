@@ -589,7 +589,7 @@ pub fn hostile_parts(findings: &[&Stored]) -> Parts {
 }
 
 /// Template variables for a liquidation, or None if every outflow now goes to a character on
-/// Nexus (paying a corp mate on Nexus after selling is ordinary).
+/// Sovrel (paying a corp mate on Sovrel after selling is ordinary).
 pub fn liquidation_vars(f: &Stored, kind_of: &HashMap<i64, &'static str>) -> Option<Vars> {
     let ev = &f.evidence;
     let (s, e) = (start(f), end(f));
@@ -1006,7 +1006,7 @@ pub fn blacklist_contact(findings: &[&Stored]) -> (Vars, Parts) {
 }
 
 /// Template variables for a corp cluster, or None once fewer than `minimum` of its members
-/// are still off Nexus.
+/// are still off Sovrel.
 pub fn cluster_vars(
     f: &Stored,
     kind_of: &HashMap<i64, &'static str>,

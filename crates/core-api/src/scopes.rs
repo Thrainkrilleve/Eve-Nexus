@@ -10,10 +10,10 @@
 //!   asks for `publicData` only. An HR application (`hr=1`) asks for every category.
 //! - **Pilots restrict afterwards.** On Characters each category has a switch per character.
 //!   Off: a `scope_restrictions` row is written, the category's scopes leave the token's
-//!   `granted_scopes` at once (Nexus and leadership stop using them), and later sign-ins strip
+//!   `granted_scopes` at once (Sovrel and leadership stop using them), and later sign-ins strip
 //!   them again. On: the row goes; scopes CCP still grants come straight back, others need one
 //!   more sign-in with that character.
-//! - `esi_tokens.ccp_scopes` is what CCP granted; `granted_scopes` is what Nexus may use.
+//! - `esi_tokens.ccp_scopes` is what CCP granted; `granted_scopes` is what Sovrel may use.
 
 use crate::{
     AppState,
@@ -40,13 +40,13 @@ pub const STRUCTURE_NAMES_SCOPE: &str = "esi-universe.read_structures.v1";
 pub struct Category {
     pub key: &'static str,
     pub label: &'static str,
-    /// What it lets Nexus read, in the pilot's words.
+    /// What it lets Sovrel read, in the pilot's words.
     pub description: &'static str,
     /// Who can see the data.
     pub who: &'static str,
     /// Private data under CCP's developer policy: needs explicit opt-in.
     pub sensitive: bool,
-    /// Always requested, can't be switched off: Nexus doesn't work without it.
+    /// Always requested, can't be switched off: Sovrel doesn't work without it.
     pub required: bool,
     pub scopes: &'static [&'static str],
 }
@@ -115,7 +115,7 @@ pub const CATEGORIES: &[Category] = &[
         key: "corp_contacts",
         label: "Corp & alliance contacts",
         description: "Your corporation's and alliance's contact lists, if your roles allow it. Used to recognise allies (blues).",
-        who: "Nexus only, to decide who counts as an ally",
+        who: "Sovrel only, to decide who counts as an ally",
         sensitive: false,
         required: false,
         scopes: &[
@@ -285,7 +285,7 @@ pub async fn requested_scopes(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
     sign_in_scopes(db, false).await
 }
 
-/// The scopes Nexus may use: CCP's grant minus the scopes of restricted categories.
+/// The scopes Sovrel may use: CCP's grant minus the scopes of restricted categories.
 pub fn usable(ccp_scopes: &[String], restricted: &[String]) -> Vec<String> {
     let mut blocked: BTreeSet<&str> = restricted
         .iter()
@@ -369,7 +369,7 @@ const VETTING: VettingNotice = VettingNotice {
 
 #[derive(Serialize)]
 struct Disclosure {
-    /// The coalition / alliance / corp this Nexus serves, if set up.
+    /// The coalition / alliance / corp this Sovrel serves, if set up.
     org_name: Option<String>,
     policy_version: String,
     /// Categories every sign-in asks for. Empty until an admin saves a list: the request
@@ -542,7 +542,7 @@ struct SwitchInput {
 
 #[derive(Serialize)]
 struct Switched {
-    /// Scopes Nexus may now use for the character.
+    /// Scopes Sovrel may now use for the character.
     granted_scopes: Vec<String>,
     /// Switching on needs one more sign-in with this character: CCP's grant lacks some scopes.
     needs_sign_in: bool,
@@ -562,7 +562,7 @@ async fn set_category(
     };
     if cat.required && !input.enabled {
         return Err(bad(format!(
-            "{} can't be switched off: Nexus needs it to know who you are",
+            "{} can't be switched off: Sovrel needs it to know who you are",
             cat.label
         )));
     }

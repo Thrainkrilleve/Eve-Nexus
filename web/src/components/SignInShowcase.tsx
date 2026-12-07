@@ -74,7 +74,7 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
 
       <header className="flex items-center gap-3 p-8">
         <div className="grid h-8 w-8 place-items-center rounded-md bg-white text-sm font-black text-black">N</div>
-        <span className="text-sm font-bold tracking-[0.35em]">EVE NEXUS</span>
+        <span className="text-sm font-bold tracking-[0.35em]">EVE SOVREL</span>
       </header>
 
       <main className="flex flex-1 items-center px-8 sm:px-16">
@@ -84,7 +84,7 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
           </h1>
           <p className="nx-rise mt-5 text-base text-slate-400" style={{ "--i": 1 } as React.CSSProperties}>
             {continuing
-              ? "An app asked Nexus to sign you in. Continue with EVE Online, then you'll be asked if that app may see your account."
+              ? "An app asked Sovrel to sign you in. Continue with EVE Online, then you'll be asked if that app may see your account."
               : "Sign in with any of your characters through EVE Online. Link your alts once you're in."}
           </p>
           {ssoCancelled && <p className="mt-4 text-sm text-amber-300">EVE SSO sign-in was cancelled.</p>}
@@ -104,7 +104,7 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
           <p>
             © 2014 CCP hf. All rights reserved. &ldquo;EVE&rdquo;, &ldquo;EVE Online&rdquo;, &ldquo;CCP&rdquo;, and all
             related logos and images are trademarks or registered trademarks of CCP hf. This material is used with
-            limited permission of CCP hf. EVE Nexus is not endorsed by CCP.
+            limited permission of CCP hf. Sovrel is not endorsed by CCP.
           </p>
           <SourceLink className="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200" />
         </div>

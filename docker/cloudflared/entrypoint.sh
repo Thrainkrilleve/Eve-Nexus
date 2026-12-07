@@ -10,4 +10,4 @@ if [ -z "${TUNNEL_TOKEN:-}" ]; then
   echo "CLOUDFLARE_TUNNEL_TOKEN is not set. The connector is idle."
   exec sleep infinity
 fi
-exec /usr/local/bin/cloudflared --no-autoupdate tunnel run --url "${TUNNEL_URL:-http://nexus:8080}"
+exec /usr/local/bin/cloudflared --no-autoupdate tunnel run --url "${TUNNEL_URL:-http://sovrel:8080}"

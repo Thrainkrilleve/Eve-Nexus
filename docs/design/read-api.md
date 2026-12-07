@@ -3,7 +3,7 @@
 
 # Read API for outside apps
 
-Status: built (v1). An app that signs pilots in with Nexus (see the
+Status: built (v1). An app that signs pilots in with Sovrel (see the
 [OIDC provider](oidc-provider.md)) can read what the pilot agreed to share, with the same
 access token, without touching the pilot UI. This is how add-ons that run as separate apps
 get their data.
@@ -46,8 +46,8 @@ A character is:
 }
 ```
 
-`corporation` and `alliance` are `null` when Nexus doesn't know them; `name` inside them is
-`null` until Nexus has resolved the name.
+`corporation` and `alliance` are `null` when Sovrel doesn't know them; `name` inside them is
+`null` until Sovrel has resolved the name.
 
 Errors use the OAuth shape: `{"error": "...", "error_description": "..."}`.
 

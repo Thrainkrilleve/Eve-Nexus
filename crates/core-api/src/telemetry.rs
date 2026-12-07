@@ -3,7 +3,7 @@
 
 //! Opt-in install telemetry (`docs/design/telemetry.md`).
 //!
-//! Off by default. When a superadmin turns it on, Nexus posts one small report a day: a random
+//! Off by default. When a superadmin turns it on, Sovrel posts one small report a day: a random
 //! install ID, the version and three error counts. Nothing about the alliance, its domain or its
 //! members is sent. The report goes through its own HTTP client, because the shared one puts
 //! `PUBLIC_URL` in its User-Agent.
@@ -40,7 +40,7 @@ const LAST_SENT_KEY: &str = "telemetry.last_sent_at";
 /// How often the sender checks whether a report is due. A report is due 24 hours after the last.
 const CHECK_INTERVAL: Duration = Duration::from_secs(3600);
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
-const USER_AGENT: &str = "EVE-Nexus-telemetry";
+const USER_AGENT: &str = "Sovrel-telemetry";
 
 static SERVER_ERRORS: AtomicU64 = AtomicU64::new(0);
 static JOB_FAILURES: AtomicU64 = AtomicU64::new(0);

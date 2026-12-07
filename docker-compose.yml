@@ -1,58 +1,58 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# EVE Nexus with Docker Compose. See docs/wiki/Installation.md ("Docker").
+# Sovrel with Docker Compose. See docs/wiki/Installation.md ("Docker").
 #
 #   cp .env.example .env        # fill in POSTGRES_PASSWORD, VAULT_MASTER_KEYS, EVE_CLIENT_ID, PUBLIC_URL
-#   docker compose up -d                        # Nexus + Postgres, on http://localhost:8080 only
-#   docker compose --profile caddy up -d        # + Caddy with automatic HTTPS for NEXUS_DOMAIN
+#   docker compose up -d                        # Sovrel + Postgres, on http://localhost:8080 only
+#   docker compose --profile caddy up -d        # + Caddy with automatic HTTPS for SOVREL_DOMAIN
 #
 # Cloudflare Tunnel is a separate service (no compose profile). Set CLOUDFLARE_TUNNEL_TOKEN
 # to the connector token from the dashboard install command (the long eyJ... string, not the
-# tunnel id). The public hostname's service must be http://nexus:8080. An empty token leaves
+# tunnel id). The public hostname's service must be http://sovrel:8080. An empty token leaves
 # the connector idle. See docs/wiki/Installation.md for installs that used to run cloudflared
-# inside the nexus container.
+# inside the sovrel container.
 #
 # Image tags are pinned on purpose: change them deliberately, not by accident on a pull.
 
-name: eve-nexus
+name: sovrel
 
 services:
   postgres:
     image: postgres:17.12-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: nexus_owner
-      POSTGRES_DB: nexus
+      POSTGRES_USER: sovrel_owner
+      POSTGRES_DB: sovrel
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (letters and digits only)}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env (letters and digits only)}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
-    # No ports: Postgres is only reachable on the nexus network.
+    # No ports: Postgres is only reachable on the sovrel network.
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexus_owner -d nexus"]
+      test: ["CMD-SHELL", "pg_isready -U sovrel_owner -d sovrel"]
       interval: 5s
       timeout: 5s
       retries: 12
     networks:
       - internal
 
-  nexus:
+  sovrel:
     build: .
-    image: eve-nexus:0.2.0
+    image: sovrel:0.2.0
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgres://nexus_app:${POSTGRES_APP_PASSWORD}@postgres:5432/nexus
-      DATABASE_MIGRATE_URL: postgres://nexus_owner:${POSTGRES_PASSWORD}@postgres:5432/nexus
+      DATABASE_URL: postgres://sovrel_app:${POSTGRES_APP_PASSWORD}@postgres:5432/sovrel
+      DATABASE_MIGRATE_URL: postgres://sovrel_owner:${POSTGRES_PASSWORD}@postgres:5432/sovrel
       VAULT_MASTER_KEYS: ${VAULT_MASTER_KEYS:?Set VAULT_MASTER_KEYS in .env (see .env.example) and back it up}
       EVE_CLIENT_ID: ${EVE_CLIENT_ID:?Set EVE_CLIENT_ID in .env (developers.eveonline.com)}
       EVE_CLIENT_SECRET: ${EVE_CLIENT_SECRET:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
-      SOURCE_URL: ${SOURCE_URL:-https://github.com/Thrainkrilleve/Eve-Nexus}
+      SOURCE_URL: ${SOURCE_URL:-https://github.com/Thrainkrilleve/Sovrel}
       BIND_ADDR: 0.0.0.0:8080
       # Caddy (.10) and the cloudflared connector (.11) may set forwarding headers. Not the
       # whole network: connections to the published port arrive from the network's gateway.
@@ -61,7 +61,7 @@ services:
       CF_HEADER_PEERS: 127.0.0.1/32,::1/128,172.31.250.11/32
       # Set when a connector token is configured. The token itself is not passed in.
       TUNNEL_CONNECTOR: ${CLOUDFLARE_TUNNEL_TOKEN:+external}
-      TUNNEL_ORIGIN: http://nexus:8080
+      TUNNEL_ORIGIN: http://sovrel:8080
       TRUST_CLOUDFLARE_IPS: ${TRUST_CLOUDFLARE_IPS:-false}
       CONSENT_POLICY_VERSION: ${CONSENT_POLICY_VERSION:-3}
       AFFILIATION_INTERVAL_MINUTES: ${AFFILIATION_INTERVAL_MINUTES:-}
@@ -73,7 +73,7 @@ services:
       RUST_LOG: ${RUST_LOG:-core_api=info,esi_engine=info,tower_http=info,sqlx=warn}
     ports:
       # This machine only. Put Caddy or a tunnel in front for anything else.
-      - "127.0.0.1:${NEXUS_PORT:-8080}:8080"
+      - "127.0.0.1:${SOVREL_PORT:-8080}:8080"
     user: "10001:10001"
     read_only: true
     cap_drop:
@@ -87,15 +87,15 @@ services:
       - edge
 
   # Connector only. No vault key, no database password, no Discord token.
-  # Edge network only: it can reach nexus and cannot reach Postgres.
+  # Edge network only: it can reach sovrel and cannot reach Postgres.
   cloudflared:
     build:
       context: .
       dockerfile: docker/cloudflared/Dockerfile
-    image: eve-nexus-cloudflared:0.2.0
+    image: sovrel-cloudflared:0.2.0
     restart: unless-stopped
     depends_on:
-      - nexus
+      - sovrel
     user: "65532:65532"
     read_only: true
     cap_drop:
@@ -104,7 +104,7 @@ services:
       - no-new-privileges:true
     environment:
       TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
-      TUNNEL_URL: http://nexus:8080
+      TUNNEL_URL: http://sovrel:8080
     tmpfs:
       - /tmp:size=16m,mode=1777
       - /var/lib/cloudflared:size=8m,mode=700,uid=65532,gid=65532
@@ -116,8 +116,8 @@ services:
     profiles: [caddy]
     image: caddy:2.11-alpine
     restart: unless-stopped
-    depends_on: [nexus]
-    command: caddy reverse-proxy --from ${NEXUS_DOMAIN:-localhost} --to nexus:8080
+    depends_on: [sovrel]
+    command: caddy reverse-proxy --from ${SOVREL_DOMAIN:-localhost} --to sovrel:8080
     ports:
       - "80:80"
       - "443:443"

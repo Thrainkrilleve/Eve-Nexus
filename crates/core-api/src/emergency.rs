@@ -289,7 +289,7 @@ async fn maintenance(
 fn ping_started(state: &AppState, accepted: &Accepted, who: &str) {
     let state = state.clone();
     let text = format!(
-        "Nexus emergency revoke started ({who}): {} stored grants wiped locally, {} sessions ended. CCP revoke is running in the background (job {}). Maintenance: {}.",
+        "Sovrel emergency revoke started ({who}): {} stored grants wiped locally, {} sessions ended. CCP revoke is running in the background (job {}). Maintenance: {}.",
         accepted.wiped,
         accepted.sessions,
         accepted.job_id,
@@ -718,13 +718,13 @@ pub async fn reject_maintenance_sign_in(
         Ok(true) => Ok(()),
         Ok(false) => Err((
             StatusCode::SERVICE_UNAVAILABLE,
-            "Nexus is in maintenance mode".into(),
+            "Sovrel is in maintenance mode".into(),
         )),
         Err(e) => {
             tracing::error!(error = %e, "maintenance sign-in check failed closed");
             Err((
                 StatusCode::SERVICE_UNAVAILABLE,
-                "Nexus is in maintenance mode".into(),
+                "Sovrel is in maintenance mode".into(),
             ))
         }
     }
@@ -920,7 +920,7 @@ pub async fn gate(State(state): State<AppState>, request: Request, next: Next) -
     }
     (
         StatusCode::SERVICE_UNAVAILABLE,
-        "Nexus is in maintenance mode",
+        "Sovrel is in maintenance mode",
     )
         .into_response()
 }
@@ -1518,7 +1518,7 @@ pub(crate) mod tests {
         let vault = Arc::new(vault);
         crate::AppState {
             names: esi_engine::names::NameResolver::new(http.clone(), db.clone(), limiter.clone()),
-            esi: esi_engine::client::EsiClient::new(db.clone(), "EVE-Nexus-test", None)
+            esi: esi_engine::client::EsiClient::new(db.clone(), "Sovrel-test", None)
                 .unwrap()
                 .with_limiter(limiter.clone()),
             esi_limiter: limiter,

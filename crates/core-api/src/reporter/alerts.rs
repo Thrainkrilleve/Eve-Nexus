@@ -10,7 +10,7 @@
 //!   (the baseline), so switching alerts on doesn't flood the channel. Medium alerts and
 //!   registration notices get their own baselines.
 //! - A message is the item's sentence and a link to the report. Blacklist reasons, mail and other
-//!   evidence stay on Nexus. Mentions are off and Discord formatting in names is escaped.
+//!   evidence stay on Sovrel. Mentions are off and Discord formatting in names is escaped.
 //! - At most MAX_POSTS per run; the rest are summed up in one more message.
 
 use super::{Config, report::Report, save_config, webhook};
@@ -63,7 +63,7 @@ pub fn escape_alert(text: &str) -> String {
         .replace("www.", "www.\u{200b}")
 }
 
-/// What Discord is told. The finding sentence stays in Nexus: it can quote a donation
+/// What Discord is told. The finding sentence stays in Sovrel: it can quote a donation
 /// reason or draw a conclusion ("likely an alt"), and neither belongs in a webhook.
 fn alert_line(severity: &str, applicant: bool) -> String {
     let who = if applicant {
@@ -72,7 +72,7 @@ fn alert_line(severity: &str, applicant: bool) -> String {
         "A member"
     };
     format!(
-        "{who} has a new {severity} report item. Open the report in Nexus to review it. This message does not say what was found."
+        "{who} has a new {severity} report item. Open the report in Sovrel to review it. This message does not say what was found."
     )
 }
 
@@ -110,7 +110,7 @@ fn report_url(state: &AppState, account: Uuid) -> String {
 async fn post(_state: &AppState, url: &str, payload: Value) -> Result<(), String> {
     let mut payload = payload;
     payload["allowed_mentions"] = json!({ "parse": [] });
-    payload["username"] = json!("Nexus checks");
+    payload["username"] = json!("Sovrel checks");
     for attempt in 0..2 {
         let res = webhook_http()
             .post(url)
@@ -303,7 +303,7 @@ pub async fn send_new(
         let accounts: HashSet<Uuid> = rest.iter().map(|c| c.account).collect();
         tokio::time::sleep(PAUSE).await;
         let text = format!(
-            "…and {} more new report item{} for {} account{}. See Members in Nexus.",
+            "…and {} more new report item{} for {} account{}. See Members in Sovrel.",
             rest.len(),
             if rest.len() == 1 { "" } else { "s" },
             accounts.len(),
@@ -593,7 +593,7 @@ pub async fn send_digest(state: &AppState, force: bool) -> Result<String, String
     .await
     .map_err(|e| e.to_string())?;
     let embed = json!({
-        "title": format!("Nexus checks digest since {} UTC", since.format("%b %-d, %H:%M")),
+        "title": format!("Sovrel checks digest since {} UTC", since.format("%b %-d, %H:%M")),
         "url": format!("{}/leadership/members", state.config.public_url.trim_end_matches('/')),
         "description": description,
         "color": 0x375A7F,
@@ -615,7 +615,7 @@ pub async fn send_test(state: &AppState) -> Result<String, String> {
     post(
         state,
         &url,
-        json!({ "content": "Nexus checks test message: new High and Medium report items and new registrations will post here, once each, with a link to the report." }),
+        json!({ "content": "Sovrel checks test message: new High and Medium report items and new registrations will post here, once each, with a link to the report." }),
     )
     .await?;
     Ok("Test message sent.".into())

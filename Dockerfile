@@ -2,8 +2,8 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# EVE Nexus: one static-ish binary with the web UI embedded.
-#   docker compose build      (or: docker build -t eve-nexus .)
+# Sovrel: one static-ish binary with the web UI embedded.
+#   docker compose build      (or: docker build -t sovrel .)
 
 # 1. Web UI (embedded into the binary by rust-embed, so it must exist before step 2).
 FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
@@ -38,9 +38,9 @@ RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends ca-certificates libssl3 \
  && rm -rf /var/lib/apt/lists/* \
- && useradd --system --uid 10001 --no-create-home nexus
+ && useradd --system --uid 10001 --no-create-home sovrel
 COPY --from=server /usr/local/bin/core-api /usr/local/bin/core-api
-USER nexus
+USER sovrel
 ENV BIND_ADDR=0.0.0.0:8080
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \

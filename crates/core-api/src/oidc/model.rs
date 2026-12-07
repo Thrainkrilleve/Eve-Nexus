@@ -21,7 +21,7 @@ pub const KEY_PUBLISH_SKEW_SECS: i32 = 60;
 pub const REFRESH_TTL_DAYS: i64 = 30;
 pub const TXN_TTL_MINUTES: i64 = 10;
 
-pub const RESUME_COOKIE: &str = "nexus_oidc_resume";
+pub const RESUME_COOKIE: &str = "sovrel_oidc_resume";
 
 #[derive(Serialize)]
 pub struct ScopeInfo {
@@ -34,7 +34,7 @@ pub const SCOPES: &[ScopeInfo] = &[
     ScopeInfo {
         scope: "openid",
         label: "Sign in",
-        description: "Confirms your Nexus account and your main character's name.",
+        description: "Confirms your Sovrel account and your main character's name.",
     },
     ScopeInfo {
         scope: "profile",
@@ -44,7 +44,7 @@ pub const SCOPES: &[ScopeInfo] = &[
     ScopeInfo {
         scope: "groups",
         label: "Groups and State",
-        description: "Your Nexus State and the groups you belong to.",
+        description: "Your Sovrel State and the groups you belong to.",
     },
     ScopeInfo {
         scope: "eve",
@@ -266,7 +266,7 @@ impl IntoResponse for OAuthError {
         } else if self.status == StatusCode::UNAUTHORIZED {
             res.headers_mut().insert(
                 header::WWW_AUTHENTICATE,
-                HeaderValue::from_static("Basic realm=\"nexus\", error=\"invalid_client\""),
+                HeaderValue::from_static("Basic realm=\"sovrel\", error=\"invalid_client\""),
             );
         }
         res

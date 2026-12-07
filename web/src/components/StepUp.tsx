@@ -32,7 +32,7 @@ export interface MfaStatus {
 }
 
 /** Tells the reminder banner to look again. */
-export const MFA_CHANGED = "nexus:mfa-changed";
+export const MFA_CHANGED = "sovrel:mfa-changed";
 
 interface Request {
   level: StepUpLevel;

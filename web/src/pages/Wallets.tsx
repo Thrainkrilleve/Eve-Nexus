@@ -132,7 +132,7 @@ export function Wallets() {
   );
 
   const disconnect = async (c: Corp) => {
-    if (!confirm(`Stop reading ${c.name}'s wallet? Nexus deletes the balances and journal it stored for it.`)) return;
+    if (!confirm(`Stop reading ${c.name}'s wallet? Sovrel deletes the balances and journal it stored for it.`)) return;
     try {
       await apiSend("DELETE", `/api/v1/leadership/units/${c.unit_id}/wallet`);
       setReload((n) => n + 1);
@@ -188,7 +188,7 @@ export function Wallets() {
         >
           {notice === "connected" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />}
           <span className="flex-1">
-            {notice === "connected" ? "Wallet connected. Nexus reads it within a few minutes, then every hour." : (CONNECT_ERRORS[notice] ?? CONNECT_ERRORS.failed)}
+            {notice === "connected" ? "Wallet connected. Sovrel reads it within a few minutes, then every hour." : (CONNECT_ERRORS[notice] ?? CONNECT_ERRORS.failed)}
           </span>
           <button onClick={() => go({}, true)} className="text-current/70 hover:text-current" aria-label="Dismiss">
             <X className="h-4 w-4" />
@@ -248,7 +248,7 @@ export function Wallets() {
 
           {connected.length === 0 ? (
             <Note>
-              No wallet is connected yet. A director or accountant of the corporation clicks <strong>Connect wallet</strong> and signs in with EVE once; Nexus then reads it every hour.
+              No wallet is connected yet. A director or accountant of the corporation clicks <strong>Connect wallet</strong> and signs in with EVE once; Sovrel then reads it every hour.
             </Note>
           ) : (
             <>
@@ -358,7 +358,7 @@ export function Wallets() {
                   </div>
                   <Pager page={page} pages={Math.max(1, Math.ceil(data.total / PAGE_SIZE))} total={data.total} setPage={(p) => go({ page: p || null }, true)} />
                   <p className="mt-2 text-[11px] text-slate-500">
-                    EVE shows the last 30 days of journal; Nexus keeps entries for {data.keep_days} days from when it first read them.
+                    EVE shows the last 30 days of journal; Sovrel keeps entries for {data.keep_days} days from when it first read them.
                   </p>
                 </section>
               )}
@@ -395,10 +395,10 @@ function ConnectDialog({ corp, policyVersion, onClose }: { corp: Corp; policyVer
             wallet to anyone else.
           </p>
           <ul className="list-disc space-y-1 pl-5 text-xs text-slate-400">
-            <li>Nexus reads the balance of all seven divisions and their journal every hour.</li>
+            <li>Sovrel reads the balance of all seven divisions and their journal every hour.</li>
             <li>Leaders of {corp.name} and of the pages above it can see it here. Nobody else can.</li>
-            <li>The character is added to your Nexus account if it isn't already.</li>
-            <li>Disconnecting stops the reads and deletes what Nexus stored. Both are written to the audit log.</li>
+            <li>The character is added to your Sovrel account if it isn't already.</li>
+            <li>Disconnecting stops the reads and deletes what Sovrel stored. Both are written to the audit log.</li>
           </ul>
         </div>
         <input type="hidden" name="policy_version" value={policyVersion} />

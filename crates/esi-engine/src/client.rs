@@ -79,7 +79,7 @@ impl EsiClient {
         default_headers.insert(
             header::USER_AGENT,
             header::HeaderValue::from_str(user_agent)
-                .unwrap_or_else(|_| header::HeaderValue::from_static("EVE-Nexus/0.1.0")),
+                .unwrap_or_else(|_| header::HeaderValue::from_static("Sovrel/0.1.0")),
         );
 
         let http = Client::builder()

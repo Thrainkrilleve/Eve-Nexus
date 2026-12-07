@@ -40,7 +40,7 @@ export function ceremonyMessage(e: unknown): string {
     if (e.name === "InvalidStateError")
       return "That key is already registered on this account.";
     if (e.name === "SecurityError")
-      return "The browser refused: Nexus must be opened at its own address (PUBLIC_URL).";
+      return "The browser refused: Sovrel must be opened at its own address (PUBLIC_URL).";
   }
   return e instanceof Error ? e.message : "Something went wrong";
 }
@@ -108,7 +108,7 @@ export async function registerPasskey(name: string) {
     "/api/v1/me/mfa/webauthn/register/start",
     { name },
   );
-  if (!start) throw new Error("No answer from Nexus");
+  if (!start) throw new Error("No answer from Sovrel");
   const credential = await create(start.options);
   await apiSend("POST", "/api/v1/me/mfa/webauthn/register/finish", {
     challenge_id: start.challenge_id,
@@ -122,7 +122,7 @@ export async function provePasskey(action?: string) {
     "POST",
     "/api/v1/me/mfa/verify/webauthn/start",
   );
-  if (!start) throw new Error("No answer from Nexus");
+  if (!start) throw new Error("No answer from Sovrel");
   const credential = await get(start.options);
   await apiSend("POST", "/api/v1/me/mfa/verify/webauthn/finish", {
     challenge_id: start.challenge_id,

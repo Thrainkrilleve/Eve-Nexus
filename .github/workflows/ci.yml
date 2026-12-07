@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-name: EVE Nexus CI
+name: Sovrel CI
 
 on:
   push:
@@ -23,7 +23,7 @@ env:
   RUSTFLAGS: "-D warnings"
 
 # Runs on GitHub-hosted ubuntu-latest until the repository variable CI_RUNS_ON is
-# set to ["self-hosted","linux","x64","nexus"]. See docs/security/ci.md.
+# set to ["self-hosted","linux","x64","sovrel"]. See docs/security/ci.md.
 # A self-hosted runner never takes a pull request from a fork.
 
 jobs:
@@ -297,11 +297,11 @@ jobs:
           set -euo pipefail
           if [ "${SELF_HOSTED}" = "true" ]; then
             for _ in $(seq 1 30); do
-              if pg_isready -h postgres -p 5432 -U nexus -d nexus_test; then
+              if pg_isready -h postgres -p 5432 -U sovrel -d sovrel_test; then
                 # The compose database outlives each job. Start from an empty schema so a
                 # migration recorded by another branch can't fail this run.
-                PGPASSWORD=nexus_ci_pass psql -h postgres -U nexus -d nexus_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-                echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@postgres:5432/nexus_test" >> "$GITHUB_ENV"
+                PGPASSWORD=sovrel_ci_pass psql -h postgres -U sovrel -d sovrel_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+                echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@postgres:5432/sovrel_test" >> "$GITHUB_ENV"
                 exit 0
               fi
               sleep 1
@@ -313,16 +313,16 @@ jobs:
             echo "GitHub-hosted Postgres needs Docker, and this runner has no socket." >&2
             exit 1
           fi
-          docker rm -f nexus-ci-pg >/dev/null 2>&1 || true
-          docker run -d --name nexus-ci-pg --rm \
-            -e POSTGRES_USER=nexus \
-            -e POSTGRES_PASSWORD=nexus_ci_pass \
-            -e POSTGRES_DB=nexus_test \
+          docker rm -f sovrel-ci-pg >/dev/null 2>&1 || true
+          docker run -d --name sovrel-ci-pg --rm \
+            -e POSTGRES_USER=sovrel \
+            -e POSTGRES_PASSWORD=sovrel_ci_pass \
+            -e POSTGRES_DB=sovrel_test \
             -p 127.0.0.1:5432:5432 \
             postgres:17.12-alpine
           for _ in $(seq 1 30); do
-            if docker exec nexus-ci-pg pg_isready -U nexus -d nexus_test; then
-              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
+            if docker exec sovrel-ci-pg pg_isready -U sovrel -d sovrel_test; then
+              echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@127.0.0.1:5432/sovrel_test" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 1

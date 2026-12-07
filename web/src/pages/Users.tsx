@@ -103,7 +103,7 @@ export function Users() {
     <div className="mx-auto max-w-7xl space-y-4">
       <header>
         <h1 className="text-xl font-bold text-slate-100">Users</h1>
-        <p className="text-xs text-slate-400">Every account on Nexus. Search finds alts too. Open an account to see everything about it and to act on it.</p>
+        <p className="text-xs text-slate-400">Every account on Sovrel. Search finds alts too. Open an account to see everything about it and to act on it.</p>
       </header>
 
       <section className="rounded-2xl border border-line bg-surface p-4">

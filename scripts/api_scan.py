@@ -5,7 +5,7 @@
     python scripts/api_scan.py spec  OUT.json   OpenAPI 3 description built from the routers
     python scripts/api_scan.py sweep BASE_URL   every /api/v1 route without a session must refuse
 
-Nexus has no hand-written OpenAPI file, so `spec` reads the `.route(...)` calls in
+Sovrel has no hand-written OpenAPI file, so `spec` reads the `.route(...)` calls in
 crates/core-api and the way main.rs nests the routers. Paths and methods come from the
 code on every run, so the description can't drift. Bodies and query strings are not
 described: the scan sends random JSON objects to write endpoints.
@@ -183,11 +183,11 @@ def spec(out: str) -> None:
         paths[path] = item
     doc = {
         "openapi": "3.0.3",
-        "info": {"title": "EVE Nexus (generated from the routers)", "version": "scan"},
+        "info": {"title": "Sovrel (generated from the routers)", "version": "scan"},
         "paths": paths,
         "components": {
             "securitySchemes": {
-                "session": {"type": "apiKey", "in": "cookie", "name": "nexus_session"}
+                "session": {"type": "apiKey", "in": "cookie", "name": "sovrel_session"}
             }
         },
         "security": [{"session": []}],

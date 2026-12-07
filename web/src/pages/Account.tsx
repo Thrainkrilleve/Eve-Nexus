@@ -92,7 +92,7 @@ const typeIcon = (typeId: number) => `https://images.evetech.net/types/${typeId}
 const STATE_TEXT: Record<SectionState, string> = {
   on: "",
   off: "Switched off by the pilot",
-  no_token: "Nexus lost access to this character",
+  no_token: "Sovrel lost access to this character",
   not_granted: "Not shared",
   not_requested: "The organisation doesn't ask for it",
 };
@@ -1680,7 +1680,7 @@ function WalletTab({ account, character, params, go }: { account: Overview; char
         </div>
         <Pager page={page} pages={Math.max(1, Math.ceil(data.total / PAGE_SIZE))} total={data.total} setPage={(p) => go({ page: p || null }, true)} />
         <p className="mt-2 text-[11px] text-slate-500">
-          EVE shows the last 30 days of journal; Nexus keeps entries for {data.keep_days} days from when it first read them.
+          EVE shows the last 30 days of journal; Sovrel keeps entries for {data.keep_days} days from when it first read them.
         </p>
       </section>
       )}

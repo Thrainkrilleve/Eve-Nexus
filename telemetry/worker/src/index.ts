@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Receives the opt-in daily report from EVE Nexus installs (docs/design/telemetry.md).
+// Receives the opt-in daily report from Sovrel installs (docs/design/telemetry.md).
 // Stores one row per install per UTC day. Never reads or stores the IP address, headers
 // or location of the sender.
 

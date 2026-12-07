@@ -1,4 +1,4 @@
-# EVE Nexus
+# Sovrel
 
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597/badge)](https://www.bestpractices.dev/projects/17597)
 
@@ -8,14 +8,14 @@ Pilots sign in with their EVE account, link their alts and choose what they shar
 who's in their corp, who isn't set up properly and what their members can fly. Admins decide
 who gets in and what each person can do, and the Discord roles follow along by themselves.
 
-![The Nexus sign-in page](docs/screenshots/sign-in.png)
+![The Sovrel sign-in page](docs/screenshots/sign-in.png)
 
 > Every screenshot here uses a made-up alliance, Ashen Meridian, with made-up pilots.
 
-- **Setting it up?** The [documentation site](https://eve-nexus.readthedocs.io/) (also in
+- **Setting it up?** The [documentation site](https://sovrel.readthedocs.io/) (also in
   [docs/wiki](docs/wiki/Home.md)) walks you through installing and running it.
 - **What's done and what's coming:** the [roadmap](docs/ROADMAP.md).
-- **Latest release:** [v0.1.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/latest), a
+- **Latest release:** [v0.1.0](https://github.com/Thrainkrilleve/Sovrel/releases/latest), a
   signed container image for Docker.
 
 ---
@@ -31,9 +31,9 @@ alts and whether everything is synced.
 
 ### You choose what you share
 
-When you link a character, Nexus shows a single page explaining what it will ask EVE for. After
+When you link a character, Sovrel shows a single page explaining what it will ask EVE for. After
 that, every character has its own switches: skills, wallet, assets, mail and so on. Switching
-one off removes that data from Nexus straight away. Leaders can see that something is switched
+one off removes that data from Sovrel straight away. Leaders can see that something is switched
 off, but they never see the data.
 
 ![Characters & Tokens](docs/screenshots/characters.png)
@@ -121,7 +121,7 @@ and connecting or disconnecting is logged.
 ### Organisation
 
 Set up your coalition, its alliances and their corporations, and pick a leadership group for
-each. Choose which kinds of data Nexus asks pilots for.
+each. Choose which kinds of data Sovrel asks pilots for.
 
 ![Organisation](docs/screenshots/organisation.png)
 
@@ -150,21 +150,21 @@ can't edit or delete the entries.
 
 ### A second lock on admin powers
 
-Admins can add a passkey, a security key or an authenticator app to their account. Nexus asks
+Admins can add a passkey, a security key or an authenticator app to their account. Sovrel asks
 for it again before anything dangerous, like making someone a superadmin, blacklisting a pilot
 or changing the tunnel, so a stolen login alone can't take over your install. You can make it
 required for every admin.
 
 ### Emergency stop
 
-If something goes wrong, **Admin → Emergency** cuts every EVE connection Nexus holds, signs
-everyone out of Nexus and the tools that sign in with it, and can put the site into
+If something goes wrong, **Admin → Emergency** cuts every EVE connection Sovrel holds, signs
+everyone out of Sovrel and the tools that sign in with it, and can put the site into
 maintenance, all in one step. Pilots sign in and reconnect their characters afterwards.
 
-### Sign in with Nexus for your other tools
+### Sign in with Sovrel for your other tools
 
-Your other tools (a wiki, a fleet tracker, a corp tool) can let pilots sign in with Nexus
-instead of each having its own EVE login. Nexus checks the pilot's State and groups every
+Your other tools (a wiki, a fleet tracker, a corp tool) can let pilots sign in with Sovrel
+instead of each having its own EVE login. Sovrel checks the pilot's State and groups every
 time, so someone who leaves your alliance loses access to those tools too. Pilots see what
 each tool asks for and can cut it off on **Connected Services**.
 
@@ -175,8 +175,8 @@ builders are in the [OIDC provider](docs/design/oidc-provider.md) and
 
 ### Putting it online
 
-Nexus can set up its own Cloudflare Tunnel. Enter your domain and a Cloudflare token on the
-Tunnel page, and Nexus is online with HTTPS and no ports opened on your network.
+Sovrel can set up its own Cloudflare Tunnel. Enter your domain and a Cloudflare token on the
+Tunnel page, and Sovrel is online with HTTPS and no ports opened on your network.
 
 ![Tunnel](docs/screenshots/tunnel.png)
 
@@ -186,7 +186,7 @@ Tunnel page, and Nexus is online with HTTPS and no ports opened on your network.
 
 ## Keeping things safe
 
-- Nexus stores EVE logins encrypted, and only keeps what pilots agree to share.
+- Sovrel stores EVE logins encrypted, and only keeps what pilots agree to share.
 - Switching a category off deletes that data and stops new checks on it. Background-check findings already made are kept as a record for 180 days by default, and never more than a year.
 - Leaders see only their own members, and every look is logged.
 - Background checks write a short report on each member for leadership and HR. Pilots can't see their own, and mail is only checked for who wrote to whom.
@@ -211,7 +211,7 @@ Coming up, in this order:
 - **Operations:** timer board, structures, fleets and PAPs, doctrines and fittings, and SRP.
 - **Moving from Alliance Auth:** bring your existing install's data across.
 - **Add-ons** that anyone can write and admins can install, running safely walled off from the
-  rest of Nexus.
+  rest of Sovrel.
 - **An admin screen** for updates, backups, logs and health checks.
 - **A setup wizard** for new installs.
 
@@ -219,13 +219,13 @@ See the [roadmap](docs/ROADMAP.md) for the full list.
 
 ---
 
-## Running Nexus
+## Running Sovrel
 
-Nexus is a single program plus a database. The easiest way to run it is with Docker. The
+Sovrel is a single program plus a database. The easiest way to run it is with Docker. The
 [Installation guide](docs/wiki/Installation.md) covers everything from creating your EVE
 application to signing in for the first time.
 
-Nexus can send an anonymous daily count (version and error counts, no names or addresses) so
+Sovrel can send an anonymous daily count (version and error counts, no names or addresses) so
 we know how many installs there are and whether they're healthy. It's **off** until an admin
 turns it on. See [Telemetry](docs/wiki/Telemetry.md) for exactly what's sent.
 
@@ -233,12 +233,12 @@ turns it on. See [Telemetry](docs/wiki/Telemetry.md) for exactly what's sent.
 - [Architecture](docs/wiki/Architecture.md): how the pieces fit together
 - [Contributing](CONTRIBUTING.md), [security policy](SECURITY.md) and
   [governance](GOVERNANCE.md)
-- [Development](docs/wiki/Development.md): building Nexus, running the tests and working on the
+- [Development](docs/wiki/Development.md): building Sovrel, running the tests and working on the
   code
 
 ## License
 
-EVE Nexus is free software under the GNU Affero General Public License version 3 only.
+Sovrel is free software under the GNU Affero General Public License version 3 only.
 See [LICENSE](LICENSE). Copyright (C) 2026 Thrainkrilleve.
 
 The web app links to the source, so people using a hosted copy can get it (AGPL section 13).

@@ -10,31 +10,31 @@ instead; setup and disk limits are in [CI and branch protection](../security/ci.
 **Docker Compose:**
 
 ```bash
-cd Eve-Nexus
+cd Sovrel
 git pull
-docker compose build nexus
+docker compose build sovrel
 docker compose up -d
 ```
 
 The release that runs `cloudflared` in its own container reuses `172.31.250.0/24` for
-the edge network. An install that still has the old `<project>_nexus` network on that
+the edge network. An install that still has the old `<project>_sovrel` network on that
 subnet fails `docker compose up` with `Pool overlaps with other one on this address
-space`. Run `docker compose down`, then `docker network rm <project>_nexus`, then
+space`. Run `docker compose down`, then `docker network rm <project>_sovrel`, then
 `docker compose up -d`. With the project name in this compose file, that network is
-`eve-nexus_nexus`. The public hostname's service must be `http://nexus:8080`; see
+`sovrel_sovrel`. The public hostname's service must be `http://sovrel:8080`; see
 [Installation, Option A](Installation.md#option-a-cloudflare-tunnel-no-open-ports).
 
 **Built from source:**
 
 ```bash
-cd Eve-Nexus
+cd Sovrel
 git pull
 cd web && npm install && npm run build && cd ..
 cargo build --release -p core-api
 # stop the service, replace the binary, start it again
-sudo systemctl stop eve-nexus
-sudo cp target/release/core-api /opt/eve-nexus/
-sudo systemctl start eve-nexus
+sudo systemctl stop sovrel
+sudo cp target/release/core-api /opt/sovrel/
+sudo systemctl start sovrel
 ```
 
 Database changes apply automatically when the new version starts ("migrations verified" in the
@@ -46,7 +46,7 @@ log). Before every upgrade:
 To roll back, restore the backup taken before the upgrade and run the previous binary. Newer
 database changes are not undone automatically, so a backup is the only way back.
 
-> **Never edit files in `migrations/`.** Nexus checks each one byte-for-byte against what it has
+> **Never edit files in `migrations/`.** Sovrel checks each one byte-for-byte against what it has
 > already applied. On Windows, make sure Git doesn't rewrite line endings (the repository's
 > `.gitattributes` forces LF; keep it). See
 > [Troubleshooting → migration was modified](Troubleshooting.md#migration--was-previously-applied-but-has-been-modified).
@@ -66,17 +66,17 @@ stolen backup alone is useless to an attacker.
 **Back up (Docker Compose):**
 
 ```bash
-docker compose exec -T postgres pg_dump -U nexus_owner -Fc nexus > nexus-$(date +%F).dump
+docker compose exec -T postgres pg_dump -U sovrel_owner -Fc sovrel > sovrel-$(date +%F).dump
 ```
 
-**Restore** into an empty database, with Nexus stopped (`docker compose stop nexus`):
+**Restore** into an empty database, with Sovrel stopped (`docker compose stop sovrel`):
 
 ```bash
-docker compose exec -T postgres pg_restore -U nexus_owner -d nexus --clean --if-exists < nexus-2026-12-03.dump
+docker compose exec -T postgres pg_restore -U sovrel_owner -d sovrel --clean --if-exists < sovrel-2026-12-03.dump
 ```
 
 With a standalone container from [Installation step 2](Installation.md#2-set-up-postgresql),
-replace `docker compose exec -T postgres` with `docker exec -i nexus-pg`.
+replace `docker compose exec -T postgres` with `docker exec -i sovrel-pg`.
 
 Test a restore at least once, on a spare database.
 
@@ -95,7 +95,7 @@ Rotate when someone who had the key leaves, or on a schedule.
    unusable anyway.
 
 Also note:
-- The built-in tunnel's tokens move to the new key when Nexus starts (the log says
+- The built-in tunnel's tokens move to the new key when Sovrel starts (the log says
   "Tunnel tokens re-sealed").
 - Anyone in the middle of signing in when you restart has to start again (their sign-in cookie
   was protected by the old key). Existing sessions are not affected.
@@ -109,13 +109,13 @@ Also note:
 
 ## Logs
 
-Nexus writes logs to standard output. With systemd, read them with `journalctl -u eve-nexus`;
+Sovrel writes logs to standard output. With systemd, read them with `journalctl -u sovrel`;
 with NSSM, they go to the file you configured.
 
 | Level | Meaning |
 |---|---|
 | `INFO` | Normal events: startup, static data imports, Cloudflare range refreshes |
-| `WARN` | Something degraded but Nexus kept going: ESI unreachable, an import retried, a lookup failed |
+| `WARN` | Something degraded but Sovrel kept going: ESI unreachable, an import retried, a lookup failed |
 | `ERROR` | A request failed because of a server-side problem (usually the database) |
 
 More detail for a support request:
@@ -139,7 +139,7 @@ Point an uptime monitor (UptimeRobot, Uptime Kuma, Healthchecks…) at `https://
 
 ## Background behaviour
 
-What Nexus does on its own, so it doesn't surprise you in the logs:
+What Sovrel does on its own, so it doesn't surprise you in the logs:
 
 | Task | When |
 |---|---|
@@ -177,19 +177,19 @@ Organisation, or have one member grant it. Until then the rule can't match, and
 Each client IP may make 30 requests a minute to `/sso/*`, `/discord/*`, and the OIDC authorize,
 token, and revocation endpoints (a sign-in takes two).
 More get `429 Too Many Requests` for the rest of the minute, and the log says
-"Sign-in rate limit hit". This is always on, whatever sits in front of Nexus. Behind a proxy,
+"Sign-in rate limit hit". This is always on, whatever sits in front of Sovrel. Behind a proxy,
 the limit only works per pilot if `TRUSTED_PROXIES` is right: otherwise every pilot appears to
 come from the proxy's address and they share one allowance.
 
 ## Consent and pilot data
 
 - **What sign-in asks for.** Every sign-in first shows one screen listing the categories the
-  org asks for (Admin → Organisation → **What Nexus asks pilots for**), what each reads and who
+  org asks for (Admin → Organisation → **What Sovrel asks pilots for**), what each reads and who
   sees it. **I agree** records the agreement (scopes, policy version, time, IP in
   `scope_consents`) and asks EVE for all of them. Scopes are not set per State.
 - **Restricting afterwards.** On **Characters**, each character has a switch per category
   (Identity & corporation roles is always on). Switching one off writes a `scope_restrictions`
-  row (time, IP) and `consent.category_restricted` to the audit log; Nexus stops using those
+  row (time, IP) and `consent.category_restricted` to the audit log; Sovrel stops using those
   scopes at once and deletes the stored rows. Background-check findings already built from that
   category are kept as a record until retention expires them (see below). Leaders no longer see
   the data itself. It stays off on later sign-ins, even
@@ -198,7 +198,7 @@ come from the proxy's address and they share one allowance.
   Leaders see each member's switched-off categories in the member list of their home page.
   Switching a category off does not mark the token invalid. Characters lists organisation
   scopes EVE has not granted, which need another sign-in. Pilots can
-  remove Nexus entirely on CCP's third-party applications page.
+  remove Sovrel entirely on CCP's third-party applications page.
 - **What is kept.** The character page stores summaries, not copies: totals, counts and the
   latest few items (for mail: the 5 newest subjects and senders, never bodies; for assets:
   counts and the 5 biggest places; for wallet: the balance only), one row per character and
@@ -328,7 +328,7 @@ underneath. Each row lists its checks:
 | Inactive 30+ days | Note | No character has logged in for 30 days (needs the location category) |
 | Discord | Note | Discord isn't linked, or the pilot left the server (only with Discord set up) |
 
-**Registration by corporation** compares the characters registered in Nexus with the
+**Registration by corporation** compares the characters registered in Sovrel with the
 corporation's in-game member count (EVE's public data, read hourly).
 
 **Export CSV** downloads the list; each export is written to the audit log as
@@ -341,7 +341,7 @@ Medium items; it opens the report.
 
 ### Background checks, reports and HR
 
-Nexus reads what members share (wallet, contracts, contacts, mail headers, kills, corporation
+Sovrel reads what members share (wallet, contracts, contacts, mail headers, kills, corporation
 history) in the background and writes a **report** per account in plain sentences, for example
 that a pilot is likely an unregistered alt, or dealt with a hostile corporation. Each item says
 what to ask the pilot and what would clear it. The report is on the account page's **Report**
@@ -370,17 +370,17 @@ our own units and both blacklists are added automatically); thresholds; and the 
 (turn a rule off or change its score). A friendly entry that overrides a blacklist hit is
 called out on the lists page. The Discord webhook and the alliance sheet link are
 superadmin-only. Alerts post the pilot's name and a link, not the finding: evidence, blacklist
-reasons, mail and conclusions stay in Nexus. Findings are kept 7 to 365 days after they were
+reasons, mail and conclusions stay in Sovrel. Findings are kept 7 to 365 days after they were
 last seen (180 by default).
 
-**Blacklist** (`blacklist.manage`): blacklisting an account, or adding a character to the Nexus
+**Blacklist** (`blacklist.manage`): blacklisting an account, or adding a character to the Sovrel
 blacklist, blocks that character from signing in, ends the account's sessions, revokes its ESI
 tokens and drops the account to the default State. Corporation entries, alliance entries and
 the alliance sheet do not block sign-in; they show up in reports. You cannot blacklist a
 leader you do not outrank. Blacklist a member from their Report tab, or add any character,
 corporation or alliance by name on **Admin → Blacklist**. Reasons can be restricted to
 `blacklist.view_restricted` or `blacklist.view_ultra_restricted`, and you cannot change or
-remove an entry above your level. Entries from the alliance sheet are read-only in Nexus.
+remove an entry above your level. Entries from the alliance sheet are read-only in Sovrel.
 
 **HR → HR Audit Queue** (`hr.applications.act`): everyone signed in who isn't in a member
 State yet. The report columns need `hr.audit.view` as well. Claim an applicant; only the
@@ -421,7 +421,7 @@ also see the pages below theirs and the member list. Updates use a small Markdow
 italic, links, lists, headings, quotes, code); raw HTML is never rendered, and links only go to
 `http(s)`, `mailto` or this site. Every change is audit-logged (`home.*`).
 
-## OIDC clients (Sign in with Nexus)
+## OIDC clients (Sign in with Sovrel)
 
 Another app (a wiki, a forum, a mapper) can send pilots here instead of running its own EVE
 application. You need `admin.oidc.manage` (superadmins have it). Open **Admin → OIDC Clients**.
@@ -444,7 +444,7 @@ application. You need `admin.oidc.manage` (superadmins have it). Open **Admin �
 | Setting in the app | Value |
 |---|---|
 | Issuer / discovery | `https://auth.example.com` |
-| Client ID | the id from the registry (`nxc_…`) |
+| Client ID | the id from the registry (`svc_…`) |
 | Client secret | the secret shown once, or empty for a public client |
 | Redirect URI | `https://wiki.example.com/oauth/callback` |
 | Scopes | `openid profile groups` |
@@ -455,7 +455,7 @@ Use your own `PUBLIC_URL` as the issuer. Discovery
 revocation, and end-session addresses. ID tokens are ES256; validate them against
 `PUBLIC_URL/oauth/jwks` (`iss` is `PUBLIC_URL`, `aud` is the client id).
 
-`sub` is the Nexus account, not a character id. `name` is the main character. `groups` and
+`sub` is the Sovrel account, not a character id. `name` is the main character. `groups` and
 `state` are slugs. A pilot who loses the State or group, or who is blacklisted, cannot get a
 new token.
 
@@ -554,7 +554,7 @@ Blacklisting is not here yet: it arrives with Reporter and HR
 action of a kind, such as all group actions), by date, by text in the IDs and details, or by
 account. From an account panel, **Full history** opens the log filtered to that account. That
 filter covers what was done to it, what it did, its characters, and group changes about it.
-Entries whose actor shows as "Nexus" were made by Nexus itself, or by an account that has since
+Entries whose actor shows as "Sovrel" were made by Sovrel itself, or by an account that has since
 been deleted.
 
 ## Admin MFA (passkeys and authenticator app)
@@ -562,12 +562,12 @@ been deleted.
 **Security** (under Personal) lets anyone add a second factor to their account:
 
 - **Passkeys and security keys:** a YubiKey or other key, Windows Hello, Touch ID, or a passkey
-  in a phone or password manager. Needs Nexus on https (`PUBLIC_URL`); plain `http://localhost`
+  in a phone or password manager. Needs Sovrel on https (`PUBLIC_URL`); plain `http://localhost`
   works for development.
 - **Authenticator app:** a 6-digit code (Aegis, Google Authenticator, 1Password and so on). The
   secret is sealed with the vault key, like ESI tokens.
 
-Before a dangerous change, Nexus asks the person to confirm with a factor, and the confirmation
+Before a dangerous change, Sovrel asks the person to confirm with a factor, and the confirmation
 lasts 5 minutes for that browser session. The check is on the server: the API answers
 `401 step_up_required:<level>:<action>` and the web app shows a "Confirm it's you" dialog.
 
@@ -596,7 +596,7 @@ managers and OIDC admins, and a superadmin can't remove their last factor.
 **Lost every key?** On the server, remove that account's factors by its main character's name:
 
 ```bash
-docker compose exec nexus core-api mfa-reset "Main Character Name"
+docker compose exec sovrel core-api mfa-reset "Main Character Name"
 ```
 
 It writes `mfa.reset` to the audit log. The person then signs in with EVE again and adds a new
@@ -615,25 +615,25 @@ connector's log.
 
 - **Create** shows the connector token once and does not store it or the API token. Put the
   connector token in `CLOUDFLARE_TUNNEL_TOKEN` and run `docker compose up -d`. The public
-  hostname's service is `http://nexus:8080`. Paste the API token again for any later change.
+  hostname's service is `http://sovrel:8080`. Paste the API token again for any later change.
 - **Change** moves the tunnel to another hostname. The API token is required each time.
   Copy the new connector token into `CLOUDFLARE_TUNNEL_TOKEN`.
 - **Remove** deletes the tunnel and its DNS record at Cloudflare. Paste the API token when
   asked. If Cloudflare refuses part of it (a connection is still up, or the token was
   revoked), the page lists what is left to delete by hand. Stop the connector first with
   `docker compose stop cloudflared`. There is no button that turns the connector off from
-  inside Nexus.
+  inside Sovrel.
 - Restart the connector with `docker compose restart cloudflared`.
 
 Every change is in the audit log (`tunnel.*`). With `CLOUDFLARE_TUNNEL_TOKEN` set (the connector
 token, the long `eyJ...` string, not the tunnel id), the page stays read only; change the
 tunnel in the Cloudflare dashboard instead. The public hostname's service must be
-`http://nexus:8080`.
+`http://sovrel:8080`.
 
 ## Emergency revoke
 
 **Admin → Emergency** (permission `admin.emergency.revoke`; a superadmin has it without a
-grant) revokes ESI refresh tokens at CCP, wipes the stored ciphertext, ends every Nexus
+grant) revokes ESI refresh tokens at CCP, wipes the stored ciphertext, ends every Sovrel
 session and every OIDC access and refresh token, and can turn maintenance mode on. The
 confirmation phrase is on the page. One pilot can be revoked from the same page, and banning
 a pilot does that pilot's revoke before the local token is wiped. See

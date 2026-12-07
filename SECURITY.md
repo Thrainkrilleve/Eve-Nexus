@@ -4,7 +4,7 @@
 
 Do not file a public GitHub issue for a security report.
 
-- Use [GitHub private vulnerability reporting](https://github.com/Thrainkrilleve/Eve-Nexus/security/advisories/new).
+- Use [GitHub private vulnerability reporting](https://github.com/Thrainkrilleve/Sovrel/security/advisories/new).
 
 Say what you found, how to reproduce it, and the version or commit. Do not include live credentials, tokens, or information about real pilots.
 
@@ -39,7 +39,7 @@ In scope:
 Out of scope:
 
 - CCP, EVE SSO, and ESI themselves
-- Misconfiguration of a self-hosted install, such as a world-readable secrets file, a database exposed to the network, or proxy trust set wider than the proxy that is actually in front of Nexus
+- Misconfiguration of a self-hosted install, such as a world-readable secrets file, a database exposed to the network, or proxy trust set wider than the proxy that is actually in front of Sovrel
 
 ## Safe harbor
 

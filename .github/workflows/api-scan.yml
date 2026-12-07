@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Starts Nexus with an empty throwaway database inside the job, then:
+# Starts Sovrel with an empty throwaway database inside the job, then:
 #   1. calls every /api/v1 route without a session; each must refuse (scripts/api_scan.py sweep);
 #   2. fuzzes the API as a superadmin with Schemathesis; any 5xx fails the run.
 # Nothing outside the job is scanned. Routes that reach CCP, Discord, Cloudflare or outside
@@ -88,10 +88,10 @@ jobs:
           set -euo pipefail
           if [ "${SELF_HOSTED}" = "true" ]; then
             for _ in $(seq 1 30); do
-              if pg_isready -h postgres -p 5432 -U nexus -d nexus_test; then
-                PGPASSWORD=nexus_ci_pass psql -h postgres -U nexus -d nexus_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
-                echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@postgres:5432/nexus_test" >> "$GITHUB_ENV"
-                echo "PSQL=psql -h postgres -U nexus -d nexus_test" >> "$GITHUB_ENV"
+              if pg_isready -h postgres -p 5432 -U sovrel -d sovrel_test; then
+                PGPASSWORD=sovrel_ci_pass psql -h postgres -U sovrel -d sovrel_test -v ON_ERROR_STOP=1 -c "DROP SCHEMA public CASCADE; CREATE SCHEMA public;"
+                echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@postgres:5432/sovrel_test" >> "$GITHUB_ENV"
+                echo "PSQL=psql -h postgres -U sovrel -d sovrel_test" >> "$GITHUB_ENV"
                 exit 0
               fi
               sleep 1
@@ -99,17 +99,17 @@ jobs:
             echo "Postgres service 'postgres' on the ci network did not become ready." >&2
             exit 1
           fi
-          docker rm -f nexus-scan-pg >/dev/null 2>&1 || true
-          docker run -d --name nexus-scan-pg --rm \
-            -e POSTGRES_USER=nexus \
-            -e POSTGRES_PASSWORD=nexus_ci_pass \
-            -e POSTGRES_DB=nexus_test \
+          docker rm -f sovrel-scan-pg >/dev/null 2>&1 || true
+          docker run -d --name sovrel-scan-pg --rm \
+            -e POSTGRES_USER=sovrel \
+            -e POSTGRES_PASSWORD=sovrel_ci_pass \
+            -e POSTGRES_DB=sovrel_test \
             -p 127.0.0.1:5432:5432 \
             postgres:17.12-alpine
           for _ in $(seq 1 30); do
-            if docker exec nexus-scan-pg pg_isready -U nexus -d nexus_test; then
-              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
-              echo "PSQL=docker exec -i nexus-scan-pg psql -U nexus -d nexus_test" >> "$GITHUB_ENV"
+            if docker exec sovrel-scan-pg pg_isready -U sovrel -d sovrel_test; then
+              echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@127.0.0.1:5432/sovrel_test" >> "$GITHUB_ENV"
+              echo "PSQL=docker exec -i sovrel-scan-pg psql -U sovrel -d sovrel_test" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 1
@@ -122,7 +122,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           mkdir -p web/dist
-          printf '<!doctype html><title>Nexus API scan</title>\n' > web/dist/index.html
+          printf '<!doctype html><title>Sovrel API scan</title>\n' > web/dist/index.html
 
       - name: Use image Rust toolchain
         if: steps.scope.outputs.run == 'true' && runner.environment == 'self-hosted'
@@ -157,33 +157,33 @@ jobs:
         run: cargo build --locked -p core-api
 
       # A throwaway install: test vault key, a client id CCP doesn't know, loopback only.
-      - name: Start Nexus
+      - name: Start Sovrel
         if: steps.scope.outputs.run == 'true'
         env:
           VAULT_MASTER_KEYS: "1:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef" # gitleaks:allow (test-only key)
-          NEXUS_DEV_SINGLE_ROLE: "true"
+          SOVREL_DEV_SINGLE_ROLE: "true"
           PUBLIC_URL: "http://localhost:8080"
           BIND_ADDR: "127.0.0.1:8080"
           EVE_CLIENT_ID: "api-scan-not-a-real-client"
           RUST_LOG: "core_api=info,tower_http=warn"
         run: |
           set -euo pipefail
-          nohup ./target/debug/core-api > nexus.log 2>&1 &
-          echo $! > nexus.pid
+          nohup ./target/debug/core-api > sovrel.log 2>&1 &
+          echo $! > sovrel.pid
           for _ in $(seq 1 120); do
             if curl -fsS http://127.0.0.1:8080/api/v1/health >/dev/null 2>&1; then
-              echo "Nexus is up"
+              echo "Sovrel is up"
               exit 0
             fi
-            if ! kill -0 "$(cat nexus.pid)" 2>/dev/null; then
-              echo "Nexus exited during start-up" >&2
-              tail -n 50 nexus.log >&2
+            if ! kill -0 "$(cat sovrel.pid)" 2>/dev/null; then
+              echo "Sovrel exited during start-up" >&2
+              tail -n 50 sovrel.log >&2
               exit 1
             fi
             sleep 1
           done
-          echo "Nexus did not answer /api/v1/health within 120 s" >&2
-          tail -n 50 nexus.log >&2
+          echo "Sovrel did not answer /api/v1/health within 120 s" >&2
+          tail -n 50 sovrel.log >&2
           exit 1
 
       - name: Every route refuses a request without a session
@@ -195,7 +195,7 @@ jobs:
       - name: Scan session
         if: steps.scope.outputs.run == 'true'
         env:
-          PGPASSWORD: nexus_ci_pass
+          PGPASSWORD: sovrel_ci_pass
         run: |
           set -euo pipefail
           token=$(python3 -c 'import secrets; print(secrets.token_urlsafe(32))')
@@ -206,7 +206,7 @@ jobs:
           INSERT INTO sessions (account_id, token_hash, expires_at)
           SELECT id, sha256(convert_to(:'token', 'UTF8')), NOW() + INTERVAL '3 hours' FROM a;
           SQL
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: nexus_session=${token}" http://127.0.0.1:8080/api/v1/me)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: sovrel_session=${token}" http://127.0.0.1:8080/api/v1/me)
           if [ "$code" != "200" ]; then
             echo "The scan session isn't accepted (/api/v1/me answered ${code})" >&2
             exit 1
@@ -247,7 +247,7 @@ jobs:
             --max-redirects 0 \
             --request-timeout 15 \
             --workers 1 \
-            --header "Cookie: nexus_session=${SCAN_TOKEN}" \
+            --header "Cookie: sovrel_session=${SCAN_TOKEN}" \
             --header "Origin: http://localhost:8080" \
             --report junit --report-dir scan-report \
             --no-color
@@ -258,7 +258,7 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: |
           set -euo pipefail
-          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: nexus_session=${SCAN_TOKEN}" http://127.0.0.1:8080/api/v1/me)
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: sovrel_session=${SCAN_TOKEN}" http://127.0.0.1:8080/api/v1/me)
           if [ "$code" != "200" ]; then
             echo "After the scan /api/v1/me answered ${code}; part of the scan ran signed out." >&2
             exit 1
@@ -267,10 +267,10 @@ jobs:
       - name: Server log on failure
         if: failure() && steps.scope.outputs.run == 'true'
         run: |
-          grep -nE "panicked|ERROR" nexus.log | tail -n 80 || true
+          grep -nE "panicked|ERROR" sovrel.log | tail -n 80 || true
 
-      - name: Stop Nexus
+      - name: Stop Sovrel
         if: always() && steps.scope.outputs.run == 'true'
         run: |
-          [ -f nexus.pid ] && kill "$(cat nexus.pid)" 2>/dev/null || true
-          docker rm -f nexus-scan-pg >/dev/null 2>&1 || true
+          [ -f sovrel.pid ] && kill "$(cat sovrel.pid)" 2>/dev/null || true
+          docker rm -f sovrel-scan-pg >/dev/null 2>&1 || true

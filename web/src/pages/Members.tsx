@@ -294,7 +294,7 @@ export function Members() {
             <section className="rounded-2xl border border-line bg-surface p-4">
               <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold tracking-wide text-slate-400 uppercase">
                 Registration by corporation
-                <span title="In-game members come from EVE's public data, read hourly. Registered counts every character (mains and alts) signed in to Nexus.">
+                <span title="In-game members come from EVE's public data, read hourly. Registered counts every character (mains and alts) signed in to Sovrel.">
                   <Info className="h-3.5 w-3.5" />
                 </span>
               </h2>

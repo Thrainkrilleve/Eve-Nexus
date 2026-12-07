@@ -3,19 +3,19 @@
 
 //! Built-in Cloudflare Tunnel (Admin → Tunnel, superadmins only).
 //!
-//! Nexus puts itself on the internet without open ports and without a tunnel set up by hand:
+//! Sovrel puts itself on the internet without open ports and without a tunnel set up by hand:
 //!
-//! 1. **Setup.** A superadmin gives a Cloudflare API token and a hostname. Nexus finds the zone,
+//! 1. **Setup.** A superadmin gives a Cloudflare API token and a hostname. Sovrel finds the zone,
 //!    creates a remotely managed tunnel, routes the hostname to its own listener, points the
 //!    DNS record at the tunnel and fetches the connector token. Both tokens are sealed with the
 //!    vault key and stored in `tunnel_config`.
 //! 2. **Connector.** `cloudflared` runs in its own container, as its own user, with only the
-//!    connector token. Nexus does not start it and does not keep that token in this process.
+//!    connector token. Sovrel does not start it and does not keep that token in this process.
 //!    `CLOUDFLARE_TUNNEL_TOKEN` is that container's setting. `TUNNEL_CONNECTOR=external` tells
 //!    this process the connector is separate, so Admin → Tunnel stays read-only.
 //!
 //! Cloudflare's tunnel protocol only exists in `cloudflared`. The compose service runs it and
-//! sends traffic to `http://nexus:8080` (or `TUNNEL_ORIGIN`). A tunnel created on Admin → Tunnel
+//! sends traffic to `http://sovrel:8080` (or `TUNNEL_ORIGIN`). A tunnel created on Admin → Tunnel
 //! is given that origin, and the connector token is shown once so it can be put in
 //! `CLOUDFLARE_TUNNEL_TOKEN`.
 
@@ -54,7 +54,7 @@ pub fn router() -> Router<AppState> {
 // Pure helpers (unit-tested)
 // ---------------------------------------------------------------------------
 
-/// A DNS hostname Nexus can be served on: lowercase labels of letters, digits and dashes, at
+/// A DNS hostname Sovrel can be served on: lowercase labels of letters, digits and dashes, at
 /// least two labels, no wildcard.
 pub fn clean_hostname(raw: &str) -> Result<String, String> {
     let h = raw
@@ -76,7 +76,7 @@ pub fn clean_hostname(raw: &str) -> Result<String, String> {
     if ok {
         Ok(h)
     } else {
-        Err("Enter a hostname such as nexus.example.com".into())
+        Err("Enter a hostname such as sovrel.example.com".into())
     }
 }
 
@@ -89,7 +89,7 @@ pub fn zone_candidates(host: &str) -> Vec<String> {
         .collect()
 }
 
-/// Where cloudflared should send traffic: Nexus's own listener, on loopback unless it is bound
+/// Where cloudflared should send traffic: Sovrel's own listener, on loopback unless it is bound
 /// to one specific address.
 pub fn origin_for(bind_addr: &str) -> String {
     match bind_addr.parse::<SocketAddr>() {
@@ -110,7 +110,7 @@ pub fn tunnel_target(tunnel_id: &str) -> String {
 }
 
 /// Where the connector should send traffic. `TUNNEL_ORIGIN` wins (compose sets
-/// `http://nexus:8080`); otherwise the bind address, which is loopback when Nexus listens
+/// `http://sovrel:8080`); otherwise the bind address, which is loopback when Sovrel listens
 /// on every interface.
 pub fn service_origin(config: &crate::config::AppConfig) -> String {
     config
@@ -143,7 +143,7 @@ impl CfError {
             } => (
                 StatusCode::CONFLICT,
                 format!(
-                    "That hostname already has a {record_type} record pointing to {content}. Replace it to use the hostname for Nexus."
+                    "That hostname already has a {record_type} record pointing to {content}. Replace it to use the hostname for Sovrel."
                 ),
             ),
             CfError::Api(m) => (StatusCode::BAD_GATEWAY, m),
@@ -321,7 +321,7 @@ pub async fn provision(
     let tunnel = match tunnel {
         Some(t) => t,
         None => {
-            let name = format!("nexus-{}", hostname.replace('.', "-"));
+            let name = format!("sovrel-{}", hostname.replace('.', "-"));
             let created: Result<TunnelInfo, CfError> = cf
                 .call(
                     reqwest::Method::POST,
@@ -344,7 +344,7 @@ pub async fn provision(
         }
     };
 
-    // 5. Route the hostname to Nexus; everything else gets 404.
+    // 5. Route the hostname to Sovrel; everything else gets 404.
     let _: Value = cf
         .call(
             reqwest::Method::PUT,
@@ -365,7 +365,7 @@ pub async fn provision(
         "name": hostname,
         "content": tunnel_target(&tunnel.id),
         "proxied": true,
-        "comment": "EVE Nexus tunnel",
+        "comment": "Sovrel tunnel",
     });
     let dns: DnsRecord = match existing.first() {
         Some(r) => {
@@ -452,7 +452,7 @@ pub async fn deprovision(cf: &Cloudflare<'_>, row: &StoredConfig) -> Vec<String>
     problems
 }
 
-// The connector is a separate container. Nexus does not start cloudflared.
+// The connector is a separate container. Sovrel does not start cloudflared.
 // See docker-compose.yml (service `cloudflared`) and the migration note in
 // docs/wiki/Installation.md.
 
@@ -907,8 +907,8 @@ mod tests {
     #[test]
     fn hostnames() {
         assert_eq!(
-            clean_hostname(" https://Nexus.Example.com/ ").unwrap(),
-            "nexus.example.com"
+            clean_hostname(" https://Sovrel.Example.com/ ").unwrap(),
+            "sovrel.example.com"
         );
         assert!(clean_hostname("localhost").is_err());
         assert!(clean_hostname("*.example.com").is_err());
@@ -952,7 +952,7 @@ mod tests {
             fake.lock().unwrap().dns.push((
                 "rec-old".into(),
                 t.into(),
-                "nexus.example.com".into(),
+                "sovrel.example.com".into(),
                 c.into(),
             ));
         }
@@ -1064,7 +1064,7 @@ mod tests {
         };
         let p = provision(
             &cf,
-            "nexus.example.com",
+            "sovrel.example.com",
             "http://127.0.0.1:8080",
             false,
             None,
@@ -1078,7 +1078,7 @@ mod tests {
         assert_eq!(g.calls, vec!["tunnel.create", "dns.create"]);
         assert_eq!(g.dns[0].3, "tun1.cfargotunnel.com");
         let ingress = g.ingress.as_ref().unwrap();
-        assert_eq!(ingress[0]["hostname"], "nexus.example.com");
+        assert_eq!(ingress[0]["hostname"], "sovrel.example.com");
         assert_eq!(ingress[0]["service"], "http://127.0.0.1:8080");
         assert_eq!(ingress[1]["service"], "http_status:404");
     }
@@ -1094,7 +1094,7 @@ mod tests {
         };
         let err = provision(
             &cf,
-            "nexus.example.com",
+            "sovrel.example.com",
             "http://127.0.0.1:8080",
             false,
             None,
@@ -1111,7 +1111,7 @@ mod tests {
         // Asked to replace: the old record is rewritten, not duplicated.
         let p = provision(
             &cf,
-            "nexus.example.com",
+            "sovrel.example.com",
             "http://127.0.0.1:8080",
             true,
             None,
@@ -1134,8 +1134,16 @@ mod tests {
             base: &base,
             token: "t",
         };
-        match provision(&cf, "nexus.other.org", "http://127.0.0.1:8080", false, None).await {
-            Err(CfError::Api(m)) => assert!(m.contains("nexus.other.org"), "{m}"),
+        match provision(
+            &cf,
+            "sovrel.other.org",
+            "http://127.0.0.1:8080",
+            false,
+            None,
+        )
+        .await
+        {
+            Err(CfError::Api(m)) => assert!(m.contains("sovrel.other.org"), "{m}"),
             _ => panic!("expected an error"),
         }
     }
@@ -1160,7 +1168,7 @@ mod tests {
         sqlx::query(
             "INSERT INTO tunnel_config (hostname, account_id, zone_id, zone_name, tunnel_id, tunnel_name,
                  key_version, api_token, api_token_nonce, connector_token, connector_token_nonce)
-             VALUES ('n.example.com', 'a', 'z', 'example.com', 't', 'nexus-n', $1, $2, $3, $4, $5)",
+             VALUES ('n.example.com', 'a', 'z', 'example.com', 't', 'sovrel-n', $1, $2, $3, $4, $5)",
         )
         .bind(api.key_version)
         .bind(&api.ciphertext)

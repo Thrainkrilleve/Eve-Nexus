@@ -366,7 +366,7 @@ function ScopeSettings() {
   return (
     <section className="nx-rise space-y-3 rounded-2xl border border-line bg-surface p-5">
       <div>
-        <h2 className="font-semibold text-slate-100">What Nexus asks pilots for</h2>
+        <h2 className="font-semibold text-slate-100">What Sovrel asks pilots for</h2>
         <p className="text-xs text-slate-400">
           Every sign-in asks EVE for these, after one screen that explains them. Pilots can switch any of them off afterwards; leaders see who did. This list is
           the only place scopes are chosen.

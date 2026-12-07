@@ -26,8 +26,8 @@ CREATE TRIGGER audit_logs_copy
 
 DO $$
 BEGIN
-    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'nexus_app') THEN
-        REVOKE UPDATE, DELETE ON audit_log_copies FROM nexus_app;
-        GRANT INSERT ON audit_log_copies TO nexus_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sovrel_app') THEN
+        REVOKE UPDATE, DELETE ON audit_log_copies FROM sovrel_app;
+        GRANT INSERT ON audit_log_copies TO sovrel_app;
     END IF;
 END $$;

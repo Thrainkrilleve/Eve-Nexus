@@ -23,8 +23,8 @@ interface DiscordStatus {
 const OUTCOME: Record<string, { ok: boolean; text: string }> = {
   joined: { ok: true, text: "Linked, and you've been added to the Discord server." },
   linked: { ok: true, text: "Linked. Your roles will update in a few seconds." },
-  linked_not_joined: { ok: false, text: "Linked, but Nexus couldn't add you to the server. See the details below." },
-  taken: { ok: false, text: "That Discord account is already linked to another Nexus account. Unlink it there first." },
+  linked_not_joined: { ok: false, text: "Linked, but Sovrel couldn't add you to the server. See the details below." },
+  taken: { ok: false, text: "That Discord account is already linked to another Sovrel account. Unlink it there first." },
   cancelled: { ok: false, text: "Linking was cancelled." },
   expired: { ok: false, text: "The link took too long or was started in another browser. Try again." },
   failed: { ok: false, text: "Linking failed. Try again; if it keeps failing, tell an admin." },
@@ -53,7 +53,7 @@ interface ConnectedApp {
   granted_at: string;
 }
 
-/** Connected Services: Discord, and apps the pilot has allowed to sign in with Nexus. */
+/** Connected Services: Discord, and apps the pilot has allowed to sign in with Sovrel. */
 export function Services() {
   const [status, setStatus] = useState<DiscordStatus | null>(null);
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
@@ -103,7 +103,7 @@ export function Services() {
     <div className="mx-auto max-w-3xl space-y-5">
       <div>
         <h1 className="text-xl font-bold text-slate-100">Connected Services</h1>
-        <p className="text-xs text-slate-400">Accounts outside EVE that Nexus keeps in step with your access.</p>
+        <p className="text-xs text-slate-400">Accounts outside EVE that Sovrel keeps in step with your access.</p>
       </div>
 
       {note && (
@@ -129,13 +129,13 @@ export function Services() {
           {!status && !error && <p className="text-xs text-slate-500">Loading…</p>}
 
           {status && !status.enabled && (
-            <p className="text-sm text-slate-400">Discord isn't set up on this Nexus yet. An admin needs to add the bot settings.</p>
+            <p className="text-sm text-slate-400">Discord isn't set up on this Sovrel yet. An admin needs to add the bot settings.</p>
           )}
 
           {status?.enabled && !d && (
             <div className="flex flex-wrap items-center justify-between gap-4">
               <p className="max-w-md text-sm text-slate-300">
-                Link your Discord account to join the server and get the roles your State and groups come with. Nexus only sees your
+                Link your Discord account to join the server and get the roles your State and groups come with. Sovrel only sees your
                 Discord name and ID.
               </p>
               <form method="post" action="/discord/link">
@@ -198,7 +198,7 @@ export function Services() {
                 </button>
                 <button
                   onClick={() => {
-                    if (window.confirm("Unlink Discord? Nexus will take away the roles it gave you.")) void act(() => apiSend("POST", "/api/v1/discord/unlink"));
+                    if (window.confirm("Unlink Discord? Sovrel will take away the roles it gave you.")) void act(() => apiSend("POST", "/api/v1/discord/unlink"));
                   }}
                   disabled={busy}
                   className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10"
@@ -213,13 +213,13 @@ export function Services() {
 
       <section className="overflow-hidden rounded-2xl border border-line bg-surface">
         <div className="border-b border-line px-5 py-4">
-          <h2 className="font-semibold text-slate-100">Apps using your Nexus sign-in</h2>
-          <p className="text-xs text-slate-400">Revoking one stops that app from refreshing your sign-in. It does not sign you out of Nexus.</p>
+          <h2 className="font-semibold text-slate-100">Apps using your Sovrel sign-in</h2>
+          <p className="text-xs text-slate-400">Revoking one stops that app from refreshing your sign-in. It does not sign you out of Sovrel.</p>
         </div>
         <div className="p-5">
           {!apps && !error && <p className="text-xs text-slate-500">Loading…</p>}
           {apps && apps.length === 0 && (
-            <p className="text-sm text-slate-400">You haven't allowed any apps yet. When you sign in to another tool with Nexus, it shows up here.</p>
+            <p className="text-sm text-slate-400">You haven't allowed any apps yet. When you sign in to another tool with Sovrel, it shows up here.</p>
           )}
           <ul className="space-y-3">
             {apps?.map((app) => (

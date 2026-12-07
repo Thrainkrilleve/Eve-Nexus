@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Public ESI data on counterparties who aren't on Nexus: current corp and alliance, birthday
+//! Public ESI data on counterparties who aren't on Sovrel: current corp and alliance, birthday
 //! and corporation history. Used by fresh_character, shared_corp_history,
 //! counterparty_corp_cluster and the hostile lists (a counterparty in a hostile corp).
 //!
@@ -74,7 +74,7 @@ pub async fn for_ids(
         .collect())
 }
 
-/// Counterparties (from ISK and contract findings) not on Nexus whose lookup is missing or due.
+/// Counterparties (from ISK and contract findings) not on Sovrel whose lookup is missing or due.
 pub async fn due(db: &PgPool, refresh_days: f64, limit: i64) -> Result<Vec<i64>, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT DISTINCT f.subject_id FROM reporter_findings f

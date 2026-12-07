@@ -469,7 +469,7 @@ async fn actor_name(state: &AppState, account: Uuid) -> String {
     .await
     .ok()
     .flatten()
-    .unwrap_or_else(|| "Nexus".into())
+    .unwrap_or_else(|| "Sovrel".into())
 }
 
 async fn blacklist_account(
@@ -521,7 +521,7 @@ async fn blacklist_account(
         }
     }
     let old_restriction: Option<i16> = sqlx::query_scalar(
-        "SELECT MAX(restriction) FROM blacklist_entries WHERE source = 'nexus' AND account_id = $1",
+        "SELECT MAX(restriction) FROM blacklist_entries WHERE source = 'sovrel' AND account_id = $1",
     )
     .bind(id)
     .fetch_one(&state.db)
@@ -622,7 +622,7 @@ async fn lift_account(
     let old: Option<(Option<DateTime<Utc>>, Option<i16>)> = sqlx::query_as(
         "SELECT a.blacklisted_at,
                 (SELECT MAX(restriction) FROM blacklist_entries e
-                 WHERE e.source = 'nexus' AND e.account_id = a.id)
+                 WHERE e.source = 'sovrel' AND e.account_id = a.id)
          FROM accounts a WHERE a.id = $1",
     )
     .bind(id)
@@ -702,7 +702,7 @@ async fn list_blacklist(
          ORDER BY source DESC, lower(name) LIMIT 500"
     )))
     .bind(search)
-    .bind(q.source.filter(|s| s == "alliance" || s == "nexus"))
+    .bind(q.source.filter(|s| s == "alliance" || s == "sovrel"))
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -750,16 +750,16 @@ async fn add_blacklist_entry(
         .await
         .map_err(|e| (StatusCode::BAD_GATEWAY, e))?
         .ok_or_else(|| bad("EVE has no character, corporation or alliance by that exact name"))?;
-    // A character already on Nexus: blacklist its whole account instead.
-    let on_nexus: Option<Uuid> =
+    // A character already on Sovrel: blacklist its whole account instead.
+    let on_sovrel: Option<Uuid> =
         sqlx::query_scalar("SELECT account_id FROM characters WHERE character_id = $1")
             .bind(id)
             .fetch_optional(&state.db)
             .await
             .map_err(db_error)?;
-    if on_nexus.is_some() {
+    if on_sovrel.is_some() {
         return Err(bad(
-            "That character is on Nexus: blacklist its account from the account page",
+            "That character is on Sovrel: blacklist its account from the account page",
         ));
     }
     let home: bool =
@@ -773,7 +773,7 @@ async fn add_blacklist_entry(
     }
     let existing: Option<(i16, bool)> = sqlx::query_as(
         "SELECT restriction, reason <> '' FROM blacklist_entries
-         WHERE source = 'nexus' AND entity_id = $1",
+         WHERE source = 'sovrel' AND entity_id = $1",
     )
     .bind(id)
     .fetch_optional(&state.db)
@@ -790,8 +790,8 @@ async fn add_blacklist_entry(
     sqlx::query(
         "INSERT INTO blacklist_entries (source, entity_id, entity_type, name, reason, added_by,
                                         added_on, restriction, added_by_account)
-         VALUES ('nexus', $1, $2, $3, $4, $5, to_char(NOW(), 'Mon FMDD, YYYY'), $6, $7)
-         ON CONFLICT (entity_id) WHERE source = 'nexus' DO UPDATE SET reason = EXCLUDED.reason,
+         VALUES ('sovrel', $1, $2, $3, $4, $5, to_char(NOW(), 'Mon FMDD, YYYY'), $6, $7)
+         ON CONFLICT (entity_id) WHERE source = 'sovrel' DO UPDATE SET reason = EXCLUDED.reason,
              restriction = EXCLUDED.restriction, name = EXCLUDED.name",
     )
     .bind(id)
@@ -847,7 +847,7 @@ async fn remove_blacklist_entry(
     if restriction > viewer_restriction(&viewer) {
         return Err(bad("That entry is above your restriction level"));
     }
-    if source != "nexus" {
+    if source != "sovrel" {
         return Err(bad(
             "Alliance entries come from the sheet: change them there",
         ));

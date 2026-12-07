@@ -106,7 +106,7 @@ Recovery codes are the break-glass for a lost key, not a second everyday factor.
 
 ## Sessions
 
-A different cookie from `nexus_session`, name `__Host-nexus_admin`, path `/`, `HttpOnly`, `Secure`, `SameSite=Strict`. `__Host-` means the cookie is rejected unless it is Secure and the path is `/`, which matches the https requirement above.
+A different cookie from `sovrel_session`, name `__Host-sovrel_admin`, path `/`, `HttpOnly`, `Secure`, `SameSite=Strict`. `__Host-` means the cookie is rejected unless it is Secure and the path is `/`, which matches the https requirement above.
 
 - Absolute lifetime 8 hours.
 - Idle timeout 15 minutes, updated on use.
@@ -183,7 +183,7 @@ The actor kind is `local`. The same step-up events for an EVE superadmin use act
 
 - A shared `admin` / `admin` default.
 - MFA that is only checked in the React app.
-- Storing the TOTP seed or the WebAuthn private key. The private key stays on the authenticator. Nexus stores the public key.
+- Storing the TOTP seed or the WebAuthn private key. The private key stays on the authenticator. Sovrel stores the public key.
 - SMS or email codes.
 - A long-lived API token for the local account. It uses the session cookie above.
 - Putting the local account through the OIDC provider. It is not a pilot, and it has no character claims.

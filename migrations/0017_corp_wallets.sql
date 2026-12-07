@@ -1,5 +1,5 @@
 -- Corporation wallets (corp_wallet.rs). A director or accountant connects their corp's wallet
--- once; Nexus reads it hourly with that character's token. Alliances have no wallet in EVE: their
+-- once; Sovrel reads it hourly with that character's token. Alliances have no wallet in EVE: their
 -- page adds up the wallets of the member corps that are connected.
 
 -- The character whose token reads each corporation's wallet.
@@ -23,7 +23,7 @@ CREATE TABLE corp_wallet_balances (
     PRIMARY KEY (corporation_id, division)
 );
 
--- Journal entries per division. EVE shows 30 days; Nexus keeps them 180 days, like pilots'.
+-- Journal entries per division. EVE shows 30 days; Sovrel keeps them 180 days, like pilots'.
 CREATE TABLE corp_wallet_journal (
     corporation_id  BIGINT      NOT NULL,
     division        SMALLINT    NOT NULL,

@@ -17,7 +17,7 @@ interface Consent {
   needs_consent: boolean;
 }
 
-/** The screen a pilot sees before another app receives their Nexus sign-in. */
+/** The screen a pilot sees before another app receives their Sovrel sign-in. */
 export function OidcConsent() {
   const txn = new URLSearchParams(window.location.search).get("txn") ?? "";
   const [view, setView] = useState<Consent | null>(null);
@@ -61,11 +61,11 @@ export function OidcConsent() {
           </span>
           <div>
             <h1 className="text-base font-bold text-slate-100">
-              {view ? `Allow ${view.client_name}?` : "Sign in with Nexus"}
+              {view ? `Allow ${view.client_name}?` : "Sign in with Sovrel"}
             </h1>
             <p className="mt-0.5 text-xs text-slate-400">
               {view
-                ? `You will be sent back to ${view.redirect_host}. Nexus does not give this app your EVE token.`
+                ? `You will be sent back to ${view.redirect_host}. Sovrel does not give this app your EVE token.`
                 : "Checking this sign-in request."}
             </p>
           </div>

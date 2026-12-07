@@ -1,16 +1,16 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Background checks: a port of Reporter (aa-reporter 0.17.1) into Nexus. The detection rules
+//! Background checks: a port of Reporter (aa-reporter 0.17.1) into Sovrel. The detection rules
 //! themselves are not in the public repository; see `checks.rs`.
 //!
-//! - **Checks** (`checks.rs`) read Nexus's own detail tables (wallet journal, contracts,
+//! - **Checks** (`checks.rs`) read Sovrel's own detail tables (wallet journal, contracts,
 //!   contacts, mail headers, killmails, corp history) and store **findings** with evidence.
 //!   Each run only reads rows newer than a per-character checkpoint, plus look-back windows.
 //! - **Lists** (`lists.rs`): hostile and friendly entities, from home corps' and alliances'
 //!   standings, blacklists (`blacklist.rs`) and manual entries.
 //! - **Report** (`report.rs`, `describe.rs`): findings → patterns (data, `reporter_patterns`) →
-//!   score → plain-English sentences. Built when viewed; nothing about who is on Nexus is stored.
+//!   score → plain-English sentences. Built when viewed; nothing about who is on Sovrel is stored.
 //! - **Alerts** (`alerts.rs`): new High and Medium items and new registrations to a Discord
 //!   webhook, once each, plus a digest.
 //!
@@ -63,7 +63,7 @@ pub const ULTRA_PERMISSION: &str = "blacklist.view_ultra_restricted";
 
 const CONFIG_KEY: &str = "reporter.config";
 const WEBHOOK_KEY: &str = "reporter.discord_webhook";
-const WEBHOOK_AAD: &[u8] = b"nexus:reporter:discord-webhook";
+const WEBHOOK_AAD: &[u8] = b"sovrel:reporter:discord-webhook";
 
 /// Finding severities, as stored.
 pub const LOW: i16 = 10;
@@ -112,7 +112,7 @@ pub const DEFAULT_THRESHOLDS: &[(&str, f64, &str)] = &[
     (
         "corp_cluster_min_characters",
         3.0,
-        "Off-Nexus counterparties in one corp",
+        "Off-Sovrel counterparties in one corp",
     ),
 ];
 
@@ -323,7 +323,7 @@ pub fn is_npc(id: i64) -> bool {
 }
 
 /// Whether a party might be a player character. `category` is the resolved name's category
-/// when Nexus knows it; else the ID range decides.
+/// when Sovrel knows it; else the ID range decides.
 pub fn is_player_character(id: i64, category: Option<&str>) -> bool {
     if id <= 0 || is_npc(id) {
         return false;

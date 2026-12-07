@@ -63,7 +63,7 @@ export function Characters() {
               <th className="py-2 pr-3">Character</th>
               <th className="py-2 pr-3">Corporation / Alliance</th>
               <th className="py-2 pr-3">Token</th>
-              <th className="py-2 pr-3">What Nexus can read</th>
+              <th className="py-2 pr-3">What Sovrel can read</th>
               <th className="py-2 text-right" />
             </tr>
           </thead>
@@ -171,8 +171,8 @@ export function Characters() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Switching a category off stops Nexus using it for that character straight away, and leaders can no longer see that data. It stays off when you sign in
-        again. To remove Nexus from your EVE account entirely, use CCP's third-party applications page.
+        Switching a category off stops Sovrel using it for that character straight away, and leaders can no longer see that data. It stays off when you sign in
+        again. To remove Sovrel from your EVE account entirely, use CCP's third-party applications page.
       </p>
 
       {disclose !== null && <Disclosure link characterName={disclose || undefined} onClose={() => setDisclose(null)} />}
@@ -210,7 +210,7 @@ function Switches({
   const [busy, setBusy] = useState<string | null>(null);
 
   const set = async (cat: ScopeCategory, enabled: boolean) => {
-    if (!enabled && !window.confirm(`Switch off ${cat.label} for ${character.character_name}? Nexus stops reading it, and leaders can no longer see it.`)) return;
+    if (!enabled && !window.confirm(`Switch off ${cat.label} for ${character.character_name}? Sovrel stops reading it, and leaders can no longer see it.`)) return;
     setBusy(cat.key);
     onError(null);
     try {

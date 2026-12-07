@@ -4,7 +4,7 @@
 //! An account's report, built from its stored findings (Reporter's `engine/report.py` and
 //! `engine/patterns.py`).
 //!
-//! Nothing here calls ESI. Whether a character is on Nexus, and whose it is, is decided when the
+//! Nothing here calls ESI. Whether a character is on Sovrel, and whose it is, is decided when the
 //! report is built, not when the finding was written.
 //!
 //! - **Patterns** are data (`reporter_patterns`): `requires` and `boosted_by` name checks,
@@ -277,7 +277,7 @@ pub async fn relations(
 pub struct EntityRef {
     pub kind: String,
     pub id: i64,
-    /// Set when it's a character on another Nexus account (the page links to it).
+    /// Set when it's a character on another Sovrel account (the page links to it).
     pub account_id: Option<Uuid>,
 }
 
@@ -1144,7 +1144,7 @@ mod tests {
             3,
             "isk_with_unregistered",
             LOW,
-            json!({"hostile": {"source": "Nexus blacklist", "via": "direct", "entity_id": 5}}),
+            json!({"hostile": {"source": "Sovrel blacklist", "via": "direct", "entity_id": 5}}),
         );
         assert!(matches("isk_with_unregistered", &low));
         assert!(!matches("isk_with_unregistered@medium", &low));

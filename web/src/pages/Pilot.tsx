@@ -242,11 +242,11 @@ function SectionCard({ s, profile, own }: { s: SectionView; profile: Profile; ow
       </header>
       {s.state === "off" ? (
         <p className="flex items-center gap-1.5 text-xs text-slate-400">
-          <Lock className="h-3.5 w-3.5" /> {own ? "You switched this off. Nexus doesn't read it." : "The pilot switched this off."}
+          <Lock className="h-3.5 w-3.5" /> {own ? "You switched this off. Sovrel doesn't read it." : "The pilot switched this off."}
         </p>
       ) : s.state === "no_token" ? (
         <p className="flex items-center gap-1.5 text-xs text-amber-300/80">
-          <AlertTriangle className="h-3.5 w-3.5" /> {own ? "Nexus lost access to this character. Sign in again on Characters." : "Nexus lost access to this character; nothing is being read."}
+          <AlertTriangle className="h-3.5 w-3.5" /> {own ? "Sovrel lost access to this character. Sign in again on Characters." : "Sovrel lost access to this character; nothing is being read."}
         </p>
       ) : s.state === "not_requested" ? (
         <p className="text-xs text-slate-500">This organisation doesn't ask for it.</p>

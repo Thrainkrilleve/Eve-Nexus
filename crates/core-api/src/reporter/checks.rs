@@ -86,7 +86,7 @@ pub fn parse_time(s: Option<&str>) -> Option<DateTime<Utc>> {
 }
 
 /// The one evidence shape every finding uses. `extra` holds check-specific detail and must not
-/// reuse the core keys. Whether the subject is on Nexus is deliberately not stored.
+/// reuse the core keys. Whether the subject is on Sovrel is deliberately not stored.
 #[allow(clippy::too_many_arguments)]
 pub fn make_evidence(
     subject_id: Option<i64>,
@@ -258,7 +258,7 @@ impl<'a> Ctx<'a> {
         self.db
     }
 
-    /// EVE character ID → the account that owns it, for those on Nexus.
+    /// EVE character ID → the account that owns it, for those on Sovrel.
     pub async fn owners(
         &mut self,
         ids: impl IntoIterator<Item = i64>,
@@ -289,7 +289,7 @@ impl<'a> Ctx<'a> {
             .collect())
     }
 
-    /// Names and categories for EVE IDs: Nexus's characters, cached names, then ESI.
+    /// Names and categories for EVE IDs: Sovrel's characters, cached names, then ESI.
     pub async fn names(
         &mut self,
         ids: impl IntoIterator<Item = i64>,

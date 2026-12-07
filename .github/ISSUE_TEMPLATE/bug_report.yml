@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 name: Bug report
-description: Something in EVE Nexus is broken
+description: Something in Sovrel is broken
 body:
   - type: markdown
     attributes:

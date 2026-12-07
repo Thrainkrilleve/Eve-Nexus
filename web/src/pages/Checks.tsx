@@ -134,7 +134,7 @@ export function ChecksSettings() {
   return (
     <Page
       title="Background checks"
-      lead="Nexus reads members' wallets, contracts, contacts, mail headers, kills and corporation history in the background and writes a report per account. These settings decide what counts and who hears about it."
+      lead="Sovrel reads members' wallets, contracts, contacts, mail headers, kills and corporation history in the background and writes a report per account. These settings decide what counts and who hears about it."
     >
       <RunCard data={data} reload={reload} />
       <AlertsCard data={data} reload={reload} />
@@ -210,7 +210,7 @@ function AlertsCard({ data, reload }: { data: Settings; reload: () => void }) {
     <section className={`${card} space-y-3`}>
       <h2 className="text-sm font-semibold text-slate-200">Discord alerts</h2>
       <p className="text-xs text-slate-400">
-        New High items (and Medium, if on) and new registrations post once each: the pilot's name and a link to the report, not the finding itself. Evidence, blacklist reasons and mail stay in Nexus. The first
+        New High items (and Medium, if on) and new registrations post once each: the pilot's name and a link to the report, not the finding itself. Evidence, blacklist reasons and mail stay in Sovrel. The first
         time alerts can post, what already exists is recorded without posting. Only a superadmin can set the webhook.
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -506,7 +506,7 @@ function PatternsCard({ data, reload }: { data: Settings; reload: () => void }) 
 
 interface Entry {
   id: number;
-  source: "alliance" | "nexus";
+  source: "alliance" | "sovrel";
   entity_id: number | null;
   entity_type: string;
   name: string;
@@ -537,11 +537,11 @@ export function BlacklistPage() {
   return (
     <Page
       title="Blacklist"
-      lead="Blacklisting an account, or a character on the Nexus blacklist, blocks that character from signing in and ends its sessions. Corporation entries, alliance entries and the alliance sheet do not block sign-in: they flag dealings in reports. Blacklist an account from its Report tab; add anyone else here."
+      lead="Blacklisting an account, or a character on the Sovrel blacklist, blocks that character from signing in and ends its sessions. Corporation entries, alliance entries and the alliance sheet do not block sign-in: they flag dealings in reports. Blacklist an account from its Report tab; add anyone else here."
     >
       {data?.can_manage && (
         <section className={`${card} space-y-2`}>
-          <h2 className="text-sm font-semibold text-slate-200">Add to the Nexus blacklist</h2>
+          <h2 className="text-sm font-semibold text-slate-200">Add to the Sovrel blacklist</h2>
           <div className="flex flex-wrap gap-2">
             <input className={`${input} min-w-56 flex-1`} placeholder="Exact character, corporation or alliance name" value={name} onChange={(e) => setName(e.target.value)} />
             <select className={input} value={restriction} onChange={(e) => setRestriction(Number(e.target.value))}>
@@ -576,7 +576,7 @@ export function BlacklistPage() {
           <input className={`${input} min-w-56 flex-1`} placeholder="Search names" value={q} onChange={(e) => setQ(e.target.value)} />
           <select className={input} value={source} onChange={(e) => setSource(e.target.value)}>
             <option value="">Both lists</option>
-            <option value="nexus">Nexus ({data?.counts.nexus ?? 0})</option>
+            <option value="sovrel">Sovrel ({data?.counts.sovrel ?? 0})</option>
             <option value="alliance">Alliance sheet ({data?.counts.alliance ?? 0})</option>
           </select>
         </div>
@@ -604,7 +604,7 @@ export function BlacklistPage() {
                       <span className="font-semibold text-slate-100">{e.name}</span>
                     )}
                     <span className="text-[11px] text-slate-500">
-                      {e.entity_type} · {e.source === "alliance" ? "alliance sheet" : "Nexus"}
+                      {e.entity_type} · {e.source === "alliance" ? "alliance sheet" : "Sovrel"}
                       {e.main_name && e.main_name !== e.name && <> · main {e.main_name}</>}
                       {e.added_on && <> · {e.added_on}</>}
                       {e.added_by && <> · by {e.added_by}</>}
@@ -612,12 +612,12 @@ export function BlacklistPage() {
                   </div>
                   <p className="text-xs text-slate-400">{e.reason || <em className="text-slate-500">Reason restricted</em>}</p>
                 </div>
-                {data.can_manage && e.source === "nexus" && !e.account_id && (
+                {data.can_manage && e.source === "sovrel" && !e.account_id && (
                   <button
                     className="text-slate-500 hover:text-red-300"
                     aria-label={`Remove ${e.name}`}
                     onClick={() =>
-                      window.confirm(`Remove ${e.name} from the Nexus blacklist?`) &&
+                      window.confirm(`Remove ${e.name} from the Sovrel blacklist?`) &&
                       a.run(async () => {
                         await apiSend("DELETE", `/api/v1/blacklist/${e.id}`);
                         reload();

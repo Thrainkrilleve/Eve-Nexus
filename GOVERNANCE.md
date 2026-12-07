@@ -1,6 +1,6 @@
 # Governance
 
-EVE Nexus is a small project with one maintainer today. This page says who decides what, how
+Sovrel is a small project with one maintainer today. This page says who decides what, how
 decisions are made, and what happens if the maintainer becomes unavailable.
 
 ## Roles
@@ -11,7 +11,7 @@ decisions are made, and what happens if the maintainer becomes unavailable.
 | **Contributor** | Anyone who opens an issue or pull request | Follows [CONTRIBUTING.md](CONTRIBUTING.md) and the Code of Conduct. Signs off commits (DCO). |
 | **Co-maintainer** | Nobody yet | Has the same access as the maintainer, so the project survives the loss of either. See [Continuity](#continuity). |
 
-Admins who run Nexus for their alliance are users of the project, not maintainers. They decide
+Admins who run Sovrel for their alliance are users of the project, not maintainers. They decide
 how their own install is configured.
 
 ## How decisions are made
@@ -44,7 +44,7 @@ one maintainer, so this is a plan, not yet a guarantee.
 |---|---|
 | Source repository, issues, releases, security advisories | GitHub |
 | Container images | GitHub Container Registry (`ghcr.io`) |
-| Documentation site | Read the Docs project `eve-nexus` |
+| Documentation site | Read the Docs project `sovrel` |
 | Docs and telemetry domains | DNS and Cloudflare Workers |
 | Telemetry receiver and its database | Cloudflare Workers and D1 |
 | OpenSSF Best Practices entry | bestpractices.dev project 17597 |

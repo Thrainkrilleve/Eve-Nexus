@@ -8,7 +8,7 @@ and the receiver in `telemetry/worker/`.
 
 ## Why
 
-We don't know how many alliances run Nexus, which versions they run, or whether an install is
+We don't know how many alliances run Sovrel, which versions they run, or whether an install is
 quietly failing. One small, anonymous, daily report from installs that agree to send it
 answers those three questions and nothing else.
 
@@ -57,7 +57,7 @@ loses them. That is acceptable for a trend.
   it claims the slot by updating `telemetry.last_sent_at` (one statement, so two processes can't
   both send), then posts the report.
 - It uses its own HTTP client. The shared client's User-Agent contains `PUBLIC_URL`; this one
-  sends `EVE-Nexus-telemetry`, follows no redirects, sends no cookies and times out after 10 s.
+  sends `Sovrel-telemetry`, follows no redirects, sends no cookies and times out after 10 s.
 - Only `https://` receivers are accepted.
 - The receiver is `TELEMETRY_URL`, or the project's receiver when unset. Setting
   `TELEMETRY_URL=off` disables telemetry for the install, whatever the switch says. The admin

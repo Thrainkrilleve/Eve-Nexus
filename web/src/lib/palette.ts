@@ -19,7 +19,7 @@ export interface Accent {
 
 export const DEFAULT_ACCENT: Accent = { hex: "#38bdf8", rgb: "56 189 248" };
 const CANVAS_BG = [11, 15, 20]; // #0B0F14
-const CACHE_PREFIX = "nexus.accent.v1.";
+const CACHE_PREFIX = "sovrel.accent.v1.";
 
 type Rgb = [number, number, number];
 

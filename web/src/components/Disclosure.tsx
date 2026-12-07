@@ -36,7 +36,7 @@ export function useDisclosure(hrApply = false) {
 }
 
 /**
- * The one screen pilots see before EVE's sign-in: what Nexus will read and who can see it.
+ * The one screen pilots see before EVE's sign-in: what Sovrel will read and who can see it.
  * "Continue" posts a real form to /sso/start, which checks the Origin and the policy version and
  * asks CCP for the org's scopes. Pilots switch categories off afterwards on Characters.
  */
@@ -66,7 +66,7 @@ export function Disclosure({
               {characterName ? `Sign in again with ${characterName}` : link ? "Add a character" : "Before you sign in"}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              {info?.org_name ? `${info.org_name} uses Nexus` : "Nexus"} to check membership and run its pages. Signing in lets it read the following for the character you pick.
+              {info?.org_name ? `${info.org_name} uses Sovrel` : "Sovrel"} to check membership and run its pages. Signing in lets it read the following for the character you pick.
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-500 hover:text-slate-200" aria-label="Close">
@@ -116,7 +116,7 @@ export function Disclosure({
               privacy policy (version {info?.policy_version ?? "…"})
             </a>
             . Your agreement is recorded with the time and your IP address. You can switch any of these off later on{" "}
-            <strong className="text-slate-200">Characters</strong>, per character, and Nexus stops using it at once.
+            <strong className="text-slate-200">Characters</strong>, per character, and Sovrel stops using it at once.
           </p>
           {info && <input type="hidden" name="policy_version" value={info.policy_version} />}
           {link && <input type="hidden" name="link" value="1" />}

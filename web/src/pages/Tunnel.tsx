@@ -78,18 +78,18 @@ function SetupForm({ current, onDone }: { current: TunnelStatus["setup"]; onDone
     >
       <label className="block space-y-1">
         <span className="text-xs font-semibold text-slate-300">Hostname</span>
-        <input className={input} value={hostname} onChange={(e) => setHostname(e.target.value)} placeholder="nexus.example.com" autoComplete="off" />
+        <input className={input} value={hostname} onChange={(e) => setHostname(e.target.value)} placeholder="sovrel.example.com" autoComplete="off" />
         <span className="text-[11px] text-slate-500">The address pilots will use. Its domain must be on your Cloudflare account.</span>
       </label>
       <label className="block space-y-1">
         <span className="text-xs font-semibold text-slate-300">Cloudflare API token</span>
         <input className={input} type="password" value={token} onChange={(e) => setToken(e.target.value)} autoComplete="off" spellCheck={false} />
         <span className="text-[11px] text-slate-500">
-          Paste it each time. Nexus does not store it. Create one at{" "}
+          Paste it each time. Sovrel does not store it. Create one at{" "}
           <a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noreferrer" className="text-accent">
             dash.cloudflare.com → API Tokens <ExternalLink className="inline h-3 w-3" />
           </a>{" "}
-          with <b>Account › Cloudflare Tunnel: Edit</b>, <b>Zone › DNS: Edit</b> and <b>Zone › Zone: Read</b>, limited to your domain. Nexus stores it encrypted with the
+          with <b>Account › Cloudflare Tunnel: Edit</b>, <b>Zone › DNS: Edit</b> and <b>Zone › Zone: Read</b>, limited to your domain. Sovrel stores it encrypted with the
           vault key.
         </span>
       </label>
@@ -123,7 +123,7 @@ function SetupForm({ current, onDone }: { current: TunnelStatus["setup"]; onDone
   );
 }
 
-/** Admin → Tunnel: Nexus's own Cloudflare Tunnel. Superadmins only. */
+/** Admin → Tunnel: Sovrel's own Cloudflare Tunnel. Superadmins only. */
 export function Tunnel() {
   const [s, setS] = useState<TunnelStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -171,7 +171,7 @@ export function Tunnel() {
       <header>
         <h1 className="text-xl font-bold text-slate-100">Tunnel</h1>
         <p className="text-xs text-slate-400">
-          Puts Nexus on the internet through Cloudflare, with no open ports. Nexus can create the tunnel and its DNS record. cloudflared runs in its own container, not beside the vault key.
+          Puts Sovrel on the internet through Cloudflare, with no open ports. Sovrel can create the tunnel and its DNS record. cloudflared runs in its own container, not beside the vault key.
         </p>
       </header>
 
@@ -187,7 +187,7 @@ export function Tunnel() {
         <div className="flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs text-amber-200">
           <AlertTriangle className="h-4 w-4 shrink-0" />
           <p>
-            <code>PUBLIC_URL</code> is <code>{s.public_url}</code>. Set it to <code>https://{s.setup.hostname}</code> and restart Nexus, and set your EVE application's
+            <code>PUBLIC_URL</code> is <code>{s.public_url}</code>. Set it to <code>https://{s.setup.hostname}</code> and restart Sovrel, and set your EVE application's
             callback to <code>https://{s.setup.hostname}/sso/callback</code>, or sign-in through the tunnel won't work.
           </p>
         </div>
@@ -232,7 +232,7 @@ export function Tunnel() {
                     onClick={() => {
                       const api_token = window.prompt("Paste the Cloudflare API token. It is not stored, so it is needed again to delete the tunnel at Cloudflare.");
                       if (!api_token) return;
-                      if (window.confirm(`Remove the tunnel? Nexus deletes the tunnel and the DNS record for ${s.setup!.hostname} at Cloudflare, and stops being reachable there.`))
+                      if (window.confirm(`Remove the tunnel? Sovrel deletes the tunnel and the DNS record for ${s.setup!.hostname} at Cloudflare, and stops being reachable there.`))
                         void act("remove", async () => {
                           const r = await apiSend<{ problems: string[] }>("DELETE", "/api/v1/admin/tunnel", { api_token });
                           if (r?.problems.length) setError(`Removed here, but at Cloudflare: ${r.problems.join("; ")}`);

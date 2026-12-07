@@ -4,7 +4,7 @@
 //! Integration tests against a real, migrated PostgreSQL database.
 //!
 //! Skipped unless `DATABASE_URL` is set. Migrations are applied automatically. They clear
-//! `background_jobs`, so point them at a disposable database (e.g. a `nexus_test` DB in a throwaway container), never production.
+//! `background_jobs`, so point them at a disposable database (e.g. a `sovrel_test` DB in a throwaway container), never production.
 //!
 //! The live SDE import additionally needs `SDE_LIVE=1` (it downloads several tables from CCP).
 
@@ -226,7 +226,7 @@ async fn live_sde_import() {
         return;
     };
     let http = reqwest::Client::builder()
-        .user_agent("EVE-Nexus-tests/0.1")
+        .user_agent("Sovrel-tests/0.1")
         .timeout(Duration::from_secs(300))
         .build()
         .unwrap();

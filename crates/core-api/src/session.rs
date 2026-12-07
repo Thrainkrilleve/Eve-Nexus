@@ -15,7 +15,7 @@ use sqlx::PgPool;
 use std::{collections::HashSet, convert::Infallible, net::IpAddr};
 use uuid::Uuid;
 
-pub const SESSION_COOKIE_NAME: &str = "nexus_session";
+pub const SESSION_COOKIE_NAME: &str = "sovrel_session";
 const SESSION_TTL_DAYS: i64 = 14;
 
 /// Authenticated user context extracted into Axum handlers.
@@ -55,10 +55,10 @@ impl CurrentAccount {
 /// The session cookie is `SameSite=Lax`, which still allows top-level cross-site form POSTs in
 /// some browsers. Browsers always send `Origin` on POST, so require it to equal PUBLIC_URL's
 /// origin (falling back to `Referer` for older clients).
-/// The port Nexus listens on, set once at startup. Pages Nexus serves on its own loopback
+/// The port Sovrel listens on, set once at startup. Pages Sovrel serves on its own loopback
 /// address count as same-origin too, so an admin on the server can still make changes while
 /// PUBLIC_URL points at a tunnel or domain that isn't working yet. No other site can send that
-/// Origin: the port is Nexus's own.
+/// Origin: the port is Sovrel's own.
 static LOCAL_PORT: std::sync::OnceLock<u16> = std::sync::OnceLock::new();
 
 pub fn set_local_port(port: u16) {
@@ -391,8 +391,8 @@ mod tests {
     fn session_token_hash_matches_sha256_vector() {
         // Bytes stored in sessions.token_hash. Same digest sha2 0.10 wrote.
         assert_eq!(
-            hex::encode(hash_token("nxat_fixed-token-vector")),
-            "f2008dba6a039da114a7460244ec2990b062dfa1c5b3ddd0fe8ea854566d307f"
+            hex::encode(hash_token("svat_fixed-token-vector")),
+            "fcae745cb22b61423b832f86cde28e6e31e371cf125247d923e62d6475d55390"
         );
     }
 

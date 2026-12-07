@@ -13,17 +13,17 @@ version that commit was. Dependabot's `github-actions` updates keep those pins c
 
 | Workflow | When | What it does | Fails the run when |
 | --- | --- | --- | --- |
-| EVE Nexus CI / SPDX headers | pull request and push to `main` | `scripts/check_spdx.py` | a first-party source file has no AGPL header |
-| EVE Nexus CI / Frontend | pull request and push to `main`. A docs-only diff exits 0 without building | `npm ci`, `npm audit --audit-level=high`, `npm run build` | a high or critical npm advisory, or a type or build error |
-| EVE Nexus CI / cargo-deny | pull request and push to `main`. A diff that does not touch Rust or `Cargo.lock` exits 0 | `cargo deny check` (`deny.toml`): vulnerabilities, licenses, bans, sources. The 0.22.2 musl binary is checksum-pinned into `CARGO_HOME/bin` | a vulnerability, a disallowed license, or a crate that is not from crates.io |
-| EVE Nexus CI / Backend | pull request and push to `main`. A docs-only diff exits 0 | Rust 1.100.1 (must be 1.94 or newer), `cargo fmt`, Clippy `-D warnings`, `cargo test` against Postgres 17. Self-hosted uses the compose service `postgres` on the `ci` network. GitHub-hosted starts Postgres with Docker | format, lint, or test failure |
+| Sovrel CI / SPDX headers | pull request and push to `main` | `scripts/check_spdx.py` | a first-party source file has no AGPL header |
+| Sovrel CI / Frontend | pull request and push to `main`. A docs-only diff exits 0 without building | `npm ci`, `npm audit --audit-level=high`, `npm run build` | a high or critical npm advisory, or a type or build error |
+| Sovrel CI / cargo-deny | pull request and push to `main`. A diff that does not touch Rust or `Cargo.lock` exits 0 | `cargo deny check` (`deny.toml`): vulnerabilities, licenses, bans, sources. The 0.22.2 musl binary is checksum-pinned into `CARGO_HOME/bin` | a vulnerability, a disallowed license, or a crate that is not from crates.io |
+| Sovrel CI / Backend | pull request and push to `main`. A docs-only diff exits 0 | Rust 1.100.1 (must be 1.94 or newer), `cargo fmt`, Clippy `-D warnings`, `cargo test` against Postgres 17. Self-hosted uses the compose service `postgres` on the `ci` network. GitHub-hosted starts Postgres with Docker | format, lint, or test failure |
 | CodeQL | push to `main`, nightly, and every pull request | Rust and JavaScript/TypeScript, `build-mode: none` | the analysis itself fails |
 | Gitleaks | pull request and push to `main` | open-source gitleaks CLI, checksum-pinned, scans the checked-out tree | a secret finding |
 | Trivy | push to `main`, nightly, and pull requests that touch dependencies or Dockerfiles. Other pull requests exit 0 | `trivy fs` on the repository. No image build | a CRITICAL or HIGH vulnerability that has a fix |
-| API scan | pull request, push to `main`, weekly, and by hand. A diff without Rust, migration or web changes exits 0 | Starts Nexus with an empty database inside the job, checks that every `/api/v1` route refuses a request without a session, then fuzzes the API as a superadmin with Schemathesis | a route answers without a session, any 5xx, or the scan session stops working |
+| API scan | pull request, push to `main`, weekly, and by hand. A diff without Rust, migration or web changes exits 0 | Starts Sovrel with an empty database inside the job, checks that every `/api/v1` route refuses a request without a session, then fuzzes the API as a superadmin with Schemathesis | a route answers without a session, any 5xx, or the scan session stops working |
 | Coverage | push to `main`, weekly, and by hand, public repository only (GitHub-hosted) | `cargo llvm-cov` over the unit and PostgreSQL tests; the summary goes in the run summary and the LCOV file is kept as an artifact for 30 days. Nothing is sent to an outside service | the tests fail (a low number never fails it) |
 | OpenSSF Scorecard | pull request, push to `main`, and weekly, only while the repository is public | Scorecard. Results are published only when the repository is public. `SCORECARD_TOKEN`, when set, is the `repo_token` | the Scorecard action itself fails |
-| Release | tag `v*` only | multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/<owner>/eve-nexus`, keyless cosign signature, Buildx SBOM and provenance, GitHub release draft | the build, push, sign, or draft fails |
+| Release | tag `v*` only | multi-arch image (`linux/amd64`, `linux/arm64`) to `ghcr.io/<owner>/sovrel`, keyless cosign signature, Buildx SBOM and provenance, GitHub release draft | the build, push, sign, or draft fails |
 
 A push to `main` does not run the release workflow.
 
@@ -68,7 +68,7 @@ when it is set.
 scanned: the job builds the API, starts it on `127.0.0.1:8080` against the CI Postgres
 (emptied first), and stops it at the end.
 
-- **Description of the API.** Nexus has no hand-written OpenAPI file. `api_scan.py spec`
+- **Description of the API.** Sovrel has no hand-written OpenAPI file. `api_scan.py spec`
   reads the `.route(...)` calls and how `main.rs` nests the routers, so the list of paths and
   methods comes from the code on every run. Bodies and query strings are not described;
   write endpoints get random JSON objects.
@@ -99,7 +99,7 @@ open-source CLI. The checkout is one commit deep, and the scan reads that tree.
 
 ### Release image
 
-The tag is the image tag (`ghcr.io/<owner>/eve-nexus:v1.2.3`). The owner is lowercased.
+The tag is the image tag (`ghcr.io/<owner>/sovrel:v1.2.3`). The owner is lowercased.
 cosign signs the digest with GitHub's OIDC token (no stored key). Buildx attaches the SBOM
 and the provenance attestation. The GitHub release is a draft.
 
@@ -179,7 +179,7 @@ cache, and Cargo git checkouts. It does not delete the Cargo registry or the
 toolchain, and it does not talk to Docker. Cron:
 
 ```text
-15 5 * * * CI_DATA_DIR=/home/you/ci-runner-data /home/you/ci-runner/Eve-Nexus/docker/ci-runner/cleanup.sh
+15 5 * * * CI_DATA_DIR=/home/you/ci-runner-data /home/you/ci-runner/Sovrel/docker/ci-runner/cleanup.sh
 ```
 
 The script exits 1 above 25 GB. Cap the build cache on the engine that built this
@@ -191,7 +191,7 @@ docker builder prune --keep-storage 8gb
 
 ### What runs in Compose
 
-The project name is `nexus-ci`. The network name is `nexus-ci`. Nothing is
+The project name is `sovrel-ci`. The network name is `sovrel-ci`. Nothing is
 published on the host. There is no named volume.
 
 | Service | Role |
@@ -203,9 +203,9 @@ Trivy uses the CLI (`trivy fs`). It does not build images. That misses packages
 that exist only inside a built image. The release workflow still builds images
 on GitHub-hosted runners.
 
-Labels: `self-hosted`, `linux`, `x64`, `nexus`. Registration is the repository
-`https://github.com/your-org/Eve-Nexus`, not an organisation runner. Each start
-registers a new name, `nexus-ci` plus a short random suffix (`RUNNER_NAME`
+Labels: `self-hosted`, `linux`, `x64`, `sovrel`. Registration is the repository
+`https://github.com/your-org/Sovrel`, not an organisation runner. Each start
+registers a new name, `sovrel-ci` plus a short random suffix (`RUNNER_NAME`
 overrides the prefix). Reusing one name while the previous ephemeral runner is
 still connected sticks on a connect conflict. GitHub removes stale ephemeral
 entries on its own. You can also delete them under Settings → Actions → Runners.
@@ -237,11 +237,11 @@ entries on its own. You can also delete them under Settings → Actions → Runn
 4. From the checkout:
 
    ```bash
-   cd ~/ci-runner/Eve-Nexus/docker/ci-runner
+   cd ~/ci-runner/Sovrel/docker/ci-runner
    cp .env.example .env
    ```
 
-   Set `GITHUB_REPOSITORY` to `your-org/Eve-Nexus`, set `RUNNER_PAT` (or
+   Set `GITHUB_REPOSITORY` to `your-org/Sovrel`, set `RUNNER_PAT` (or
    `RUNNER_TOKEN` for a short test), and set `CI_DATA_DIR` to the expanded home
    path, for example `/home/you/ci-runner-data`. Do not commit `.env`.
 
@@ -253,7 +253,7 @@ entries on its own. You can also delete them under Settings → Actions → Runn
    docker compose logs runner --tail 40
    ```
 
-   The log must not print the token. It prints `registering nexus-ci-` and eight
+   The log must not print the token. It prints `registering sovrel-ci-` and eight
    hex digits. GitHub → Settings → Actions → Runners should show that name idle
    with those four labels. A previous name left behind after a restart is a
    stale ephemeral entry: GitHub cleans those up, and you can remove one there.
@@ -262,7 +262,7 @@ entries on its own. You can also delete them under Settings → Actions → Runn
    `CI_RUNS_ON`. Value, including the brackets:
 
    ```text
-   ["self-hosted","linux","x64","nexus"]
+   ["self-hosted","linux","x64","sovrel"]
    ```
 
    Workflows use `runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}`.
@@ -282,7 +282,7 @@ fork pull requests on `ubuntu-latest` again.
 
 ### Before the repository is public
 
-1. GitHub → Settings → Actions → Runners → remove the `nexus-ci-…` entries.
+1. GitHub → Settings → Actions → Runners → remove the `sovrel-ci-…` entries.
    GitHub also drops stale ephemeral runners on its own.
 2. `docker compose down` in `docker/ci-runner`. Delete `~/ci-runner-data` if you
    do not want the caches.
@@ -295,12 +295,12 @@ fork pull requests on `ubuntu-latest` again.
 The same compose file runs on Docker Desktop with WSL2. C: is the wrong disk.
 Docker Desktop keeps its WSL2 disk under `%LOCALAPPDATA%\Docker`. Move it in
 Settings → Resources → Advanced → Disk image location, for example
-`F:\docker\wsl`, before the first `docker compose up`. Dump the Nexus database
+`F:\docker\wsl`, before the first `docker compose up`. Dump the Sovrel database
 first, from the checkout that has `docker-compose.yml`:
 
 ```powershell
 New-Item -ItemType Directory -Force F:\docker\backups
-docker compose exec -T postgres pg_dump -U nexus_owner -d nexus -Fc > F:\docker\backups\nexus.dump
+docker compose exec -T postgres pg_dump -U sovrel_owner -d sovrel -Fc > F:\docker\backups\sovrel.dump
 ```
 
 Stop the stack, then move the disk. `docker system df` shows usage.
@@ -308,5 +308,5 @@ Stop the stack, then move the disk. `docker system df` shows usage.
 volume. Docker Desktop on Windows only file-shares `%USERPROFILE%` by default,
 same as on Linux. Set `CI_DATA_DIR` to a folder under that profile, for example
 `%USERPROFILE%\ci-runner-data`, or add `F:\docker` under Settings → Resources →
-File sharing and then use `F:/docker/nexus-ci`. Create the cache directories
+File sharing and then use `F:/docker/sovrel-ci`. Create the cache directories
 inside WSL.

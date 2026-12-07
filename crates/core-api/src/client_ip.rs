@@ -35,7 +35,7 @@ static UNRESOLVED_CLIENT_IP: AtomicBool = AtomicBool::new(false);
 pub fn warn_shared_unknown_bucket() {
     tracing::warn!(
         "Requests whose client IP cannot be resolved share one rate-limit bucket. \
-         If a proxy sits in front of Nexus, set TRUSTED_PROXIES to that proxy so each visitor is limited on their own."
+         If a proxy sits in front of Sovrel, set TRUSTED_PROXIES to that proxy so each visitor is limited on their own."
     );
 }
 
