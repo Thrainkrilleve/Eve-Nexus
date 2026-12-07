@@ -58,7 +58,7 @@ export function AuditLog() {
     <div className="mx-auto max-w-6xl space-y-4">
       <header>
         <h1 className="text-xl font-bold text-slate-100">Audit log</h1>
-        <p className="text-xs text-slate-400">Everything Nexus and its admins changed, and every leader view of a pilot's data. Entries can't be edited or deleted.</p>
+        <p className="text-xs text-slate-400">Everything Sovrel and its admins changed, and every leader view of a pilot's data. Entries can't be edited or deleted.</p>
       </header>
 
       <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-surface p-3">

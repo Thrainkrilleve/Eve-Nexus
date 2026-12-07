@@ -75,14 +75,14 @@ fi
 
 # A new name each start. Re-registering the same name while the previous
 # ephemeral runner is still connected loops on "Runner connect error: Conflict".
-runner_name="${RUNNER_NAME:-nexus-ci}-$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+runner_name="${RUNNER_NAME:-sovrel-ci}-$(head -c4 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 echo "ci-runner: registering ${runner_name}" >&2
 
 ./config.sh --unattended --ephemeral --disableupdate --replace \
   --url "https://github.com/${GITHUB_REPOSITORY}" \
   --token "${token}" \
   --name "${runner_name}" \
-  --labels "self-hosted,linux,x64,nexus" \
+  --labels "self-hosted,linux,x64,sovrel" \
   --work "${RUNNER_WORKDIR}"
 
 unset token RUNNER_TOKEN RUNNER_PAT payload

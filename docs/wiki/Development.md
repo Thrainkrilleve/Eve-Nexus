@@ -1,6 +1,6 @@
 # Development
 
-For people working on Nexus itself. To install and run it, see [Installation](Installation.md).
+For people working on Sovrel itself. To install and run it, see [Installation](Installation.md).
 
 ## Layout
 
@@ -48,8 +48,8 @@ Tests that need PostgreSQL are skipped unless `DATABASE_URL` is set. Point it at
 `background_jobs`. `SDE_LIVE=1` also runs a live import of CCP's current SDE.
 
 ```powershell
-docker run -d --name nexus-pg -e POSTGRES_USER=nexus_owner -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=nexus -p 127.0.0.1:55432:5432 postgres:17-alpine
-$env:DATABASE_URL = "postgres://nexus_owner:devpass@127.0.0.1:55432/nexus"
+docker run -d --name sovrel-pg -e POSTGRES_USER=sovrel_owner -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=sovrel -p 127.0.0.1:55432:5432 postgres:17-alpine
+$env:DATABASE_URL = "postgres://sovrel_owner:devpass@127.0.0.1:55432/sovrel"
 cargo test --workspace
 ```
 

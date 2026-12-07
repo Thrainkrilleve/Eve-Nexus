@@ -1,14 +1,14 @@
-# EVE Nexus roadmap
+# Sovrel roadmap
 
 Working roadmap for the repository.
 
 ## Where things stand (2026-12-07)
 
-- **Released:** [v0.2.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/tag/v0.2.0): the
+- **Released:** [v0.2.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.0): the
   read API for outside apps (v1), a privacy policy page, background-check reports kept until
-  retention, MFA fixes and a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Eve-Nexus/blob/main/CHANGELOG.md).
+  retention, MFA fixes and a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
   Each release is a signed container image with an SBOM and build provenance.
-- **Now:** proving the add-on path end to end: an outside test app signs in with Nexus and
+- **Now:** proving the add-on path end to end: an outside test app signs in with Sovrel and
   reads the read API. Then v0.2.1 (below).
 - **Next in the build order:** the scope model change, then Phase 4 operations.
 
@@ -48,7 +48,7 @@ Working roadmap for the repository.
 
 | Item | Review | Status |
 |---|---|---|
-| `docker-compose.yml` + `Dockerfile`: Nexus + PostgreSQL 17 with a `pg_isready` healthcheck, required settings checked up front, pinned image tags, `TRUSTED_PROXIES` set to the edge containers only; `caddy` profile (the Cloudflare Tunnel is built in) | 1.3 | Done; image built and the stack booted from an empty database |
+| `docker-compose.yml` + `Dockerfile`: Sovrel + PostgreSQL 17 with a `pg_isready` healthcheck, required settings checked up front, pinned image tags, `TRUSTED_PROXIES` set to the edge containers only; `caddy` profile (the Cloudflare Tunnel is built in) | 1.3 | Done; image built and the stack booted from an empty database |
 | Sign-in rate limit: 30 requests a minute per client IP on `/sso/*` and `/discord/*`, in every topology | 2.7 | Done, tested live (31st request gets 429) |
 | Access-token cache per character until a minute before the JWT `exp`; single flight on a cache miss; the daily sweep still checks every refresh token at CCP | 2.1 | Done (unit tested; no ESI module calls it often yet) |
 | Consent withdrawal on Characters; consent records kept and stamped; retention and erasure policy written down (audit entries pseudonymised, not deleted) | 2.4 | Done, endpoint tested live on a test account |
@@ -78,7 +78,7 @@ Replace the current "dark dashboard" look with a distinct visual identity.
 - [ ] Later: slice 2, the living map of New Eden (option 2 in the options brief)
 
 ### IT wiki (install, troubleshoot, get help)
-Documentation for the people who run Nexus, linked from the Discord help section.
+Documentation for the people who run Sovrel, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
 - [ ] Create the Discord help forum and tags described in [Getting Help](wiki/Getting-Help.md)
 - [x] Publish the wiki: the documentation site on Read the Docs, built from `docs/`
@@ -104,7 +104,7 @@ Design: [docs/design/character-and-user-management.md](design/character-and-user
 Inspired by the Alliance Auth + CorpTools test install; Reporter is ported in (its detection rules stay private).
 
 - [x] 1. **Admin → Users** (directory, account panel, main / groups / re-check / Discord / sign-out / superadmin) and **Admin → Audit Log**. Pilots change their own main on Characters
-- [x] Cloudflare Tunnel (**Admin → Tunnel**): Nexus creates the tunnel, hostname and DNS record through the Cloudflare API. `cloudflared` is its own compose service and holds only the connector token. The API token is sealed with the vault key. The public hostname's service is `http://nexus:8080`
+- [x] Cloudflare Tunnel (**Admin → Tunnel**): Sovrel creates the tunnel, hostname and DNS record through the Cloudflare API. `cloudflared` is its own compose service and holds only the connector token. The API token is sealed with the vault key. The public hostname's service is `http://sovrel:8080`
 - [x] 2. Account overview, first cut: Overview, Skills, Clones, Assets, Wallet (detail tables, 180-day history). Done: `/account/<id>` with a character switcher; skills, queue, SP history, clones, assets (with ship and container names, values from CCP's average prices) and wallet journal / transactions stored by the character sweep; leader views audit-logged per tab; `/pilot/<id>` links open it
 - [x] Skills and wallet charts: skill points by group with what each skill leads to; wallet Breakdown (ISK in and out by day, by type and by counterparty)
 - [x] Corporation and alliance wallets (Management → Corp Wallets): a leader connects a corporation once with an accountant or director; alliances and coalitions add up their connected corporations
@@ -116,7 +116,7 @@ Inspired by the Alliance Auth + CorpTools test install; Reporter is ported in (i
 What comes after the OIDC provider, in this order:
 
 1. **OIDC provider and a small read API.** The provider is done in this phase: another app can
-   use Sign in with Nexus (authorization code, PKCE, client registry, consent, revoke). The
+   use Sign in with Sovrel (authorization code, PKCE, client registry, consent, revoke). The
    read API v1 is built: a versioned, bearer-only REST API so that app can read what the
    token's scopes allow (character, corporation, alliance, State, groups, linked characters)
    without using the pilot UI. See [Read API](design/read-api.md). The
@@ -130,17 +130,17 @@ What comes after the OIDC provider, in this order:
    off again. Leaders still see switched-off categories.
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP.
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
-   install and import it into Nexus, mainly to get a large real data set and see what breaks.
+   install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
 5. **Add-ons (decided 2026-12-07).** Both paths, in this order. First, separate apps that
    integrate through OIDC and the read API; that works now, and proving it comes first. Then
-   add-ons that anyone can write and admins install from inside Nexus, like Alliance Auth
+   add-ons that anyone can write and admins install from inside Sovrel, like Alliance Auth
    apps, run in a sandbox (WebAssembly first) so an add-on can't reach more than it is given.
    A guide and a template for authors come with it. A first add-on, and the live map of New
    Eden, come after that.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
-   Nexus, modelled on existing Alliance Auth admin tooling. Includes automatic
+   Sovrel, modelled on existing Alliance Auth admin tooling. Includes automatic
    database backups and versioned releases and tags.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
 
@@ -187,4 +187,4 @@ Planned split:
 - **Phase 4:** Operations (timers, structures, fleets/PAPs, doctrines, SRP).
 - **Phase 5:** SeAT import and multi-tenant mode. The Alliance Auth import moved up: see the
   build order (agreed 2026-12-05). EVE logins only work with the EVE application that issued
-  them, so an imported pilot signs in once more unless Nexus uses that same application.
+  them, so an imported pilot signs in once more unless Sovrel uses that same application.

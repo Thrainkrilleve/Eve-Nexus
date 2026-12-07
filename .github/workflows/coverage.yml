@@ -46,15 +46,15 @@ jobs:
       - name: Postgres for tests
         run: |
           set -euo pipefail
-          docker run -d --name nexus-cov-pg --rm \
-            -e POSTGRES_USER=nexus \
-            -e POSTGRES_PASSWORD=nexus_ci_pass \
-            -e POSTGRES_DB=nexus_test \
+          docker run -d --name sovrel-cov-pg --rm \
+            -e POSTGRES_USER=sovrel \
+            -e POSTGRES_PASSWORD=sovrel_ci_pass \
+            -e POSTGRES_DB=sovrel_test \
             -p 127.0.0.1:5432:5432 \
             postgres:17.12-alpine
           for _ in $(seq 1 30); do
-            if docker exec nexus-cov-pg pg_isready -U nexus -d nexus_test; then
-              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
+            if docker exec sovrel-cov-pg pg_isready -U sovrel -d sovrel_test; then
+              echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@127.0.0.1:5432/sovrel_test" >> "$GITHUB_ENV"
               exit 0
             fi
             sleep 1
@@ -66,7 +66,7 @@ jobs:
       - name: Placeholder web/dist
         run: |
           mkdir -p web/dist
-          printf '<!doctype html><title>Nexus coverage</title>\n' > web/dist/index.html
+          printf '<!doctype html><title>Sovrel coverage</title>\n' > web/dist/index.html
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable

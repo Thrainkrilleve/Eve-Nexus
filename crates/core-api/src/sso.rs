@@ -40,7 +40,7 @@ const EVE_JWKS_URL: &str = "https://login.eveonline.com/oauth/jwks";
 /// RFC 7009. Revoking a refresh token ends that character's grant for this application.
 pub(crate) const EVE_REVOKE_URL: &str = "https://login.eveonline.com/v2/oauth/revoke";
 const EVE_AUDIENCE: &str = "EVE Online";
-const PKCE_COOKIE_NAME: &str = "nexus_sso_pkce";
+const PKCE_COOKIE_NAME: &str = "sovrel_sso_pkce";
 
 const JWKS_TTL: Duration = Duration::from_secs(3600);
 /// Minimum gap between forced JWKS refetches triggered by an unknown `kid`.
@@ -257,7 +257,7 @@ async fn start_login(
     if !login_scope_is_public_only(&scope) {
         return Err((
             StatusCode::BAD_REQUEST,
-            "Sign-in from this address only accepts publicData. Open Nexus and use the disclosure screen.".into(),
+            "Sign-in from this address only accepts publicData. Open Sovrel and use the disclosure screen.".into(),
         ));
     }
     if is_truthy(params.link.as_deref()) {
@@ -283,7 +283,7 @@ async fn start_with_disclosure(
     if form.policy_version != state.config.consent_policy_version {
         return Err((
             StatusCode::CONFLICT,
-            "What Nexus asks for has changed; please review it again and continue".into(),
+            "What Sovrel asks for has changed; please review it again and continue".into(),
         ));
     }
     let start_failed = || fail(StatusCode::INTERNAL_SERVER_ERROR, "Could not start sign-in");
@@ -297,7 +297,7 @@ async fn start_with_disclosure(
     if form.corp_wallet.is_some() && current_user.is_none() {
         return Err((
             StatusCode::UNAUTHORIZED,
-            "Sign in to Nexus first, then connect the corporation wallet".into(),
+            "Sign in to Sovrel first, then connect the corporation wallet".into(),
         ));
     }
     let link_to = current_user
@@ -347,7 +347,7 @@ pub(crate) fn eve_authorize_url(
     url.to_string()
 }
 
-const HR_COOKIE: &str = "nexus_hr_apply";
+const HR_COOKIE: &str = "sovrel_hr_apply";
 
 /// Short-lived proof that this browser loaded the HR disclosure, which lists every category.
 /// `secure` follows `PUBLIC_URL`, the same rule as the session and PKCE cookies.
@@ -867,7 +867,7 @@ async fn upsert_character_and_token(
         tx.commit().await.map_err(db_err())?;
         return Err((
             StatusCode::FORBIDDEN,
-            "This character can't sign in to Nexus. Contact your leadership.".into(),
+            "This character can't sign in to Sovrel. Contact your leadership.".into(),
         ));
     }
 
@@ -1054,7 +1054,7 @@ mod tests {
         .unwrap();
         assert_eq!(
             hr_apply_mac(&vault, 1_700_000_000),
-            "85c723ed55eee901c32e3958a39e1dcb5c7188a133ce249e3eadc75b58cb33ad"
+            "f32811e36923b1e60551f402ec2bad8c35e1a01f8e6757689f2e7cc91c53dd79"
         );
     }
 

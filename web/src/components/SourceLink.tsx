@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 
 /** Same default as `config::DEFAULT_SOURCE_URL`, used if the API cannot be reached. */
-const DEFAULT_SOURCE_URL = "https://github.com/Thrainkrilleve/Eve-Nexus";
+const DEFAULT_SOURCE_URL = "https://github.com/Thrainkrilleve/Sovrel";
 
 function isHttpUrl(value: string): boolean {
   try {

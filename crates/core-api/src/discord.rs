@@ -4,7 +4,7 @@
 //! Discord sync.
 //!
 //! **Linking** (`/discord/link` → Discord OAuth2 → `/discord/callback`): the pilot authorizes
-//! `identify guilds.join`; Nexus stores their Discord user ID on the account and adds them to the
+//! `identify guilds.join`; Sovrel stores their Discord user ID on the account and adds them to the
 //! server with their roles. The OAuth access token is used once and never stored.
 //!
 //! **Role sync** ([`sync_account`], run as a job): a linked member gets the Discord role of their
@@ -39,7 +39,7 @@ use std::{collections::BTreeSet, time::Duration};
 use uuid::Uuid;
 
 const AUTHORIZE_URL: &str = "https://discord.com/oauth2/authorize";
-const STATE_COOKIE: &str = "nexus_discord_link";
+const STATE_COOKIE: &str = "sovrel_discord_link";
 /// Queue for one account's sync. Payload: `{"account_id": "..."}`.
 pub const SYNC_QUEUE: &str = "discord.sync_account";
 /// Hourly re-check of linked accounts.
@@ -68,7 +68,7 @@ pub fn api_router() -> Router<AppState> {
 fn config(state: &AppState) -> Result<&DiscordConfig, AdminError> {
     state.config.discord.as_ref().ok_or((
         StatusCode::SERVICE_UNAVAILABLE,
-        "Discord isn't set up on this Nexus".into(),
+        "Discord isn't set up on this Sovrel".into(),
     ))
 }
 
@@ -452,7 +452,7 @@ pub async fn unlink(
     let Some(discord_id) = discord_id else {
         return Err(admin::bad("No Discord account is linked"));
     };
-    // Take away the roles Nexus gave (best effort: they may have left the server already).
+    // Take away the roles Sovrel gave (best effort: they may have left the server already).
     if let Some(cfg) = &state.config.discord
         && let Err(e) = apply(&state, cfg, discord_id, &BTreeSet::new(), None).await
     {
@@ -650,7 +650,7 @@ pub async fn admin_overview(
         .collect();
     out.sort_by_key(|r| std::cmp::Reverse(r.position));
     let error = (!out.iter().any(|r| r.assignable)).then(|| {
-        "The bot can't assign any role yet. In Server Settings → Roles, drag the bot's role above the roles Nexus should manage.".to_string()
+        "The bot can't assign any role yet. In Server Settings → Roles, drag the bot's role above the roles Sovrel should manage.".to_string()
     });
     Ok(Json(AdminOverview {
         enabled: true,
@@ -761,7 +761,7 @@ async fn apply(
         let res = send(|| bot(state, cfg, Method::PATCH, &path).json(&body)).await?;
         if !res.status().is_success() {
             return Err(format!(
-                "{} (is the bot's role above every role Nexus manages?)",
+                "{} (is the bot's role above every role Sovrel manages?)",
                 discord_error(res).await
             ));
         }
@@ -791,7 +791,7 @@ async fn apply(
     Ok(applied)
 }
 
-/// Every role Nexus manages: the ones configured on any State or group, plus recently
+/// Every role Sovrel manages: the ones configured on any State or group, plus recently
 /// unmapped ones (still stripped from members, never given).
 async fn plan_managed(db: &sqlx::PgPool) -> Result<BTreeSet<u64>, sqlx::Error> {
     let managed: Vec<i64> = sqlx::query_scalar(
@@ -1024,7 +1024,7 @@ mod link_flow {
     use tower::ServiceExt;
     use uuid::Uuid;
 
-    const PUBLIC_URL: &str = "https://nexus.example.com";
+    const PUBLIC_URL: &str = "https://sovrel.example.com";
 
     fn discord_cfg(api_base: String) -> DiscordConfig {
         DiscordConfig {
@@ -1076,7 +1076,7 @@ mod link_flow {
         let limiter = esi_engine::rate_limit::RateLimitTracker::default();
         AppState {
             names: esi_engine::names::NameResolver::new(http.clone(), db.clone(), limiter.clone()),
-            esi: esi_engine::client::EsiClient::new(db.clone(), "EVE-Nexus-test", None)
+            esi: esi_engine::client::EsiClient::new(db.clone(), "Sovrel-test", None)
                 .unwrap()
                 .with_limiter(limiter.clone()),
             esi_limiter: limiter,

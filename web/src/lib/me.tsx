@@ -26,7 +26,7 @@ export interface CharacterInfo {
   alliance_name: string | null;
   faction_name: string | null;
   token_status: "valid" | "missing_scopes" | "revoked" | "owner_changed" | null;
-  /** Scopes Nexus may use: what CCP granted minus restricted categories. */
+  /** Scopes Sovrel may use: what CCP granted minus restricted categories. */
   granted_scopes: string[];
   missing_scopes: string[];
   /** What CCP granted. */

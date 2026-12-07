@@ -4,7 +4,7 @@
 
 # Trim CI caches on the host. Does not talk to Docker and does not touch
 # production volumes. Run from cron, for example:
-#   15 5 * * * CI_DATA_DIR=/home/you/ci-runner-data /path/to/Eve-Nexus/docker/ci-runner/cleanup.sh
+#   15 5 * * * CI_DATA_DIR=/home/you/ci-runner-data /path/to/Sovrel/docker/ci-runner/cleanup.sh
 # Cap the engine build cache separately, on the engine that built this stack
 # (not the PaaS engine): docker builder prune --keep-storage 8gb
 

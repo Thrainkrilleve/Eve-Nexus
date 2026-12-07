@@ -9,7 +9,7 @@
 //!   switched-off categories, alts outside the organisation, no member State, inactivity, not on
 //!   Discord), plus per corporation how many of its in-game members are registered.
 //! - `GET /api/v1/leadership/units/{id}/members.csv`: the same as a spreadsheet. Exports leave
-//!   Nexus, so each one is written to the audit log.
+//!   Sovrel, so each one is written to the audit log.
 //!
 //! Only leaders of the unit or of a unit above it may call either; everyone else gets 404, the
 //! same as for a unit that doesn't exist.
@@ -70,7 +70,7 @@ struct CorpRow {
     name: String,
     /// From EVE's public data; `None` until the org sync has read it.
     in_game_members: Option<i32>,
-    /// Characters (mains and alts) in the corp registered in Nexus.
+    /// Characters (mains and alts) in the corp registered in Sovrel.
     registered_characters: i64,
     registered_mains: i64,
 }

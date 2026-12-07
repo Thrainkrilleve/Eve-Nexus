@@ -31,16 +31,16 @@ export function Privacy() {
 
         <Section title="Who runs this site">
           <p>
-            This copy of EVE Nexus is run by its administrators on their own server. Your data is stored there. It is not sent
-            to the people who make Nexus, or to anyone else. Signing in goes through EVE Online&apos;s own login page; Nexus never sees your EVE password.
+            This copy of Sovrel is run by its administrators on their own server. Your data is stored there. It is not sent
+            to the people who make Sovrel, or to anyone else. Signing in goes through EVE Online&apos;s own login page; Sovrel never sees your EVE password.
           </p>
           <p>
-            If an administrator turns on usage statistics, Nexus sends one small report a day: a random install ID, the version
+            If an administrator turns on usage statistics, Sovrel sends one small report a day: a random install ID, the version
             and three error counts. Nothing about you or your organisation is in it.
           </p>
         </Section>
 
-        <Section title="What Nexus reads">
+        <Section title="What Sovrel reads">
           {info?.requests_only_public_data ? (
             <p>Only your public character information: name, corporation and alliance.</p>
           ) : (
@@ -54,7 +54,7 @@ export function Privacy() {
             </ul>
           )}
           <p>
-            Nexus keeps summaries, not copies: totals, counts and the latest few items. For mail it keeps the newest few subjects
+            Sovrel keeps summaries, not copies: totals, counts and the latest few items. For mail it keeps the newest few subjects
             and senders, never the message text.
           </p>
         </Section>
@@ -80,7 +80,7 @@ export function Privacy() {
         <Section title="How long it is kept">
           <ul className="list-disc space-y-1 pl-5">
             <li>Character data is kept while you share it. Switching a category off deletes it at once.</li>
-            <li>If you remove Nexus from your EVE account, the data goes within a few minutes.</li>
+            <li>If you remove Sovrel from your EVE account, the data goes within a few minutes.</li>
             <li>
               Background-check findings are kept for {days ?? "…"} days after they were last seen, then deleted. This also
               applies after you switch a category off: no new checks are made on that data, but findings already made are kept
@@ -96,7 +96,7 @@ export function Privacy() {
               Switch any category off, per character, on the <strong className="text-slate-100">Characters</strong> page. Some
               groups or access may need it.
             </li>
-            <li>Remove Nexus from your EVE account entirely on CCP&apos;s third-party applications page.</li>
+            <li>Remove Sovrel from your EVE account entirely on CCP&apos;s third-party applications page.</li>
             <li>For anything else, contact this site&apos;s administrators.</li>
           </ul>
         </Section>
@@ -109,7 +109,7 @@ export function Privacy() {
 
         <p className="pt-2">
           <a href="/" className="text-accent hover:underline">
-            Back to Nexus
+            Back to Sovrel
           </a>
         </p>
       </article>

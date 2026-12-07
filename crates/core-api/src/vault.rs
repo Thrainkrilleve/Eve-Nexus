@@ -85,7 +85,7 @@ impl TokenVault {
         use sha2::{Digest, Sha512};
         let master = &self.keys[&self.active_version];
         let mut h = Sha512::new();
-        h.update(b"eve-nexus-subkey-v1\0");
+        h.update(b"sovrel-subkey-v1\0");
         h.update(label.as_bytes());
         h.update(b"\0");
         h.update(&master[..]);
@@ -218,11 +218,11 @@ mod tests {
         let vault = TokenVault::from_env_str(K1).unwrap();
         assert_eq!(
             hex::encode(vault.derive_subkey("cookie-private").as_slice()),
-            "1ef14e58b8c0815b7d6da9e30d7a5f989ef9f1bf57d0599637f09f74f5e6539fc20000a95eef121790ce3d09983c0dd55b0eb394838703f0cd216fe1a53aaedf"
+            "dff2603296522ee220047823e5db0bddd2427b652b5339ea707646b9b81591bc73afd22b6b7ad5ca14c0413974162d50f5de3dc365031c8efc44624e48618148"
         );
         assert_eq!(
             hex::encode(vault.derive_subkey("hr-apply").as_slice()),
-            "76b23fb8cf15264fab4d2a38fb093efd23a99421de62d8fa52778e64977ff89b445bba67cb34ab660f6786990807ae41ea1facedd2f44e5253ecd06b56f8ed8c"
+            "261e3f13d1b078cbcb171e5a98c39fb0fcc45c9aa23db1c18531d508bad3b1f969f0f8e0286e80ff2821f2de4b69b6e2b170d8c42274468f94077385f635d105"
         );
     }
 

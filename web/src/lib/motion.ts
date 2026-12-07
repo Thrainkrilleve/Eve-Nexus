@@ -7,9 +7,9 @@ export const prefersReducedMotion = () => window.matchMedia("(prefers-reduced-mo
 
 /** True the first time it's called in a browser session; the big home-screen reveal plays only then. */
 export function useFirstVisitThisSession(key: string): boolean {
-  const [first] = useState(() => sessionStorage.getItem(`nexus.seen.${key}`) !== "1");
+  const [first] = useState(() => sessionStorage.getItem(`sovrel.seen.${key}`) !== "1");
   useEffect(() => {
-    sessionStorage.setItem(`nexus.seen.${key}`, "1");
+    sessionStorage.setItem(`sovrel.seen.${key}`, "1");
   }, [key]);
   return first;
 }

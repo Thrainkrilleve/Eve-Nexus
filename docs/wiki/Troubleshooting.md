@@ -1,6 +1,6 @@
 # Troubleshooting
 
-Find your symptom, then follow the fix. Error messages are quoted exactly as Nexus or CCP shows
+Find your symptom, then follow the fix. Error messages are quoted exactly as Sovrel or CCP shows
 them, so you can search this page for them (Ctrl+F). Still stuck? See [Getting Help](Getting-Help.md).
 
 **First, always:** check the server log for `WARN`/`ERROR` lines, and open **Admin → System Health**
@@ -19,7 +19,7 @@ if you can sign in.
 The process exits right away and the last line starts with `Error:`.
 
 ### `DATABASE_URL environment variable is required` / `VAULT_MASTER_KEYS environment variable is required`
-Nexus didn't find the setting. Either `.env` isn't in the folder Nexus starts from (check
+Sovrel didn't find the setting. Either `.env` isn't in the folder Sovrel starts from (check
 `WorkingDirectory` in the service), or the line is misspelled. A correct start logs
 `Loaded environment from .env` first.
 
@@ -47,13 +47,13 @@ git config core.autocrlf false
 Rebuild and start again. Never "fix" this by editing the `_sqlx_migrations` table.
 
 ### `Address already in use` (Linux) / `Only one usage of each socket address` (Windows)
-Something else is using the port, often a second copy of Nexus. Stop it, or change `BIND_ADDR`
+Something else is using the port, often a second copy of Sovrel. Stop it, or change `BIND_ADDR`
 (and your proxy target to match).
 
 ### `jsonwebtoken has no crypto backend`
 The binary was built with modified dependencies. Build from an unmodified checkout.
 
-### The site only says "EVE Nexus Core API is running. Build web/dist…"
+### The site only says "Sovrel Core API is running. Build web/dist…"
 The web interface wasn't built before the server. Run `npm run build` in `web/`, then rebuild `core-api`.
 
 ---
@@ -63,7 +63,7 @@ The web interface wasn't built before the server. Run `npm run build` in `web/`,
 ### CCP's page says the redirect/callback is invalid
 The callback registered on developers.eveonline.com must equal `PUBLIC_URL` + `/sso/callback`
 **exactly**: same `http`/`https`, same host, same port, no trailing slash. System Health shows the
-callback Nexus is using.
+callback Sovrel is using.
 
 ### `EVE SSO rejected the sign-in`
 CCP refused the login code. Usually the wrong `EVE_CLIENT_ID` or `EVE_CLIENT_SECRET`, or the
@@ -77,12 +77,12 @@ Fixed in current versions. [Upgrade](Operations.md#upgrading).
 application with a similar name.
 
 ### `Sign-in session expired; please try again`
-The browser came back from CCP without the short-lived sign-in cookie, or with one Nexus can no
+The browser came back from CCP without the short-lived sign-in cookie, or with one Sovrel can no
 longer read. Causes, most common first:
 - You started on `http://127.0.0.1:8080` but `PUBLIC_URL` is `http://localhost:8080` (or the
   reverse), so CCP sent you back to a different site. Always use exactly the `PUBLIC_URL` address.
 - More than 10 minutes passed between clicking sign-in and returning from CCP.
-- `VAULT_MASTER_KEYS` changed, or Nexus restarted with a different key, mid-sign-in.
+- `VAULT_MASTER_KEYS` changed, or Sovrel restarted with a different key, mid-sign-in.
 - The browser blocks cookies for the site.
 
 ### `Sign-in session invalid; please try again`
@@ -90,7 +90,7 @@ The sign-in cookie was readable but corrupted. Rare. Clear the site's cookies an
 
 ### `SSO state mismatch (CSRF check failed)`
 Two sign-ins were started in different tabs, or a link was reused. Close the extra tabs and start
-again from the Nexus page.
+again from the Sovrel page.
 
 ### The page shows `?sso_error=cancelled`
 The pilot pressed cancel on CCP's page, or CCP's login had a problem. Try again. If it repeats,
@@ -101,7 +101,7 @@ The server can't reach `login.eveonline.com`. Check outbound HTTPS, DNS and fire
 ([Requirements → Network](Requirements.md#network)).
 
 ### `Character is already linked to another account`
-That character belongs to a different Nexus account. This is deliberate: one character can't be
+That character belongs to a different Sovrel account. This is deliberate: one character can't be
 claimed twice. It only appears when *linking* (the **+ Link Alt Character** button); a plain
 **Sign in** with that character switches to its own account instead. The pilot should sign in with
 that character's original account and link from there. If the owner really changed (a character
@@ -113,15 +113,15 @@ main character, then link the alt again.
 
 ### `Sign-in from this address only accepts publicData`
 Someone opened an old sign-in link that asks for mail, wallet, assets or contracts directly.
-Sign in with the button on the Nexus front page (or **Link Alt Character**): it shows what is
+Sign in with the button on the Sovrel front page (or **Link Alt Character**): it shows what is
 shared and records the pilot's agreement first.
 
 ### EVE's sign-in page says the scope is invalid
-The EVE application doesn't allow a scope Nexus asks for. Open **Admin → Organisation → What
-Nexus asks pilots for → Show the scopes…**, and add every one of them to the application on
+The EVE application doesn't allow a scope Sovrel asks for. Open **Admin → Organisation → What
+Sovrel asks pilots for → Show the scopes…**, and add every one of them to the application on
 developers.eveonline.com (or untick the categories you don't want).
 
-### `What Nexus asks for has changed; please review it again and continue`
+### `What Sovrel asks for has changed; please review it again and continue`
 `CONSENT_POLICY_VERSION` changed while the disclosure screen was open. Close it and sign in again.
 
 ---
@@ -181,18 +181,18 @@ persists, check <https://status.eveonline.com> and outbound access to `esi.evete
 ## System Health warnings
 
 ### "PUBLIC_URL uses HTTPS but no trusted proxy reported X-Forwarded-Proto: https…"
-Nexus can't confirm the connection is HTTPS. Either the proxy doesn't send `X-Forwarded-Proto`
+Sovrel can't confirm the connection is HTTPS. Either the proxy doesn't send `X-Forwarded-Proto`
 (add `proxy_set_header X-Forwarded-Proto $scheme;` in nginx), or the proxy's IP isn't in
 `TRUSTED_PROXIES`. Compare "Connecting peer" on the System Health page with `TRUSTED_PROXIES`.
 
 ### "Cloudflare traffic detected (CF-Ray present) while TRUST_CLOUDFLARE_IPS=false…"
-Traffic comes through Cloudflare, but Nexus records Cloudflare's IP instead of the pilot's. Set
+Traffic comes through Cloudflare, but Sovrel records Cloudflare's IP instead of the pilot's. Set
 `TRUST_CLOUDFLARE_IPS=true` and restart.
 
 ### "X-Forwarded-For was sent by an untrusted peer and ignored…"
-Something in front of Nexus sends forwarding headers, but its address isn't in `TRUSTED_PROXIES`.
+Something in front of Sovrel sends forwarding headers, but its address isn't in `TRUSTED_PROXIES`.
 If it's your proxy, add its IP (shown as "Connecting peer"). If you don't have a proxy, someone is
-trying to spoof their IP, and Nexus correctly ignored it.
+trying to spoof their IP, and Sovrel correctly ignored it.
 
 ### "EVE_CLIENT_ID is not set; EVE SSO login will fail."
 Add `EVE_CLIENT_ID` to `.env` and restart.

@@ -347,7 +347,7 @@ async fn report_access_matrix_and_redaction_levels() {
     assert_eq!(viewer_restriction(&level2), 2);
     let entry = blacklist::Entry {
         id: 1,
-        source: "nexus".into(),
+        source: "sovrel".into(),
         entity_id: Some(1),
         entity_type: "character".into(),
         name: "Demo".into(),

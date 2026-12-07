@@ -6,7 +6,7 @@ use std::{env, fmt};
 pub const DEFAULT_TRUSTED_PROXIES: &str = "127.0.0.1/32,::1/128";
 
 /// Repository linked from the web UI when `SOURCE_URL` is unset (AGPL section 13).
-pub const DEFAULT_SOURCE_URL: &str = "https://github.com/Thrainkrilleve/Eve-Nexus";
+pub const DEFAULT_SOURCE_URL: &str = "https://github.com/Thrainkrilleve/Sovrel";
 
 /// Default and limits for AFFILIATION_INTERVAL_MINUTES. CCP caches affiliation for an hour, so
 /// checking more often only returns the same answer.
@@ -48,7 +48,7 @@ pub struct AppConfig {
     /// TUNNEL_CONNECTOR=external: a separate cloudflared service holds CLOUDFLARE_TUNNEL_TOKEN.
     /// The API does not receive that token. Admin → Tunnel is read-only while this is set.
     pub tunnel_external: bool,
-    /// Where the connector sends traffic. Compose sets `http://nexus:8080`. Unset uses the
+    /// Where the connector sends traffic. Compose sets `http://sovrel:8080`. Unset uses the
     /// bind address, which is what a cloudflared on the same machine would use.
     pub tunnel_origin: Option<String>,
     /// `/oauth/authorize` requests per minute per client IP.
@@ -165,7 +165,7 @@ impl AppConfig {
 
         let database_url = env::var("DATABASE_URL")
             .map_err(|_| "DATABASE_URL environment variable is required".to_string())?;
-        let dev_single_role = env::var("NEXUS_DEV_SINGLE_ROLE")
+        let dev_single_role = env::var("SOVREL_DEV_SINGLE_ROLE")
             .map(|v| v.eq_ignore_ascii_case("true"))
             .unwrap_or(false);
         let database_migrate_url = env::var("DATABASE_MIGRATE_URL")
@@ -175,7 +175,7 @@ impl AppConfig {
         if database_migrate_url.is_none() && !dev_single_role {
             return Err(
                 "DATABASE_MIGRATE_URL is required so the API is not the schema owner. \
-                 Set NEXUS_DEV_SINGLE_ROLE=true only for a single-role development database."
+                 Set SOVREL_DEV_SINGLE_ROLE=true only for a single-role development database."
                     .into(),
             );
         }
@@ -355,7 +355,7 @@ impl AppConfig {
         format!("{}/discord/callback", self.public_url)
     }
 
-    /// Worst case, in minutes, before a corporation or alliance change reaches Nexus: CCP's
+    /// Worst case, in minutes, before a corporation or alliance change reaches Sovrel: CCP's
     /// hour of caching, plus the re-check interval, plus the 5-minute scheduler tick.
     pub fn affiliation_worst_case_mins(&self) -> u32 {
         60 + self.affiliation_interval_mins + 5
@@ -487,7 +487,7 @@ mod tests {
             bind_addr: "127.0.0.1:8080".into(),
             public_url: "http://localhost:8080".into(),
             source_url: DEFAULT_SOURCE_URL.into(),
-            database_url: "postgres://nexus:hunter2@db:5432/nexus".into(),
+            database_url: "postgres://sovrel:hunter2@db:5432/sovrel".into(),
             database_migrate_url: None,
             eve_client_id: "public-id".into(),
             eve_client_secret: Some("top-secret-value".into()),

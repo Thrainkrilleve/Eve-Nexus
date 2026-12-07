@@ -3,7 +3,7 @@
 
 # Architecture
 
-How Nexus is put together: the pieces, how a request flows through them, and where data lives.
+How Sovrel is put together: the pieces, how a request flows through them, and where data lives.
 For the security side of the same picture, see the [threat model](../security/threat-model.md).
 
 ## The pieces
@@ -32,7 +32,7 @@ For the security side of the same picture, see the [threat model](../security/th
    peers listed in `TRUSTED_PROXIES` (or Cloudflare's ranges when `TRUST_CLOUDFLARE_IPS=true`).
 2. Middleware adds security headers (CSP, HSTS on HTTPS, frame denial), applies the maintenance
    gate and rate limits sign-in.
-3. The session extractor reads the `nexus_session` cookie, looks up the SHA-256 of its token and
+3. The session extractor reads the `sovrel_session` cookie, looks up the SHA-256 of its token and
    loads the account with its permissions. API routes are deny-by-default: each handler asks for
    a named permission (`account.require("…")`), and dangerous admin actions also require a fresh
    second factor (step-up).
@@ -47,7 +47,7 @@ For the security side of the same picture, see the [threat model](../security/th
   be rotated) and bound to their character.
 - The **state engine** decides each account's State (member, ally, guest…) from priority-ordered
   rules on corporation, alliance, standings and more. Groups and Discord roles follow from it.
-- Nexus is also an **OIDC provider**, so other alliance tools can use "Sign in with Nexus"
+- Sovrel is also an **OIDC provider**, so other alliance tools can use "Sign in with Sovrel"
   instead of holding their own EVE application.
 
 ## Background work

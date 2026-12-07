@@ -1,7 +1,7 @@
 -- SPDX-FileCopyrightText: 2026 Thrainkrilleve
 -- SPDX-License-Identifier: AGPL-3.0-only
 
--- Run one with: npx wrangler d1 execute nexus-telemetry --remote --command "<query>"
+-- Run one with: npx wrangler d1 execute sovrel-telemetry --remote --command "<query>"
 
 -- Active installs in the last 7 and 30 days.
 SELECT

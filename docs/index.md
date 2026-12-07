@@ -1,19 +1,19 @@
 <!-- SPDX-FileCopyrightText: 2026 Thrainkrilleve -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-# EVE Nexus
+# Sovrel
 
 One place to run your EVE Online corporation, alliance or coalition. Pilots sign in with EVE
 Online; leaders see their members; admins set up who gets in and what they can do from clear
 pages. You run it yourself, on any machine with Docker. It's free and open source.
 
-![The Nexus home page](screenshots/home-page.png)
+![The Sovrel home page](screenshots/home-page.png)
 
 ## What you get
 
 **For pilots**
 
-- Sign in with EVE Online. Nexus never sees your EVE password.
+- Sign in with EVE Online. Sovrel never sees your EVE password.
 - Link your alts and see them in one place, with data pulled in automatically.
 - You choose what you share, per character, and can switch anything off at any time.
 
@@ -29,7 +29,7 @@ pages. You run it yourself, on any machine with Docker. It's free and open sourc
   pages, not an admin panel.
 - Discord roles and nicknames update by themselves. Someone who leaves loses access
   automatically.
-- Your other tools (wikis, fleet trackers) can use Nexus as their login, and read a pilot's
+- Your other tools (wikis, fleet trackers) can use Sovrel as their login, and read a pilot's
   characters and groups through the [read API](design/read-api.md).
 
 **Built to be safe**
@@ -43,12 +43,12 @@ pages. You run it yourself, on any machine with Docker. It's free and open sourc
 
 | I want to… | Read |
 |---|---|
-| Install Nexus | [Installation](wiki/Installation.md) (check the [Requirements](wiki/Requirements.md) first) |
-| Run, upgrade or back up Nexus | [Operations](wiki/Operations.md) |
+| Install Sovrel | [Installation](wiki/Installation.md) (check the [Requirements](wiki/Requirements.md) first) |
+| Run, upgrade or back up Sovrel | [Operations](wiki/Operations.md) |
 | Fix something | [Troubleshooting](wiki/Troubleshooting.md), then [Getting help](wiki/Getting-Help.md) |
-| Connect another app to Nexus | [OIDC provider](design/oidc-provider.md) and [Read API](design/read-api.md) |
-| Check how Nexus protects data | [Threat model](security/threat-model.md) |
+| Connect another app to Sovrel | [OIDC provider](design/oidc-provider.md) and [Read API](design/read-api.md) |
+| Check how Sovrel protects data | [Threat model](security/threat-model.md) |
 | See what's coming next | [Roadmap](ROADMAP.md) |
 
-The source code and releases are on [GitHub](https://github.com/Thrainkrilleve/Eve-Nexus).
-Nexus is licensed under the GNU Affero General Public License v3.0.
+The source code and releases are on [GitHub](https://github.com/Thrainkrilleve/Sovrel).
+Sovrel is licensed under the GNU Affero General Public License v3.0.

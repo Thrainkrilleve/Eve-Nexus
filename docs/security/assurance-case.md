@@ -3,14 +3,14 @@
 
 # Assurance case
 
-Why we believe Nexus meets its security requirements, and where the evidence is. It ties
+Why we believe Sovrel meets its security requirements, and where the evidence is. It ties
 together the [threat model](threat-model.md), the [architecture](../wiki/Architecture.md) and
 the [CI checks](ci.md). Update it when one of those changes in a way that affects an argument
 below.
 
 ## Claim
 
-A Nexus install, configured as documented, keeps pilots' EVE tokens and private character data
+A Sovrel install, configured as documented, keeps pilots' EVE tokens and private character data
 confidential, lets each person do only what their role allows, and keeps a record of access
 that an ordinary admin can't erase.
 
@@ -24,7 +24,7 @@ that an ordinary admin can't erase.
    rules and the admin actions designed for that, and dangerous changes need a second factor.
 4. **Accountability.** Changes to access, and views of other pilots' data, are recorded in an
    audit log the application's database role can't edit or delete.
-5. **Compliance.** EVE data is read-only and used under CCP's developer license; Nexus never
+5. **Compliance.** EVE data is read-only and used under CCP's developer license; Sovrel never
    automates in-game actions.
 
 ## Threats and trust boundaries
@@ -38,7 +38,7 @@ database never holds a secret in clear. See [Threat model](threat-model.md#trust
 
 ### Secure design principles
 
-| Principle | How Nexus applies it |
+| Principle | How Sovrel applies it |
 |---|---|
 | Economy of mechanism | One program and one database; the job queue is a PostgreSQL table, not another service. |
 | Fail-safe defaults | API routes refuse unless the handler grants a named permission. Telemetry, Discord and the tunnel are off until an admin turns them on. Unknown OIDC clients allow only superadmins. |
@@ -77,7 +77,7 @@ database never holds a secret in clear. See [Threat model](threat-model.md#trust
   tools checked by checksum, release images signed with cosign and shipped with an SBOM and
   provenance.
 - **Review**: a public [threat model](threat-model.md) kept current with each new cookie, token
-  or trust boundary, and a private vulnerability reporting process ([SECURITY.md](https://github.com/Thrainkrilleve/Eve-Nexus/blob/main/SECURITY.md)).
+  or trust boundary, and a private vulnerability reporting process ([SECURITY.md](https://github.com/Thrainkrilleve/Sovrel/blob/main/SECURITY.md)).
 
 ## Known limits
 

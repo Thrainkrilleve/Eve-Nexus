@@ -441,7 +441,7 @@ pub async fn lookup(
         ));
     }
 
-    // Names Nexus already knows (the corps and alliances of pilots who signed in) match on any
+    // Names Sovrel already knows (the corps and alliances of pilots who signed in) match on any
     // part of the name, so "exam" finds "Example Alliance.".
     let mut hits: Vec<LookupHit> = sqlx::query_as::<_, (i64, String, String)>(
         "SELECT id, name, category FROM eve_entity_names
@@ -466,7 +466,7 @@ pub async fn lookup(
                 }
             }
         }
-        // What Nexus already knows is still useful when EVE's API is unavailable.
+        // What Sovrel already knows is still useful when EVE's API is unavailable.
         Err(e) if hits.is_empty() => return Err(e),
         Err((_, msg)) => tracing::warn!(error = %msg, "Name lookup fell back to known names"),
     }
@@ -498,7 +498,7 @@ async fn esi_exact_names(state: &AppState, name: &str) -> Result<Vec<LookupHit>,
     if state.esi_limiter.error_budget_low().await {
         return Err((
             StatusCode::SERVICE_UNAVAILABLE,
-            "EVE's API is rate-limiting Nexus right now; try again in a minute".into(),
+            "EVE's API is rate-limiting Sovrel right now; try again in a minute".into(),
         ));
     }
     let res = state

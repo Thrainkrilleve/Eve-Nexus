@@ -7,11 +7,21 @@
 
 ### Upgrading from v0.1.0
 
-- **Pilots agree to the consent text again.** The default `CONSENT_POLICY_VERSION` is now `3`.
-  If your `.env` sets `CONSENT_POLICY_VERSION=2`, change it to `3`; otherwise pilots keep
-  agreeing to the old text.
-- No new database migrations. Pull, then `docker compose up -d --build` as usual
-  ([Operations](docs/wiki/Operations.md)).
+EVE Nexus is renamed Sovrel. This is a fresh start: create a new database and a new `.env`
+from `.env.example`; the database, roles, Compose project, cookies, token prefixes and
+settings are all renamed.
+
+- **Start from a new database.** The database is now `sovrel`, owned by `sovrel_owner`, and the
+  app connects as `sovrel_app`. Migrations were edited once for the rename, so a v0.1.0 database
+  won't start. Stop the old stack (`docker compose down`), then `docker compose up -d --build`:
+  the renamed Compose project starts on new volumes ([Installation](docs/wiki/Installation.md)).
+- **Make a new `.env`** from `.env.example`. Settings that started with the old name now start
+  with `SOVREL_` (`SOVREL_DOMAIN`, `SOVREL_PORT`, …). `CONSENT_POLICY_VERSION` defaults to `3`.
+- **The Compose service is `sovrel`.** If you use a Cloudflare Tunnel, set the public hostname's
+  service to `http://sovrel:8080`.
+- **Everyone signs in again, and outside apps need new client IDs and secrets.** Cookies and
+  token prefixes (`svc_`, `svs_`, `svat_`, `svrt_`, `svcd_`) changed.
+- The image is now `ghcr.io/thrainkrilleve/sovrel`.
 
 ### New
 
@@ -25,7 +35,7 @@
 
 ### Changed
 
-- **Background-check reports are kept after a category is switched off.** Nexus still deletes
+- **Background-check reports are kept after a category is switched off.** Sovrel still deletes
   the data itself and stops new checks on it, but findings already made are kept as a record
   until the retention window ends (180 days by default, at most a year).
 - **The "Who sees it" line for background checks is fixed:** leaders can read a report unless the
@@ -42,13 +52,13 @@
 
 ### Docs and project
 
-- Docs site home rewritten. Install commands fixed (`POSTGRES_APP_PASSWORD`, the `nexus_owner`
-  role for the superadmin, backup and restore commands). Requirements list Docker and the
-  optional outbound hosts.
+- Docs site home rewritten. Install commands fixed (`POSTGRES_APP_PASSWORD`, the owner role for
+  the superadmin, backup and restore commands). Requirements list Docker and the optional
+  outbound hosts.
 - Governance, code of conduct, architecture and assurance case documents; a coverage workflow;
   OpenSSF Best Practices passing badge; Scorecard on pull requests.
 
 ## v0.1.0 (2026-12-06)
 
-First public release: a signed multi-arch container image on GHCR with an SBOM and build
-provenance.
+First public release, as EVE Nexus: a signed multi-arch container image on GHCR with an SBOM
+and build provenance.

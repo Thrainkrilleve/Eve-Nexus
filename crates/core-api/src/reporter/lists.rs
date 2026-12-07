@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Hostile and friendly lists, merged from what Nexus already has.
+//! Hostile and friendly lists, merged from what Sovrel already has.
 //!
 //! Sources, lowest priority first:
 //! 1. Home entities: corporations and alliances in the org tree (and the alliances of home
@@ -14,7 +14,7 @@
 //! 4. Manual entries (`reporter_list_entries`). These override everything, so a wrong blacklist
 //!    match can be cleared with a friendly entry.
 //!
-//! No ESI calls: all of this is data Nexus has already fetched.
+//! No ESI calls: all of this is data Sovrel has already fetched.
 
 use super::{Config, blacklist};
 use sha2::{Digest, Sha256};
@@ -70,7 +70,7 @@ impl HostileHit {
 #[derive(Default)]
 pub struct EntityLists {
     entries: HashMap<i64, ListHit>,
-    /// Entity → (corporation, alliance): Nexus's characters, looked-up counterparties, and
+    /// Entity → (corporation, alliance): Sovrel's characters, looked-up counterparties, and
     /// corporations' alliances.
     affiliations: HashMap<i64, (Option<i64>, Option<i64>)>,
 }
@@ -300,8 +300,8 @@ pub fn signed(v: f64) -> String {
     if v > 0.0 { format!("+{s}") } else { s }
 }
 
-/// Current corp and alliance for every character Nexus knows and every looked-up counterparty
-/// (Nexus's own records win), plus every known corporation's alliance.
+/// Current corp and alliance for every character Sovrel knows and every looked-up counterparty
+/// (Sovrel's own records win), plus every known corporation's alliance.
 async fn affiliations(
     db: &PgPool,
 ) -> Result<HashMap<i64, (Option<i64>, Option<i64>)>, sqlx::Error> {

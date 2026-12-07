@@ -508,7 +508,7 @@ function UnitPage({
           <p className="text-xs text-slate-400">
             {KIND[u.kind]} · <Users className="inline h-3 w-3" />{" "}
             {detail.member_count} pilot{detail.member_count === 1 ? "" : "s"} on
-            Nexus
+            Sovrel
           </p>
         </div>
         {detail.leaders.length > 0 && (
@@ -705,7 +705,7 @@ export function Home() {
           No home pages yet
         </h1>
         <p>
-          This Nexus hasn't set up its coalition, alliance or corporation yet.
+          This Sovrel hasn't set up its coalition, alliance or corporation yet.
         </p>
         {isOrgAdmin && (
           <Link to="/admin/org" className={`${primaryBtn} mt-4`}>

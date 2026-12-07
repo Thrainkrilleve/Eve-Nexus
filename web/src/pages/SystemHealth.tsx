@@ -164,7 +164,7 @@ function TelemetryCard() {
     <div className="space-y-3 rounded-xl border border-line bg-surface p-4">
       <h2 className="border-b border-line pb-2.5 text-sm font-semibold text-slate-100">Anonymous usage report</h2>
       <p className="text-xs text-slate-400">
-        Off unless you turn it on. Once a day Nexus sends the report below to the project, so we can see how many
+        Off unless you turn it on. Once a day Sovrel sends the report below to the project, so we can see how many
         installs are running, which versions, and whether they hit errors. It holds a random ID, the version and three
         counts. No names, domain, characters or members. The receiver doesn&apos;t keep IP addresses.
       </p>

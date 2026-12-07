@@ -18,7 +18,7 @@ export interface AuditEntry {
   client_ip: string | null;
 }
 
-/** Plain words for the actions Nexus writes. Unknown actions show their code. */
+/** Plain words for the actions Sovrel writes. Unknown actions show their code. */
 const ACTION_TEXT: Record<string, string> = {
   "user.state_changed": "State changed",
   "account.main_changed": "Main changed",
@@ -92,7 +92,7 @@ function Row({ e, onAccount }: { e: AuditEntry; onAccount?: (id: string) => void
       <span className="text-slate-200">{e.actor_name ?? "an account"}</span>
     )
   ) : (
-    <span className="text-slate-500">Nexus</span>
+    <span className="text-slate-500">Sovrel</span>
   );
   const target = e.target_label ?? `${e.target_type} ${e.target_id.length > 12 ? e.target_id.slice(0, 8) + "…" : e.target_id}`;
   return (

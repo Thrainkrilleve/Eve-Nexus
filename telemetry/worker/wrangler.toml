@@ -1,7 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-name = "nexus-telemetry"
+name = "sovrel-telemetry"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
 workers_dev = true
@@ -16,6 +16,6 @@ crons = ["17 3 * * *"]
 
 [[d1_databases]]
 binding = "DB"
-database_name = "nexus-telemetry"
-# Paste the id that `npx wrangler d1 create nexus-telemetry` prints.
+database_name = "sovrel-telemetry"
+# Paste the id that `npx wrangler d1 create sovrel-telemetry` prints.
 database_id = "REPLACE_WITH_DATABASE_ID"

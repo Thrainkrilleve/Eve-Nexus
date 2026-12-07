@@ -265,7 +265,7 @@ export function AccessControl() {
           {discord.error ?? (
             <>
               Discord: connected to <strong className="text-slate-200">{discord.guild_name}</strong>. Pick a role on a State or Group and
-              Nexus keeps members in step.
+              Sovrel keeps members in step.
             </>
           )}
           {discord.error && discord.invite_url && (

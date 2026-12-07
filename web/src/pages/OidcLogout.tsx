@@ -41,11 +41,11 @@ export function OidcLogout() {
   return (
     <div className="mx-auto max-w-lg">
       <section className="rounded-2xl border border-line bg-surface p-6">
-        <h1 className="text-base font-bold text-slate-100">Sign out of Nexus?</h1>
+        <h1 className="text-base font-bold text-slate-100">Sign out of Sovrel?</h1>
         <p className="mt-1 text-sm text-slate-400">
           {view?.client_name
-            ? `${view.client_name} asked to end your Nexus session${view.redirect_host ? `, then send you back to ${view.redirect_host}` : ""}.`
-            : "This ends your Nexus session on this browser."}
+            ? `${view.client_name} asked to end your Sovrel session${view.redirect_host ? `, then send you back to ${view.redirect_host}` : ""}.`
+            : "This ends your Sovrel session on this browser."}
         </p>
         {error && <p className="mt-3 text-sm text-red-300">{error}</p>}
         <div className="mt-5 flex justify-end gap-2">

@@ -1,9 +1,9 @@
 <!-- SPDX-FileCopyrightText: 2026 Thrainkrilleve -->
 <!-- SPDX-License-Identifier: AGPL-3.0-only -->
 
-# Telemetry: what Nexus sends
+# Telemetry: what Sovrel sends
 
-Nexus can send the project one small, anonymous report a day. It helps us see how many
+Sovrel can send the project one small, anonymous report a day. It helps us see how many
 installs are running, which versions they run, and whether they are hitting errors.
 
 **It is off until you turn it on.** Nothing is sent before that.
@@ -11,7 +11,7 @@ installs are running, which versions they run, and whether they are hitting erro
 ## Turning it on or off
 
 System Health → **Anonymous usage report** → **Send the daily report**. Only a superadmin can
-change it, Nexus asks for your second factor first, and the change is written to the audit
+change it, Sovrel asks for your second factor first, and the change is written to the audit
 log. The same card shows the next report exactly as it would be sent.
 
 To make sure an install never sends it, whatever the switch says, set `TELEMETRY_URL=off`
@@ -35,13 +35,13 @@ To make sure an install never sends it, whatever the switch says, set `TELEMETRY
 | Field | What it is |
 |---|---|
 | `install_id` | A random ID made when the report is first turned on. It isn't based on anything about your install. |
-| `version` | The Nexus version you run. |
+| `version` | The Sovrel version you run. |
 | `server_errors` | How many requests failed with a server error since the last report. |
 | `job_failures` | How many background job attempts failed since the last report. |
 | `jobs_dead_lettered` | How many background jobs gave up after all their retries in the last 24 hours. |
 
 That's all. No domain, alliance, corporation, character or member data, and no error text.
-The request carries the User-Agent `EVE-Nexus-telemetry`, not your `PUBLIC_URL`.
+The request carries the User-Agent `Sovrel-telemetry`, not your `PUBLIC_URL`.
 
 ## Where it goes
 

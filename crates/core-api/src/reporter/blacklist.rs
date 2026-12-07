@@ -9,7 +9,7 @@
 //!   day. It has names only; they're resolved to EVE IDs with public ESI and cached. Its
 //!   Discord and QQ columns are personal contact details and are never read. A failed or
 //!   odd-looking fetch keeps the previous copy and says why, rather than emptying the list.
-//! - **Nexus blacklist:** entries added in Nexus. Blacklisting an account adds one entry per
+//! - **Sovrel blacklist:** entries added in Sovrel. Blacklisting an account adds one entry per
 //!   character (with its owner hash), signs the account out for good, drops it to the default
 //!   State, removes its groups (and so its Discord roles), and keeps its characters from signing
 //!   in on any account. A character sold to someone else gets a new owner hash and is released.
@@ -28,10 +28,10 @@ use std::{
 use uuid::Uuid;
 
 pub const ALLIANCE: &str = "alliance";
-pub const NEXUS: &str = "nexus";
+pub const SOVREL: &str = "sovrel";
 const ALLIANCE_LABEL: &str = "alliance blacklist";
-const NEXUS_LABEL: &str = "Nexus blacklist";
-const BOTH_LABEL: &str = "Nexus and alliance blacklists";
+const SOVREL_LABEL: &str = "Sovrel blacklist";
+const BOTH_LABEL: &str = "Sovrel and alliance blacklists";
 
 const ESI_BATCH: usize = 500;
 const MAX_CSV_BYTES: usize = 5_000_000;
@@ -41,13 +41,13 @@ pub fn label(source: &str) -> &'static str {
     if source == ALLIANCE {
         ALLIANCE_LABEL
     } else {
-        NEXUS_LABEL
+        SOVREL_LABEL
     }
 }
 
 /// Whether a list hit's source is a blacklist (report wording and "@blacklist" go by this).
 pub fn is_blacklist_source(source: &str) -> bool {
-    matches!(source, ALLIANCE_LABEL | NEXUS_LABEL | BOTH_LABEL)
+    matches!(source, ALLIANCE_LABEL | SOVREL_LABEL | BOTH_LABEL)
 }
 
 /// EVE ID → list source label for every resolved entry.
@@ -67,7 +67,7 @@ pub async fn blacklisted(db: &PgPool) -> Result<HashMap<i64, String>, sqlx::Erro
             let label = if sources.len() > 1 {
                 BOTH_LABEL
             } else {
-                label(sources.iter().next().map(String::as_str).unwrap_or(NEXUS))
+                label(sources.iter().next().map(String::as_str).unwrap_or(SOVREL))
             };
             (id, label.to_string())
         })
@@ -120,7 +120,7 @@ pub fn redact(mut e: Entry, level: i16) -> Entry {
 // Sign-in and accounts
 // ---------------------------------------------------------------------------
 
-/// Whether this character may not sign in: it is on the Nexus blacklist (with this owner hash,
+/// Whether this character may not sign in: it is on the Sovrel blacklist (with this owner hash,
 /// or blacklisted by ID alone), or it belongs to a blacklisted account.
 pub async fn character_blocked(
     tx: &mut Tx<'_>,
@@ -129,7 +129,7 @@ pub async fn character_blocked(
 ) -> Result<bool, sqlx::Error> {
     sqlx::query_scalar(
         "SELECT EXISTS (SELECT 1 FROM blacklist_entries
-                        WHERE source = 'nexus' AND entity_type = 'character' AND entity_id = $1
+                        WHERE source = 'sovrel' AND entity_type = 'character' AND entity_id = $1
                           AND (owner_hash IS NULL OR owner_hash = $2))
              OR EXISTS (SELECT 1 FROM characters c JOIN accounts a ON a.id = c.account_id
                         WHERE c.character_id = $1 AND c.owner_hash = $2
@@ -174,10 +174,10 @@ pub async fn blacklist_account(
         "INSERT INTO blacklist_entries (source, entity_id, entity_type, name, reason, added_by,
                                         added_on, restriction, owner_hash, account_id,
                                         added_by_account)
-         SELECT 'nexus', c.character_id, 'character', c.character_name, $2, $3,
+         SELECT 'sovrel', c.character_id, 'character', c.character_name, $2, $3,
                 to_char(NOW(), 'Mon FMDD, YYYY'), $4, c.owner_hash, c.account_id, $5
          FROM characters c WHERE c.account_id = $1
-         ON CONFLICT (entity_id) WHERE source = 'nexus' DO UPDATE SET
+         ON CONFLICT (entity_id) WHERE source = 'sovrel' DO UPDATE SET
              reason = EXCLUDED.reason, restriction = EXCLUDED.restriction,
              owner_hash = EXCLUDED.owner_hash, account_id = EXCLUDED.account_id",
     )
@@ -214,7 +214,7 @@ pub async fn lift_account(tx: &mut Tx<'_>, account: Uuid) -> Result<u64, sqlx::E
     .execute(&mut **tx)
     .await?;
     Ok(
-        sqlx::query("DELETE FROM blacklist_entries WHERE source = 'nexus' AND account_id = $1")
+        sqlx::query("DELETE FROM blacklist_entries WHERE source = 'sovrel' AND account_id = $1")
             .bind(account)
             .execute(&mut **tx)
             .await?

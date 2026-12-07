@@ -58,7 +58,7 @@ ENV RUNNER_WORKDIR=/work \
     TRIVY_CACHE_DIR=/opt/trivy \
     RUNNER_TOOL_CACHE=/opt/toolcache \
     PATH=/opt/cargo/bin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
-    RUNNER_NAME=nexus-ci
+    RUNNER_NAME=sovrel-ci
 
 USER 1001:1001
 WORKDIR /opt/actions-runner

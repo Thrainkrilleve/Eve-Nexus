@@ -5,7 +5,7 @@ With Docker there is a shorter way: [Docker Compose](#docker-compose-shortest-pa
 
 1. [Register an EVE application](#1-register-an-eve-application)
 2. [Set up PostgreSQL](#2-set-up-postgresql)
-3. [Get and build Nexus](#3-get-and-build-nexus)
+3. [Get and build Sovrel](#3-get-and-build-sovrel)
 4. [Create the configuration](#4-create-the-configuration)
 5. [First start](#5-first-start)
 6. [Sign in and make yourself superadmin](#6-sign-in-and-make-yourself-superadmin)
@@ -15,12 +15,12 @@ With Docker there is a shorter way: [Docker Compose](#docker-compose-shortest-pa
 
 ## Docker Compose (shortest path)
 
-The repository's `docker-compose.yml` runs Nexus and PostgreSQL 17, and optionally the HTTPS
+The repository's `docker-compose.yml` runs Sovrel and PostgreSQL 17, and optionally the HTTPS
 front end. You still need step 1 (the EVE application) and step 6 (making yourself superadmin).
 
 ```bash
-git clone https://github.com/Thrainkrilleve/Eve-Nexus.git
-cd Eve-Nexus
+git clone https://github.com/Thrainkrilleve/Sovrel.git
+cd Sovrel
 cp .env.example .env
 ```
 
@@ -29,7 +29,7 @@ In `.env`, set at least:
 | Setting | Value |
 |---|---|
 | `POSTGRES_PASSWORD` | A long random password, letters and digits only. The schema owner. |
-| `POSTGRES_APP_PASSWORD` | A different long random password, letters and digits only. The role Nexus runs as. Compose won't start without it. |
+| `POSTGRES_APP_PASSWORD` | A different long random password, letters and digits only. The role Sovrel runs as. Compose won't start without it. |
 | `VAULT_MASTER_KEYS` | `1:` followed by 64 hex characters (see [step 4](#4-create-the-configuration)). **Back it up.** |
 | `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET` | From step 1 |
 | `PUBLIC_URL` | The address pilots use, for example `https://auth.example.com` |
@@ -39,40 +39,40 @@ those in `.env` are ignored. Then start it one of two ways:
 
 ```bash
 docker compose up -d                     # this machine only, or with the built-in Cloudflare Tunnel
-docker compose --profile caddy up -d     # Caddy gets a certificate for NEXUS_DOMAIN (ports 80, 443)
+docker compose --profile caddy up -d     # Caddy gets a certificate for SOVREL_DOMAIN (ports 80, 443)
 ```
 
-- **Caddy:** set `NEXUS_DOMAIN=auth.example.com` and point its DNS at this server first.
+- **Caddy:** set `SOVREL_DOMAIN=auth.example.com` and point its DNS at this server first.
 - **Cloudflare Tunnel:** built in; nothing extra to run. Start without a profile, sign in at
   `http://localhost:8080` and follow [Option A in step 7](#option-a-cloudflare-tunnel-no-open-ports).
   The image already contains `cloudflared`.
 
 The first `up` builds the image from source (about 10 minutes; later builds reuse the cache).
 To skip the build, use the signed release image instead (see [Verifying a release](#verifying-a-release)).
-Nexus waits for PostgreSQL to report
-healthy, then creates its tables. `docker compose logs -f nexus` should end with
-"EVE Nexus core-api listening". Continue with [step 6](#6-sign-in-and-make-yourself-superadmin),
-using `docker compose exec postgres psql -U nexus_owner -d nexus` for the SQL.
+Sovrel waits for PostgreSQL to report
+healthy, then creates its tables. `docker compose logs -f sovrel` should end with
+"Sovrel core-api listening". Continue with [step 6](#6-sign-in-and-make-yourself-superadmin),
+using `docker compose exec postgres psql -U sovrel_owner -d sovrel` for the SQL.
 
 ## Verifying a release
 
-Each release publishes a container image to `ghcr.io/thrainkrilleve/eve-nexus`, tagged with the
+Each release publishes a container image to `ghcr.io/thrainkrilleve/sovrel`, tagged with the
 version (for example `v0.2.0`). The release workflow signs the image with
 [cosign](https://docs.sigstore.dev/) using GitHub's OIDC identity, so there is no key to
 download: the signature proves the image was built by this repository's release workflow from
 a `v*` tag. Check it before you run it:
 
 ```bash
-cosign verify ghcr.io/thrainkrilleve/eve-nexus:v0.2.0 \
+cosign verify ghcr.io/thrainkrilleve/sovrel:v0.2.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
-  --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Eve-Nexus/\.github/workflows/release\.yml@refs/tags/v'
+  --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Sovrel/\.github/workflows/release\.yml@refs/tags/v'
 ```
 
 A good result lists the signature and says the claims were validated. Any error means the image
 was not built by the release workflow: don't run it. Each image also carries an SBOM and a build
 provenance attestation (`docker buildx imagetools inspect <image> --format '{{ json .Provenance }}'`).
 
-Use the image by digest (`ghcr.io/thrainkrilleve/eve-nexus@sha256:…`, shown in the release
+Use the image by digest (`ghcr.io/thrainkrilleve/sovrel@sha256:…`, shown in the release
 notes) so the image you checked is the one you run. Release tags are protected and can't be
 moved or deleted.
 
@@ -82,8 +82,8 @@ moved or deleted.
 
 1. Go to <https://developers.eveonline.com>, sign in, open **Applications** and choose **Create new application**.
 2. **Connection type:** *Authentication & API Access*.
-3. **Permissions (scopes):** add every scope Nexus may ask for. Every sign-in asks EVE for the
-   categories chosen on **Admin → Organisation → What Nexus asks pilots for** (all of them until
+3. **Permissions (scopes):** add every scope Sovrel may ask for. Every sign-in asks EVE for the
+   categories chosen on **Admin → Organisation → What Sovrel asks pilots for** (all of them until
    you choose), and EVE refuses the sign-in if the application doesn't allow one of them. The
    full list (the page shows the exact set in use):
 
@@ -106,17 +106,17 @@ same page and update `EVE_CLIENT_SECRET`.
 
 ## 2. Set up PostgreSQL
 
-Any PostgreSQL 17+ works. Nexus uses two roles. The **owner** creates and updates the tables.
+Any PostgreSQL 17+ works. Sovrel uses two roles. The **owner** creates and updates the tables.
 The **app** role is what the API connects as: it can read and write rows, and it cannot change
 the schema or turn off the audit trigger.
 
 **Docker (simplest):**
 
 ```bash
-docker run -d --name nexus-pg --restart unless-stopped \
-  -e POSTGRES_USER=nexus_owner -e POSTGRES_PASSWORD='<owner-password>' -e POSTGRES_DB=nexus \
+docker run -d --name sovrel-pg --restart unless-stopped \
+  -e POSTGRES_USER=sovrel_owner -e POSTGRES_PASSWORD='<owner-password>' -e POSTGRES_DB=sovrel \
   -e POSTGRES_APP_PASSWORD='<app-password>' \
-  -v nexus-pg-data:/var/lib/postgresql/data \
+  -v sovrel-pg-data:/var/lib/postgresql/data \
   -v "$PWD/docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro" \
   -p 127.0.0.1:5432:5432 postgres:17-alpine
 ```
@@ -127,22 +127,22 @@ script runs only on a new data volume. Passwords are letters and digits only.
 **Existing PostgreSQL server:**
 
 ```sql
-CREATE ROLE nexus_owner LOGIN PASSWORD '<owner-password>';
-CREATE ROLE nexus_app LOGIN PASSWORD '<app-password>';
-CREATE DATABASE nexus OWNER nexus_owner;
-GRANT CONNECT ON DATABASE nexus TO nexus_app;
+CREATE ROLE sovrel_owner LOGIN PASSWORD '<owner-password>';
+CREATE ROLE sovrel_app LOGIN PASSWORD '<app-password>';
+CREATE DATABASE sovrel OWNER sovrel_owner;
+GRANT CONNECT ON DATABASE sovrel TO sovrel_app;
 ```
 
-Connect once as `nexus_owner` and set `DATABASE_MIGRATE_URL` to that role. Set `DATABASE_URL`
-to `nexus_app`. On startup Nexus migrates as the owner, which grants `nexus_app` use of the
+Connect once as `sovrel_owner` and set `DATABASE_MIGRATE_URL` to that role. Set `DATABASE_URL`
+to `sovrel_app`. On startup Sovrel migrates as the owner, which grants `sovrel_app` use of the
 tables (migration 0021). A single-role install still works: set only `DATABASE_URL` to a role
 that owns the database, and leave `DATABASE_MIGRATE_URL` unset.
 
-## 3. Get and build Nexus
+## 3. Get and build Sovrel
 
 ```bash
-git clone https://github.com/Thrainkrilleve/Eve-Nexus.git
-cd Eve-Nexus
+git clone https://github.com/Thrainkrilleve/Sovrel.git
+cd Sovrel
 cd web && npm install && npm run build && cd ..     # must run first: the server embeds web/dist
 cargo build --release -p core-api
 ```
@@ -150,7 +150,7 @@ cargo build --release -p core-api
 The result is one file: `target/release/core-api` (`core-api.exe` on Windows).
 
 > Build the web interface **before** the server. If you skip it, the site only shows
-> "EVE Nexus Core API is running. Build web/dist…".
+> "Sovrel Core API is running. Build web/dist…".
 
 ## 4. Create the configuration
 
@@ -175,8 +175,8 @@ $b = New-Object byte[] 32; [Security.Cryptography.RandomNumberGenerator]::Create
 Minimum `.env` for production:
 
 ```ini
-DATABASE_URL=postgres://nexus_app:<app-password>@127.0.0.1:5432/nexus
-DATABASE_MIGRATE_URL=postgres://nexus_owner:<owner-password>@127.0.0.1:5432/nexus
+DATABASE_URL=postgres://sovrel_app:<app-password>@127.0.0.1:5432/sovrel
+DATABASE_MIGRATE_URL=postgres://sovrel_owner:<owner-password>@127.0.0.1:5432/sovrel
 VAULT_MASTER_KEYS=1:<64 hex characters>
 EVE_CLIENT_ID=<client id from step 1>
 EVE_CLIENT_SECRET=<secret key from step 1>
@@ -189,7 +189,7 @@ Every setting is explained in [Configuration](Configuration.md).
 
 **Back up `VAULT_MASTER_KEYS` now,** somewhere other than the server (a password manager). If you
 lose it, every stored token is unreadable and every pilot must sign in again. The whole `.env`
-file is **Secret**: restrict it to the account that runs Nexus (`chmod 600 .env` on Linux).
+file is **Secret**: restrict it to the account that runs Sovrel (`chmod 600 .env` on Linux).
 
 ## 5. First start
 
@@ -205,7 +205,7 @@ A healthy first start logs, in order:
 Loaded environment from .env
 EVE SSO configured client_id=… client_secret="set"
 PostgreSQL connected and migrations verified
-EVE Nexus core-api listening bind=127.0.0.1:8080 public_url=https://auth.example.com
+Sovrel core-api listening bind=127.0.0.1:8080 public_url=https://auth.example.com
 New CCP SDE release detected; importing …
 SDE import committed release=… types=… systems=…
 ```
@@ -222,7 +222,7 @@ If it stops with an error instead, look it up in [Troubleshooting](Troubleshooti
    database:
 
 ```bash
-docker exec -it nexus-pg psql -U nexus_owner -d nexus -c \
+docker exec -it sovrel-pg psql -U sovrel_owner -d sovrel -c \
  "WITH promoted AS (
     UPDATE accounts SET is_superadmin = TRUE
     WHERE id = (
@@ -244,11 +244,11 @@ or security key: granting superadmin to anyone else from the web asks for it
 
 ## 7. Put it behind HTTPS
 
-Nexus speaks plain HTTP. Something in front of it must provide HTTPS. Pick **one**.
+Sovrel speaks plain HTTP. Something in front of it must provide HTTPS. Pick **one**.
 
 ### Option A: Cloudflare Tunnel (no open ports)
 
-Nexus can create the tunnel, its public hostname and the DNS record. `cloudflared` runs in its
+Sovrel can create the tunnel, its public hostname and the DNS record. `cloudflared` runs in its
 own container, with only the connector token. You need a domain on Cloudflare.
 
 1. Create a Cloudflare API token at <https://dash.cloudflare.com/profile/api-tokens>
@@ -257,7 +257,7 @@ own container, with only the connector token. You need a domain on Cloudflare.
    - Zone › **DNS** › Edit
    - Zone › **Zone** › Read
 
-   Limit **Zone Resources** to the domain Nexus will use.
+   Limit **Zone Resources** to the domain Sovrel will use.
 2. In `.env` set the address pilots will use, then restart:
    ```ini
    PUBLIC_URL=https://auth.example.com
@@ -267,13 +267,13 @@ own container, with only the connector token. You need a domain on Cloudflare.
    Compose already trusts the connector's address as well.
 3. On the server, open `http://localhost:8080`, sign in as a superadmin and open **Admin → Tunnel**.
    Enter the hostname (`auth.example.com`) and paste the API token, then **Create the tunnel**.
-   If that name already has a DNS record, Nexus stops and says so; choose **Replace the record**
+   If that name already has a DNS record, Sovrel stops and says so; choose **Replace the record**
    only if the old record can go (for example, it pointed at an older tunnel).
 4. The page shows the connector token **once** and does not store it. Put it in
    `CLOUDFLARE_TUNNEL_TOKEN` and run `docker compose up -d`. The public hostname's service
-   must be `http://nexus:8080`. Open `https://auth.example.com` and sign in there from now on.
+   must be `http://sovrel:8080`. Open `https://auth.example.com` and sign in there from now on.
 
-Nexus does not store the Cloudflare API token either. Paste it again to change the hostname
+Sovrel does not store the Cloudflare API token either. Paste it again to change the hostname
 or to remove the tunnel. It does not start `cloudflared`. **Remove** deletes the tunnel and
 its DNS record at Cloudflare. Stop the connector with `docker compose stop cloudflared` if
 Cloudflare says a connection is still up. There is no in-app on/off switch for the connector.
@@ -283,25 +283,25 @@ server itself, so you can't lock yourself out if the tunnel is down.
 
 **Already have a tunnel?** Set `CLOUDFLARE_TUNNEL_TOKEN` to the connector token: the long `eyJ...`
 string from the dashboard's install command, not the tunnel id. Compose runs `cloudflared` as
-its own service, so the public hostname's service must be `http://nexus:8080`. There is no
+its own service, so the public hostname's service must be `http://sovrel:8080`. There is no
 compose profile for the tunnel. The Tunnel page then stays read only.
 
-**Upgrading an install that ran cloudflared inside the nexus container.** The public hostname's
+**Upgrading an install that ran cloudflared inside the sovrel container.** The public hostname's
 service used to be `http://127.0.0.1:8080`, which was the API process in that same container.
 After this change the connector is a different container, so that address is its own loopback
-and the tunnel will not reach Nexus. In the Cloudflare dashboard, set the public hostname's
-service to `http://nexus:8080`, keep `CLOUDFLARE_TUNNEL_TOKEN` in `.env`, and run
-`docker compose up -d`. The nexus service no longer receives the token. A tunnel created on
+and the tunnel will not reach Sovrel. In the Cloudflare dashboard, set the public hostname's
+service to `http://sovrel:8080`, keep `CLOUDFLARE_TUNNEL_TOKEN` in `.env`, and run
+`docker compose up -d`. The sovrel service no longer receives the token. A tunnel created on
 Admin → Tunnel before this change still has the old origin at Cloudflare; open Admin → Tunnel,
 save the hostname again (that rewrites the origin), copy the new connector token into
 `CLOUDFLARE_TUNNEL_TOKEN`, and recreate the containers.
 
-An install that still has the old `<project>_nexus` network on `172.31.250.0/24` fails
+An install that still has the old `<project>_sovrel` network on `172.31.250.0/24` fails
 that `docker compose up` with `Pool overlaps with other one on this address space`.
 The new edge network uses the same subnet, and Docker will not create it while the old
-network remains. Run `docker compose down`, then `docker network rm <project>_nexus`,
-then `docker compose up -d`. This compose file sets the project name to `eve-nexus`, so
-the network is `eve-nexus_nexus` unless the project name was overridden.
+network remains. Run `docker compose down`, then `docker network rm <project>_sovrel`,
+then `docker compose up -d`. This compose file sets the project name to `sovrel`, so
+the network is `sovrel_sovrel` unless the project name was overridden.
 
 Outside Docker, run `cloudflared` yourself, as a user that cannot read `VAULT_MASTER_KEYS` or
 the database password, and point it at `http://127.0.0.1:8080`. Do not put
@@ -343,25 +343,25 @@ application's callback must be `PUBLIC_URL/sso/callback`. After the switch, open
 ### Linux (systemd)
 
 ```bash
-sudo useradd --system --home /opt/eve-nexus --shell /usr/sbin/nologin nexus
-sudo mkdir -p /opt/eve-nexus
-sudo cp target/release/core-api /opt/eve-nexus/
-sudo cp .env /opt/eve-nexus/.env
-sudo chown -R nexus:nexus /opt/eve-nexus && sudo chmod 600 /opt/eve-nexus/.env
+sudo useradd --system --home /opt/sovrel --shell /usr/sbin/nologin sovrel
+sudo mkdir -p /opt/sovrel
+sudo cp target/release/core-api /opt/sovrel/
+sudo cp .env /opt/sovrel/.env
+sudo chown -R sovrel:sovrel /opt/sovrel && sudo chmod 600 /opt/sovrel/.env
 ```
 
-`/etc/systemd/system/eve-nexus.service`:
+`/etc/systemd/system/sovrel.service`:
 
 ```ini
 [Unit]
-Description=EVE Nexus
+Description=Sovrel
 After=network-online.target postgresql.service docker.service
 Wants=network-online.target
 
 [Service]
-User=nexus
-WorkingDirectory=/opt/eve-nexus
-ExecStart=/opt/eve-nexus/core-api
+User=sovrel
+WorkingDirectory=/opt/sovrel
+ExecStart=/opt/sovrel/core-api
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
@@ -375,8 +375,8 @@ WantedBy=multi-user.target
 
 ```bash
 sudo systemctl daemon-reload
-sudo systemctl enable --now eve-nexus
-journalctl -u eve-nexus -f        # live logs
+sudo systemctl enable --now sovrel
+journalctl -u sovrel -f        # live logs
 ```
 
 ### Windows
@@ -384,14 +384,14 @@ journalctl -u eve-nexus -f        # live logs
 Use a service wrapper such as NSSM (<https://nssm.cc>):
 
 ```powershell
-nssm install EVENexus C:\EVE-Nexus\core-api.exe
-nssm set EVENexus AppDirectory C:\EVE-Nexus
-nssm set EVENexus AppStdout C:\EVE-Nexus\logs\nexus.log
-nssm set EVENexus AppStderr C:\EVE-Nexus\logs\nexus.log
-nssm start EVENexus
+nssm install Sovrel C:\Sovrel\core-api.exe
+nssm set Sovrel AppDirectory C:\Sovrel
+nssm set Sovrel AppStdout C:\Sovrel\logs\sovrel.log
+nssm set Sovrel AppStderr C:\Sovrel\logs\sovrel.log
+nssm start Sovrel
 ```
 
-Put `.env` in `C:\EVE-Nexus` and limit its permissions to administrators and the service account.
+Put `.env` in `C:\Sovrel` and limit its permissions to administrators and the service account.
 
 ## 9. Final checks
 

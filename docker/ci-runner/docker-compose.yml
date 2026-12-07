@@ -9,12 +9,12 @@
 #   cp .env.example .env
 #   docker compose up -d --build
 
-name: nexus-ci
+name: sovrel-ci
 
 services:
   runner:
     build: .
-    image: nexus-ci-runner:0.1.0
+    image: sovrel-ci-runner:0.1.0
     restart: unless-stopped
     init: true
     user: "1001:1001"
@@ -63,9 +63,9 @@ services:
     restart: unless-stopped
     user: "70:70"
     environment:
-      POSTGRES_USER: nexus
-      POSTGRES_PASSWORD: nexus_ci_pass
-      POSTGRES_DB: nexus_test
+      POSTGRES_USER: sovrel
+      POSTGRES_PASSWORD: sovrel_ci_pass
+      POSTGRES_DB: sovrel_test
       PGDATA: /var/lib/postgresql/data
     volumes:
       - ${CI_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
@@ -74,7 +74,7 @@ services:
       - /tmp:rw,nosuid,size=64m,mode=1777
       - /run/postgresql:rw,nosuid,size=16m,uid=70,gid=70,mode=0770
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus_test"]
+      test: ["CMD-SHELL", "pg_isready -U sovrel -d sovrel_test"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -91,4 +91,4 @@ services:
 
 networks:
   ci:
-    name: nexus-ci
+    name: sovrel-ci

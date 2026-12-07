@@ -73,5 +73,5 @@ jobs:
         uses: readthedocs/upload-action@80f3c6547919b97858e61ffbe3a4990a25959f9a # v1
         with:
           token: ${{ secrets.READTHEDOCS_TOKEN }}
-          project-slug: eve-nexus
+          project-slug: sovrel
           html: _build/html

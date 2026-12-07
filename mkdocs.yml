@@ -5,9 +5,9 @@
 # Build locally:
 #   uv venv <dir> && uv pip install -p <dir> --require-hashes -r docs/site/requirements.txt
 #   <dir>/bin/mkdocs serve   (keep <dir> outside the repo)
-site_name: EVE Nexus
+site_name: Sovrel
 site_description: Self-hosted auth and member management for EVE Online alliances and corporations.
-repo_url: https://github.com/Thrainkrilleve/Eve-Nexus
+repo_url: https://github.com/Thrainkrilleve/Sovrel
 edit_uri: blob/main/docs/
 docs_dir: docs
 site_dir: _build/html
@@ -57,7 +57,7 @@ validation:
 
 nav:
   - Home: index.md
-  - Running Nexus:
+  - Running Sovrel:
       - Overview: wiki/Home.md
       - Architecture: wiki/Architecture.md
       - Requirements: wiki/Requirements.md

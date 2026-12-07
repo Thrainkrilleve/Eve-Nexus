@@ -1,5 +1,5 @@
 -- migrations/0001_core_identity_and_access.sql
--- PostgreSQL 17+ | EVE Nexus Phase 1 Core Schema
+-- PostgreSQL 17+ | Sovrel Phase 1 Core Schema
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 

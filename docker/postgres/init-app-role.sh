@@ -21,6 +21,6 @@ case "${POSTGRES_DB:-}" in
 esac
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v app_pass="$POSTGRES_APP_PASSWORD" -v dbname="$POSTGRES_DB" <<'SQL'
-CREATE ROLE nexus_app LOGIN PASSWORD :'app_pass';
-GRANT CONNECT ON DATABASE :"dbname" TO nexus_app;
+CREATE ROLE sovrel_app LOGIN PASSWORD :'app_pass';
+GRANT CONNECT ON DATABASE :"dbname" TO sovrel_app;
 SQL

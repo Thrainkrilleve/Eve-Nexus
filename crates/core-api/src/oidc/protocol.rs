@@ -309,7 +309,7 @@ pub async fn authorize(
     };
     let Some(session) = session else {
         if ready.prompt.none {
-            return redirect_err(input, "login_required", "Sign in to Nexus first");
+            return redirect_err(input, "login_required", "Sign in to Sovrel first");
         }
         return match save_txn(db, &ready, input, None, &freshness).await {
             Ok(id) => AuthorizeOutput::Login(id),
@@ -321,7 +321,7 @@ pub async fn authorize(
     };
     if must_reauth {
         if ready.prompt.none {
-            return redirect_err(input, "login_required", "Sign in to Nexus again");
+            return redirect_err(input, "login_required", "Sign in to Sovrel again");
         }
         return match save_txn(db, &ready, input, Some(session.account_id), &freshness).await {
             Ok(id) => AuthorizeOutput::Reauthenticate(id),
@@ -616,7 +616,7 @@ pub async fn consent_submit(
         return Ok(error_redirect(
             &txn.redirect_uri,
             "login_required",
-            "Sign in to Nexus again",
+            "Sign in to Sovrel again",
             &txn.state,
         ));
     }
@@ -2306,35 +2306,35 @@ mod tests {
         let mut form = TokenInput::default();
         let raw = base64::Engine::encode(
             &base64::engine::general_purpose::STANDARD,
-            "nxc_demo:nxs_secret",
+            "svc_demo:svs_secret",
         );
         apply_basic(Some(&format!("bAsIc {raw}")), &mut form).unwrap();
-        assert_eq!(form.client_id, "nxc_demo");
-        assert_eq!(scheme_value("Bearer nxat_x", "bearer"), Some("nxat_x"));
-        assert_eq!(scheme_value("BEARER nxat_x", "bearer"), Some("nxat_x"));
+        assert_eq!(form.client_id, "svc_demo");
+        assert_eq!(scheme_value("Bearer svat_x", "bearer"), Some("svat_x"));
+        assert_eq!(scheme_value("BEARER svat_x", "bearer"), Some("svat_x"));
     }
 
     #[test]
     fn basic_auth_decodes_and_rejects_a_mismatch() {
         let raw = base64::Engine::encode(
             &base64::engine::general_purpose::STANDARD,
-            "nxc_demo:nxs_secret",
+            "svc_demo:svs_secret",
         );
         let header = format!("Basic {raw}");
         let mut form = TokenInput::default();
         apply_basic(Some(&header), &mut form).unwrap();
-        assert_eq!(form.client_id, "nxc_demo");
-        assert_eq!(form.client_secret, "nxs_secret");
+        assert_eq!(form.client_id, "svc_demo");
+        assert_eq!(form.client_secret, "svs_secret");
         form.client_secret = "other".into();
         assert!(apply_basic(Some(&header), &mut form).is_err());
     }
 
     #[test]
     fn form_parses_the_code_grant() {
-        let body = b"grant_type=authorization_code&code=nxcd_abc&code_verifier=ver&redirect_uri=https%3A%2F%2Fwiki.example.com%2Fcb";
+        let body = b"grant_type=authorization_code&code=svcd_abc&code_verifier=ver&redirect_uri=https%3A%2F%2Fwiki.example.com%2Fcb";
         let form = parse_form(body);
         assert_eq!(form.grant_type, "authorization_code");
-        assert_eq!(form.code, "nxcd_abc");
+        assert_eq!(form.code, "svcd_abc");
         assert_eq!(form.redirect_uri, "https://wiki.example.com/cb");
     }
 
@@ -2381,7 +2381,7 @@ mod tests {
     fn authorize_without_a_nonce_is_rejected() {
         let input = AuthorizeInput {
             response_type: "code".into(),
-            client_id: "nxc_example".into(),
+            client_id: "svc_example".into(),
             redirect_uri: "https://app.example/callback".into(),
             scope: "openid".into(),
             state: "state".into(),

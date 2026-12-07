@@ -100,7 +100,7 @@ const CHECK_LABEL: Record<string, string> = {
 };
 const severityName = (s: number) => (s >= 30 ? "high" : s >= 20 ? "medium" : "low");
 
-/** EveWho / zKillboard for a name the report mentions; Nexus's own page for a character on another account. */
+/** EveWho / zKillboard for a name the report mentions; Sovrel's own page for a character on another account. */
 function EntityLink({ name, e }: { name: string; e: EntityRef }) {
   if (e.account_id)
     return (
@@ -263,7 +263,7 @@ function ItemCard({ item, done, canReview }: { item: ReportItem; done: () => voi
         <ul className="space-y-1 rounded-lg border border-red-500/30 bg-red-500/5 p-2 text-xs text-slate-300">
           {item.blacklist.map((b) => (
             <li key={b.id}>
-              <strong>{b.name}</strong> ({b.source === "alliance" ? "alliance blacklist" : "Nexus blacklist"}
+              <strong>{b.name}</strong> ({b.source === "alliance" ? "alliance blacklist" : "Sovrel blacklist"}
               {b.added_on && <>, {b.added_on}</>}
               {b.added_by && <>, by {b.added_by}</>}): {b.reason || <em className="text-slate-500">reason restricted</em>}
             </li>

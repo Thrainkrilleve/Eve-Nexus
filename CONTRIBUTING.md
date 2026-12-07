@@ -38,7 +38,7 @@ The conventions (layout, error handling, naming, EVE names) are in
 
 ## License headers
 
-EVE Nexus is licensed under AGPL-3.0-only. Every first-party source file starts with:
+Sovrel is licensed under AGPL-3.0-only. Every first-party source file starts with:
 
 ```
 SPDX-FileCopyrightText: 2026 Thrainkrilleve

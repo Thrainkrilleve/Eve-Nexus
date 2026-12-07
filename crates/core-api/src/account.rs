@@ -98,7 +98,7 @@ pub(crate) async fn access(
                 .await
                 .map_err(db_error)?;
         if exists {
-            return Ok(Some("Nexus (superadmin)".to_string()));
+            return Ok(Some("Sovrel (superadmin)".to_string()));
         }
         return Err(not_found("Account"));
     }
@@ -1316,7 +1316,7 @@ struct WalletQuery {
     q: Option<String>,
     ref_type: Option<String>,
     page: Option<i64>,
-    /// Breakdown period in days; 0 means everything Nexus keeps.
+    /// Breakdown period in days; 0 means everything Sovrel keeps.
     days: Option<i32>,
 }
 

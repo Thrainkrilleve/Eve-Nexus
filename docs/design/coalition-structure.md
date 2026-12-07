@@ -19,7 +19,7 @@ Status: **agreed direction, 2026-12-03.** Replaces [decision 0001](../decisions/
 | Question | Answer |
 |---|---|
 | How alliances and corps get in | Coalition leaders add member alliances by name. Corps of those alliances appear automatically as their pilots sign in. |
-| Who leads each level | Read from the game, plus Nexus groups. Corp CEO and directors are corp leaders. Leaders of the alliance's executor corp are alliance leaders. Each level can add more people through its leadership group. |
+| Who leads each level | Read from the game, plus Sovrel groups. Corp CEO and directors are corp leaders. Leaders of the alliance's executor corp are alliance leaders. Each level can add more people through its leadership group. |
 | What members see | Their own corp, their alliance and the coalition home. Never sibling alliances or corps. Leaders see everything below their level. |
 | Tokens | The first sign-in asks for every scope the org needs, after one plain-language disclosure screen. Pilots switch categories off later, and leadership sees who restricted what. |
 
@@ -69,7 +69,7 @@ leadership group) are granted by leading a unit, not by global permissions.
   corp, alliance and coalition leadership). Accepting records consent (policy version, time,
   IP) and requests every scope at CCP. Alts linked later go through the same screen.
 - Afterwards, the character page has a switch per category. Switching one off works like
-  today's withdrawal: Nexus stops using those scopes at once and the record is stamped. The next
+  today's withdrawal: Sovrel stops using those scopes at once and the record is stamped. The next
   sign-in replaces the token at CCP without them. Switching back on goes through CCP again.
 - Leadership's member list shows each pilot's restrictions. Scopes are the organisation's
   categories, not a per-State list.

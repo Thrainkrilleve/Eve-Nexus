@@ -142,7 +142,7 @@ pub async fn admin_health(
     }
     if client_ip.is_none() || crate::client_ip::unresolved_client_ip_seen() {
         warnings.push(
-            "A request had no client IP. Those requests share one rate-limit bucket. Check that Nexus sees the TCP connection and that TRUSTED_PROXIES includes the proxy.".into(),
+            "A request had no client IP. Those requests share one rate-limit bucket. Check that Sovrel sees the TCP connection and that TRUSTED_PROXIES includes the proxy.".into(),
         );
     }
 
@@ -206,7 +206,7 @@ struct CharacterInfo {
     granted_scopes: Vec<String>,
     /// Enabled organisation-category scopes CCP has not granted. Not a token-status flag.
     missing_scopes: Vec<String>,
-    /// What CCP granted (Nexus uses `granted_scopes`: this minus restricted categories).
+    /// What CCP granted (Sovrel uses `granted_scopes`: this minus restricted categories).
     ccp_scopes: Vec<String>,
     /// Scope categories the pilot switched off for this character.
     restricted_categories: Vec<String>,

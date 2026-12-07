@@ -4,10 +4,10 @@
 //! In-memory request throttles (fixed one-minute windows).
 //!
 //! - [`AccountThrottle`]: per signed-in account, on endpoints where one account could otherwise
-//!   make Nexus spend shared resources (ESI calls, database time) without limit.
+//!   make Sovrel spend shared resources (ESI calls, database time) without limit.
 //! - [`IpThrottle`]: per client IP, on `/sso/*` and `/discord/*`. OIDC authorize, token,
 //!   revocation, and JWKS use their own budgets (see `OIDC_*_PER_MINUTE`). Always on,
-//!   whatever sits in front of Nexus: Cloudflare's free rate limiting is too narrow to rely on.
+//!   whatever sits in front of Sovrel: Cloudflare's free rate limiting is too narrow to rely on.
 //!
 //! A missing client IP is a key of its own, not a bypass: those requests share one bucket and
 //! are throttled. IPv6 addresses share a bucket per /64. A poisoned lock refuses the request
@@ -135,7 +135,7 @@ impl<K: Hash + Eq + Copy> Throttle<K> {
 
 /// Requests per minute one client IP may make to `/sso/*` and `/discord/*`. A sign-in is two
 /// requests (start, callback), so this leaves plenty for real use, shared NAT included, while
-/// stopping a script from hammering CCP's SSO or the database through Nexus.
+/// stopping a script from hammering CCP's SSO or the database through Sovrel.
 pub const SIGN_IN_PER_MINUTE: u32 = 30;
 /// Browser hits on `/oauth/authorize`, separate from the EVE sign-in budget.
 pub const OIDC_AUTHORIZE_PER_MINUTE_DEFAULT: u32 = 30;
@@ -207,8 +207,8 @@ mod tests {
 
     #[test]
     fn client_bucket_is_the_sha256_prefix() {
-        let key = oidc_token_key("nxc_client-vector", None);
-        assert_eq!(key.client, 2_547_338_810_881_130_890);
+        let key = oidc_token_key("svc_client-vector", None);
+        assert_eq!(key.client, 14_521_603_730_295_235_692);
         assert_eq!(key.ip, None);
     }
 
@@ -216,9 +216,9 @@ mod tests {
     fn token_budget_is_per_client_and_address() {
         let t = Throttle::<OidcTokenKey>::new(1);
         let t0 = Instant::now();
-        let a = oidc_token_key("nxc_a", Some("198.51.100.1".parse().unwrap()));
-        let b = oidc_token_key("nxc_b", Some("198.51.100.1".parse().unwrap()));
-        let unknown = oidc_token_key("nxc_a", None);
+        let a = oidc_token_key("svc_a", Some("198.51.100.1".parse().unwrap()));
+        let b = oidc_token_key("svc_b", Some("198.51.100.1".parse().unwrap()));
+        let unknown = oidc_token_key("svc_a", None);
         assert!(t.allow_at(a, t0));
         assert!(!t.allow_at(a, t0));
         assert!(t.allow_at(b, t0), "another client has its own budget");
@@ -235,26 +235,26 @@ mod tests {
         assert!(allow_at_token(
             &per_ip,
             &per_client,
-            "nxc_one",
+            "svc_one",
             Some(ip),
             t0
         ));
         assert!(allow_at_token(
             &per_ip,
             &per_client,
-            "nxc_two",
+            "svc_two",
             Some(ip),
             t0
         ));
         assert!(
-            !allow_at_token(&per_ip, &per_client, "nxc_three", Some(ip), t0),
+            !allow_at_token(&per_ip, &per_client, "svc_three", Some(ip), t0),
             "a new client id does not reset the per-IP budget"
         );
         let other: IpAddr = "198.51.100.11".parse().unwrap();
         assert!(allow_at_token(
             &per_ip,
             &per_client,
-            "nxc_three",
+            "svc_three",
             Some(other),
             t0
         ));

@@ -16,10 +16,10 @@ be made now.
 
 ## Decision
 
-**Each tenant (alliance or coalition member) runs its own Nexus with its own database.** Tables
+**Each tenant (alliance or coalition member) runs its own Sovrel with its own database.** Tables
 get no `tenant_id`. Coalition features are built by federation between instances:
 
-- Each instance is an OIDC provider (Phase 2). A coalition service, or another Nexus, signs
+- Each instance is an OIDC provider (Phase 2). A coalition service, or another Sovrel, signs
   pilots in through their home instance and reads their corp, alliance, State and groups from
   the ID token's claims.
 - Shared resources (coalition timers, doctrines, ping relays) live in whichever instance or

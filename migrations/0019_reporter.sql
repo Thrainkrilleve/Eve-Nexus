@@ -1,7 +1,7 @@
 -- Background checks (a port of Reporter, aa-reporter 0.17.1) and blacklisting. reporter/*.rs.
 --
--- Checks read Nexus's own detail tables and write findings. The report is built from the
--- findings when it is viewed; whether a counterparty is on Nexus is decided then, never stored.
+-- Checks read Sovrel's own detail tables and write findings. The report is built from the
+-- findings when it is viewed; whether a counterparty is on Sovrel is decided then, never stored.
 
 -- Kill parties as they were on the kill: [[character, corporation, alliance], ...] per attacker.
 -- NULL for killmails read before this column existed; those are read again.
@@ -55,10 +55,10 @@ CREATE TABLE reporter_list_entries (
 );
 
 -- Blacklists. 'alliance': copied from the alliance Google Sheet (names resolved to IDs; NULL when
--- not found). 'nexus': added in Nexus, by blacklisting an account or an entity.
+-- not found). 'sovrel': added in Sovrel, by blacklisting an account or an entity.
 CREATE TABLE blacklist_entries (
     id           BIGSERIAL   PRIMARY KEY,
-    source       TEXT        NOT NULL CHECK (source IN ('alliance', 'nexus')),
+    source       TEXT        NOT NULL CHECK (source IN ('alliance', 'sovrel')),
     entity_id    BIGINT,
     entity_type  TEXT        NOT NULL CHECK (entity_type IN ('character', 'corporation', 'alliance')),
     name         TEXT        NOT NULL,
@@ -70,7 +70,7 @@ CREATE TABLE blacklist_entries (
     verification TEXT        NOT NULL DEFAULT '',
     -- 0 anyone with access, 1 restricted, 2 ultra restricted (who may read the reason).
     restriction  SMALLINT    NOT NULL DEFAULT 0,
-    -- 'nexus' entries for a blacklisted account's characters: the owner hash, so a character
+    -- 'sovrel' entries for a blacklisted account's characters: the owner hash, so a character
     -- sold to someone else (new owner hash) is released.
     owner_hash   TEXT,
     account_id   UUID        REFERENCES accounts(id) ON DELETE SET NULL,
@@ -78,7 +78,7 @@ CREATE TABLE blacklist_entries (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 CREATE INDEX idx_blacklist_entity ON blacklist_entries (source, entity_id);
-CREATE UNIQUE INDEX idx_blacklist_nexus_entity ON blacklist_entries (entity_id) WHERE source = 'nexus';
+CREATE UNIQUE INDEX idx_blacklist_sovrel_entity ON blacklist_entries (entity_id) WHERE source = 'sovrel';
 
 ALTER TABLE accounts ADD COLUMN blacklisted_at TIMESTAMPTZ;
 
@@ -91,7 +91,7 @@ CREATE TABLE reporter_resolved_names (
     PRIMARY KEY (name, category)
 );
 
--- Public ESI data on counterparties who aren't on Nexus: corp, alliance, birthday, corp history
+-- Public ESI data on counterparties who aren't on Sovrel: corp, alliance, birthday, corp history
 -- ([[corporation_id, "start ISO"], ...], oldest first). Filled in small batches, never on page load.
 CREATE TABLE reporter_lookups (
     character_id   BIGINT      PRIMARY KEY,

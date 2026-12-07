@@ -91,7 +91,7 @@ export function OidcClients() {
         <div>
           <h1 className="text-xl font-bold text-slate-100">OIDC Client Registry</h1>
           <p className="text-xs text-slate-400">
-            Apps that sign pilots in through Nexus instead of their own EVE application.
+            Apps that sign pilots in through Sovrel instead of their own EVE application.
           </p>
         </div>
         <button onClick={() => { setEditing("new"); setSecret(null); }} className={primary}>
@@ -102,7 +102,7 @@ export function OidcClients() {
       {error && <p className="text-xs text-red-300">{error}</p>}
       {secret && (
         <div className="rounded-xl border border-warn/40 bg-warn/10 p-4">
-          <p className="text-sm font-semibold text-amber-200">Copy this secret now. Nexus only stores a hash of it.</p>
+          <p className="text-sm font-semibold text-amber-200">Copy this secret now. Sovrel only stores a hash of it.</p>
           <input readOnly value={secret} onFocus={(e) => e.target.select()} className={`${input} mt-2 font-mono-tabular`} />
         </div>
       )}
@@ -196,7 +196,7 @@ export function OidcClients() {
           </article>
         ))}
         {data && data.clients.length === 0 && !editing && (
-          <p className="text-sm text-slate-500">No clients yet. Register one before another app can use Sign in with Nexus.</p>
+          <p className="text-sm text-slate-500">No clients yet. Register one before another app can use Sign in with Sovrel.</p>
         )}
       </div>
     </div>

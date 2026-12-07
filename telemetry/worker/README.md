@@ -3,7 +3,7 @@
 
 # Telemetry receiver
 
-A Cloudflare Worker that stores the opt-in daily report from EVE Nexus installs in a D1
+A Cloudflare Worker that stores the opt-in daily report from Sovrel installs in a D1
 database. What it accepts and why: [docs/design/telemetry.md](../../docs/design/telemetry.md).
 
 It keeps one row per install per day: the random install ID, the version and three error
@@ -16,13 +16,13 @@ Run these from this folder. `npx wrangler login` opens a browser to sign in to C
 
 ```sh
 npx wrangler login
-npx wrangler d1 create nexus-telemetry
+npx wrangler d1 create sovrel-telemetry
 ```
 
 Copy the `database_id` it prints into `wrangler.toml`, then:
 
 ```sh
-npx wrangler d1 execute nexus-telemetry --remote --file schema.sql
+npx wrangler d1 execute sovrel-telemetry --remote --file schema.sql
 npx wrangler deploy
 ```
 
@@ -44,7 +44,7 @@ curl -i -X POST https://<worker address>/v1/report \
 `204` means it was stored. Remove the test row afterwards:
 
 ```sh
-npx wrangler d1 execute nexus-telemetry --remote --command "DELETE FROM reports WHERE install_id = '00000000-0000-4000-8000-000000000000'"
+npx wrangler d1 execute sovrel-telemetry --remote --command "DELETE FROM reports WHERE install_id = '00000000-0000-4000-8000-000000000000'"
 ```
 
 ## Read the numbers
@@ -53,7 +53,7 @@ npx wrangler d1 execute nexus-telemetry --remote --command "DELETE FROM reports 
 use, and installs reporting errors. Run one with:
 
 ```sh
-npx wrangler d1 execute nexus-telemetry --remote --command "<query>"
+npx wrangler d1 execute sovrel-telemetry --remote --command "<query>"
 ```
 
 The Worker deletes reports older than a year every day (the cron in `wrangler.toml`).

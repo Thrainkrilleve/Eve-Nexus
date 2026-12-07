@@ -8,12 +8,12 @@
 | CPU / RAM | 1 vCPU / 1 GB (plus what PostgreSQL needs) | 2 vCPU / 4 GB |
 | Disk | 2 GB free (the database is about 20 MB after the static data import and grows with pilots) | 20 GB SSD |
 | Database | PostgreSQL **17** or newer | PostgreSQL 17, on the same host or LAN |
-| Docker | Optional: Docker Engine or Docker Desktop with Compose v2 | The easiest install: Compose runs Nexus and PostgreSQL for you |
+| Docker | Optional: Docker Engine or Docker Desktop with Compose v2 | The easiest install: Compose runs Sovrel and PostgreSQL for you |
 
-## To build Nexus yourself
+## To build Sovrel yourself
 
 Not needed with Docker Compose, which builds the image for you, or with the signed release image
-(`ghcr.io/thrainkrilleve/eve-nexus`, see [Verifying a release](Installation.md#verifying-a-release)).
+(`ghcr.io/thrainkrilleve/sovrel`, see [Verifying a release](Installation.md#verifying-a-release)).
 
 | Tool | Version | Check with |
 |---|---|---|
@@ -28,7 +28,7 @@ copy the single `core-api` binary across, as long as the OS and CPU architecture
 ## Network
 
 **Inbound:** one HTTPS address your pilots can reach, for example `https://auth.example.com`.
-Nexus itself listens on plain HTTP (port 8080 by default) behind a reverse proxy or tunnel that
+Sovrel itself listens on plain HTTP (port 8080 by default) behind a reverse proxy or tunnel that
 handles HTTPS. See [Installation, step 7](Installation.md#7-put-it-behind-https).
 
 **Outbound** (HTTPS, port 443) from the server to:

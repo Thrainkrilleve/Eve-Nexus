@@ -1,6 +1,6 @@
 # Threat model
 
-One page on what EVE Nexus protects, from whom, and how. Update it in the same change as any new
+One page on what Sovrel protects, from whom, and how. Update it in the same change as any new
 cookie, token, trust boundary or plugin interface. (Strategy review item 2.8.)
 
 ## What is worth stealing
@@ -9,7 +9,7 @@ cookie, token, trust boundary or plugin interface. (Strategy review item 2.8.)
 |---|---|
 | ESI refresh tokens | Long-lived access to pilots' EVE data, including mail and wallets for audit scopes |
 | `VAULT_MASTER_KEYS` | Decrypts every stored refresh token, and derives the private-cookie key |
-| Sessions | Act as a pilot in Nexus, including admins |
+| Sessions | Act as a pilot in Sovrel, including admins |
 | Access decisions (States, Groups, Discord roles) | Getting a role or channel you shouldn't have is the usual goal of an attacker in EVE |
 | Character summaries (`character_snapshots`) | Wallet balance, asset counts, mail subjects and senders, location: what a spy wants about a pilot |
 | Audit log | The record of who had access to what; tampering hides abuse |
@@ -18,7 +18,7 @@ cookie, token, trust boundary or plugin interface. (Strategy review item 2.8.)
 ## Trust boundaries
 
 ```
-Browser ──► Edge (Cloudflare / Caddy / nginx / tunnel) ──► Nexus core ──► PostgreSQL
+Browser ──► Edge (Cloudflare / Caddy / nginx / tunnel) ──► Sovrel core ──► PostgreSQL
                                                               │
                                                               ├──► EVE SSO and ESI (CCP)
                                                               └──► Discord API
@@ -40,7 +40,7 @@ Browser ──► Edge (Cloudflare / Caddy / nginx / tunnel) ──► Nexus cor
   expiry). A changed CharacterOwnerHash marks the character transferred and moves it away from
   the old account.
 - **Core → Discord.** Discord OAuth only proves which Discord user a pilot is; it never grants
-  anything in Nexus. The bot only adds or removes roles mapped in Access Control.
+  anything in Sovrel. The bot only adds or removes roles mapped in Access Control.
 - **Plugins (Phase 4).** Not built yet. They will run out of process and get scoped, short-lived
   credentials from core, never the vault key or the database password.
 
@@ -48,13 +48,13 @@ Browser ──► Edge (Cloudflare / Caddy / nginx / tunnel) ──► Nexus cor
 
 | Name | Holds | Protection |
 |---|---|---|
-| `nexus_session` | Random 256-bit session token | `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS; only its SHA-256 is stored; 14-day expiry; rotated on every sign-in |
-| `nexus_sso_pkce` (path `/sso`) | PKCE verifier, state, account to link into | Encrypted and authenticated (private cookie, key derived from the vault key) |
-| `nexus_discord_link` (path `/discord`) | OAuth state, account being linked | Encrypted and authenticated, short-lived |
+| `sovrel_session` | Random 256-bit session token | `HttpOnly`, `SameSite=Lax`, `Secure` on HTTPS; only its SHA-256 is stored; 14-day expiry; rotated on every sign-in |
+| `sovrel_sso_pkce` (path `/sso`) | PKCE verifier, state, account to link into | Encrypted and authenticated (private cookie, key derived from the vault key) |
+| `sovrel_discord_link` (path `/discord`) | OAuth state, account being linked | Encrypted and authenticated, short-lived |
 | Refresh tokens | In `esi_tokens` | AES-256-GCM with versioned keys; re-sealed on every refresh. A token replaced at sign-in is not revoked at CCP: revoking one ends the character's whole grant for the app, including the new token |
 | Cloudflare API token and tunnel token (built-in tunnel) | API token in `tunnel_config`. Connector token only in the `cloudflared` container (`CLOUDFLARE_TUNNEL_TOKEN`) | AES-256-GCM like refresh tokens, bound to their purpose; re-sealed with the newest key at startup; only superadmins can change or remove the tunnel; the API token is never sent back to the browser. The connector token is shown once when a tunnel is created, so it can be placed in the connector's environment. The API process does not keep it |
 | Access tokens | In memory only | Cached per character until a minute before `exp`; never written to disk or logs |
-| `nexus_oidc_resume` | OIDC sign-in to resume after EVE SSO | Encrypted private cookie, 10 minutes, HttpOnly, path `/` |
+| `sovrel_oidc_resume` | OIDC sign-in to resume after EVE SSO | Encrypted private cookie, 10 minutes, HttpOnly, path `/` |
 | OIDC client secrets | Let another app take a code grant | Argon2id hash only; the secret is shown once |
 | OIDC signing keys | Sign ID tokens | PKCS#8 private key sealed with the vault key, bound to `kid`; public half is in JWKS |
 | OIDC codes and tokens | Act as the pilot in another app | SHA-256 only. Codes last 60 seconds and are single use. Access tokens last 10 minutes and can be revoked. Refresh tokens rotate; reuse revokes the family |
@@ -66,15 +66,15 @@ path, now fixed.)
 ## CSRF and abuse
 
 - State-changing requests need a matching `Origin` (or `Referer`) for `PUBLIC_URL`, on top of
-  `SameSite=Lax`. Nexus also accepts its own loopback address (`http://localhost:<port>` or
+  `SameSite=Lax`. Sovrel also accepts its own loopback address (`http://localhost:<port>` or
   `http://127.0.0.1:<port>`, the port it is listening on), so an admin on the server can still
-  fix things while the public address is down. Only a page Nexus served itself can have that
+  fix things while the public address is down. Only a page Sovrel served itself can have that
   origin; a session cookie is still required. Admin and group writes also need the right permission, checked server-side.
 - `/sso/*` and `/discord/*` allow 30 requests per minute per client IP. `/oauth/authorize` has its own per-IP budget (default 30). `/oauth/token` and `/oauth/revoke` have a budget per client id and IP (default 120) and a separate per-IP budget (default 60), so a new client id on every request still hits a limit before Argon2. At most two Argon2 verifications run at once; past a short queue the token endpoint returns `temporarily_unavailable`. `/oauth/jwks` is capped per IP (default 60). A request with no client IP shares an "unknown" bucket instead of skipping the limit. IPv6 is keyed by /64. The numbers are `OIDC_AUTHORIZE_PER_MINUTE`, `OIDC_TOKEN_PER_MINUTE`, `OIDC_TOKEN_IP_PER_MINUTE`, and `OIDC_JWKS_PER_MINUTE`. Startup logs that unresolved addresses share a bucket, and Admin health repeats it after one such request.
   Name lookups that cost ESI calls are limited per account.
 - Scopes are only requested after the disclosure screen (`POST /sso/start`, same-origin and
   policy-version checked), which records the scopes, policy version, time and IP. Pilots switch
-  categories off per character; Nexus enforces that on its own copy of the grant
+  categories off per character; Sovrel enforces that on its own copy of the grant
   (`granted_scopes`), so a later sign-in can't silently re-enable them.
 - Security headers on every response: a content security policy with `script-src 'self'`
   (the embedded UI loads its script from this origin), `frame-ancestors 'none'`,
@@ -98,7 +98,7 @@ path, now fixed.)
 - Detail rows are stored for skills, clones, assets, the wallet, market orders, contracts, mail
   headers, notifications, contacts and killmails (history kept 180 days). They are deleted when
   the category is switched off (same transaction) or the token is lost (next sweep).
-- Mail text is never stored. When the owner, a leader or a superadmin opens a mail, Nexus reads
+- Mail text is never stored. When the owner, a leader or a superadmin opens a mail, Sovrel reads
   that one mail from EVE with the pilot's token and returns it as plain text (markup stripped,
   so it can't inject anything into the page). A leader's or superadmin's open is written to the
   audit log (`account.mail_read`) before the text is fetched, every time. The pilots'
@@ -117,12 +117,12 @@ path, now fixed.)
   The pilot themself gets the same 404 as a missing account, and each view is audit-logged
   (at most once per 10 minutes). Marking a finding expected or dismissed is HR or superadmin
   only, because that status is global, and the audit row keeps the previous status and note.
-  A report item that names another Nexus account is shown only when the viewer could open
+  A report item that names another Sovrel account is shown only when the viewer could open
   that account's report. Mail subjects and bodies are never read by the checks. Player-written
   text (journal reasons, names) is untrusted: it is escaped before it is shown, and braces
   are neutralised before it goes into a sentence template. Findings from data the pilot still
   shares are deleted a set number of days (default 180, at most 365) after they were last seen.
-- The blacklist blocks sign-in for a blacklisted account and for a character on the Nexus
+- The blacklist blocks sign-in for a blacklisted account and for a character on the Sovrel
   blacklist (`sso.blocked_blacklisted` in the audit log), ends that account's sessions, revokes
   its ESI tokens and drops it to the default State. The block is `blacklisted_at`, not
   `is_active`. Corporation entries, alliance entries and the alliance sheet do not block
@@ -135,7 +135,7 @@ path, now fixed.)
   API. Only a superadmin can set it or the alliance sheet link; the audit log stores the
   webhook's id suffix, not the token, and says when the secret cannot be decrypted. Alerts
   name the pilot and link to the report. They do not include the finding sentence, so
-  player-written text and conclusions stay in Nexus. Discord markdown is escaped and URLs in
+  player-written text and conclusions stay in Sovrel. Discord markdown is escaped and URLs in
   names are broken so they are not auto-linked. The webhook client does not follow redirects.
   The alliance sheet is fetched read-only from Google and the body is capped while it is read;
   a failed read, or one that shrinks the list by more than half, keeps the old copy.
@@ -183,12 +183,12 @@ only the public key; ceremonies are single use, five minutes, and bound to the s
 started them. Authenticator secrets are sealed with the vault and each code is accepted once.
 Five failures in 15 minutes lock confirmations for 15 minutes.
 
-## Sign in with Nexus (OIDC)
+## Sign in with Sovrel (OIDC)
 
 Other apps authenticate here instead of holding an EVE application. The issuer is `PUBLIC_URL`,
 not the request's Host header. A client with no access rule allows only superadmins. Authorize,
 refresh, and userinfo re-check State, group, and the blacklist; a failed refresh revokes that
-token family. Consent and logout are POSTs with the same origin check as the rest of Nexus.
+token family. Consent and logout are POSTs with the same origin check as the rest of Sovrel.
 Userinfo accepts a bearer token only. The consent page cannot be framed. See
 [the design note](../design/oidc-provider.md).
 
@@ -203,7 +203,7 @@ Userinfo accepts a bearer token only. The consent page cannot be framed. See
 - A database superuser can still disable the audit trigger; ship logs off-box if that matters.
 - The vault key sits in the process environment. Losing the server means rotating it.
 - Plugin isolation is a design goal only until Phase 4 exists.
-- An audit entry whose actor account was deleted shows "Nexus" as the actor; the entry and its
+- An audit entry whose actor account was deleted shows "Sovrel" as the actor; the entry and its
   IP remain.
 - A leader can still note down what they saw; the audit log records that they looked, not what
   they did with it. Corp and alliance leadership should be trusted people.

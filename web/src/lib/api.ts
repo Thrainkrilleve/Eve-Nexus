@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-/** Error with the server's message (Nexus returns plain-text reasons for 4xx). */
+/** Error with the server's message (Sovrel returns plain-text reasons for 4xx). */
 export class ApiError extends Error {
   constructor(
     public status: number,
