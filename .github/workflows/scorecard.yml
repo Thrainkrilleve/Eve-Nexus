@@ -73,7 +73,7 @@ jobs:
         if: github.event_name == 'pull_request' && hashFiles('results.sarif') != ''
         shell: python
         run: |
-          import copy, json
+          import copy, json, os
 
           with open("results.sarif", encoding="utf-8") as f:
               sarif = json.load(f)
@@ -88,8 +88,11 @@ jobs:
               run["tool"]["driver"]["rules"] = []
               run["automationDetails"] = {"id": f"{category}/{suffix}"}
               sarif["runs"].append(run)
-          with open("results.sarif", "w", encoding="utf-8") as f:
+          # The Scorecard container writes results.sarif as root, so write a new file and
+          # rename it over the old one (that needs only write access to the directory).
+          with open("results.sarif.tmp", "w", encoding="utf-8") as f:
               json.dump(sarif, f)
+          os.replace("results.sarif.tmp", "results.sarif")
           print("categories:", sorted(r["automationDetails"]["id"].rsplit("/", 1)[0] for r in sarif["runs"]))
 
       - name: Upload SARIF
