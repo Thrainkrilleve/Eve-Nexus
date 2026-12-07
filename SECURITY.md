@@ -35,7 +35,6 @@ In scope:
 - `core-api`, including the OIDC provider
 - the web UI (`web/`)
 - the Docker images published for this project
-- the OIDC provider
 
 Out of scope:
 

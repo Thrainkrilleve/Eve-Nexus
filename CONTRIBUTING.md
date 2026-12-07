@@ -1,5 +1,43 @@
 # Contributing
 
+## Proposing a change
+
+1. Open an issue first for anything larger than a small fix, so the approach can be agreed
+   before you write the code. Use the bug report or feature request template.
+2. Work on a branch and open a pull request against `main`. Fill in the pull request
+   template.
+3. Every pull request must pass the required CI checks before it can merge: formatting,
+   Clippy with warnings as errors, the Rust and database tests, the web build, SPDX headers,
+   cargo-deny, gitleaks, Trivy, CodeQL and the API scan.
+4. Sign off each commit (`git commit -s`) to certify the
+   [Developer Certificate of Origin](https://developercertificate.org/).
+
+Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
+
+## Tests
+
+New functionality comes with tests in the same pull request, and a bug fix comes with a test
+that fails without the fix. Put unit tests next to the code (`#[cfg(test)]`) and database
+tests where the existing ones live. New API routes must refuse requests without a session
+unless they are meant to be public; the API scan in CI checks this for every route.
+
+Run the checks locally before pushing. The commands are in
+[Development](docs/wiki/Development.md):
+
+```sh
+cargo fmt --all -- --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+python3 scripts/check_spdx.py
+```
+
+## Code conventions
+
+The conventions (layout, error handling, naming, EVE names) are in
+[Development](docs/wiki/Development.md#conventions).
+
+## License headers
+
 EVE Nexus is licensed under AGPL-3.0-only. Every first-party source file starts with:
 
 ```
