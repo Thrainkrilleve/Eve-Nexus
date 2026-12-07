@@ -2,6 +2,28 @@
 
 Working roadmap for the repository.
 
+## Where things stand (2026-12-07)
+
+- **Released:** [v0.1.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/tag/v0.1.0), a
+  signed container image with an SBOM and build provenance.
+- **Built since:** the read API for outside apps (v1), opt-in telemetry with a working default
+  receiver, and the project documents (governance, code of conduct, architecture, assurance
+  case).
+- **Now:** proving the add-on path end to end: an outside test app signs in with Nexus and
+  reads the read API. Then v0.1.1 (below).
+- **Next in the build order:** the scope model change, then Phase 4 operations.
+
+## Releases and project health
+
+| Item | Status |
+|---|---|
+| v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
+| v0.1.1: install and operations fixes (first-run settings, backup commands, `TELEMETRY_URL` in Compose), a faster multi-arch release build, and the read API and telemetry receiver in a release | Next |
+| Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
+| OpenSSF Best Practices: passing badge | Done |
+| OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
+| CI on every PR: Rust and frontend tests, PostgreSQL integration tests, cargo-deny, CodeQL, Trivy, gitleaks, SPDX headers, docs build, API scan (every route refuses without a session or token, plus Schemathesis fuzzing) | Done |
+
 ## Phase 1: Identity and data foundation (complete)
 
 | Item | Status |
@@ -59,7 +81,7 @@ Replace the current "dark dashboard" look with a distinct visual identity.
 Documentation for the people who run Nexus, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
 - [ ] Create the Discord help forum and tags described in [Getting Help](wiki/Getting-Help.md)
-- [ ] Publish the wiki (GitHub Wiki, or serve `docs/wiki` from the site)
+- [x] Publish the wiki: the documentation site on Read the Docs, built from `docs/`
 - [ ] Keep it current: every release that changes setup updates the wiki in the same PR
 
 ## Coalition redesign (next, agreed 2026-12-03)
@@ -98,7 +120,8 @@ What comes after the OIDC provider, in this order:
    token's scopes allow (character, corporation, alliance, State, groups, linked characters)
    without using the pilot UI. See [Read API](design/read-api.md). The
    access token from this provider is the credential. No implicit grant, no client-credentials
-   grant, no dynamic registration.
+   grant, no dynamic registration. Next: an end-to-end test with an outside app, as the
+   first proof of the add-on path.
 2. **Scope model change** (design, then build). `publicData` is always required. Every other
    scope is requested by the section that needs it, the first time the pilot uses that section
    or is asked for it (incremental consent), instead of one big request at first sign-in.
@@ -108,9 +131,12 @@ What comes after the OIDC provider, in this order:
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Nexus, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
-5. **Add-ons: decision needed.** Choose between (a) add-ons stay separate apps that integrate
-   only through OIDC and the REST API, or (b) installable add-ons inside Nexus, in the style
-   of Alliance Auth. A first add-on, and the live map of New Eden, come after that decision.
+5. **Add-ons (decided 2026-12-07).** Both paths, in this order. First, separate apps that
+   integrate through OIDC and the read API; that works now, and proving it comes first. Then
+   add-ons that anyone can write and admins install from inside Nexus, like Alliance Auth
+   apps, run in a sandbox (WebAssembly first) so an add-on can't reach more than it is given.
+   A guide and a template for authors come with it. A first add-on, and the live map of New
+   Eden, come after that.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
    Nexus, modelled on existing Alliance Auth admin tooling. Includes automatic
@@ -124,8 +150,12 @@ What comes after the OIDC provider, in this order:
 | Access Control admin (`/admin/states`): States with rules and permissions; Groups with eligible States, Discord role and permissions; permission matrix. ESI scopes come from Admin → Organisation categories, not from a State. Changes are audit-logged and re-check every pilot within seconds | Done, tested live |
 | Groups directory (`/groups`): open groups to join, requestable groups with manager approval, invite-only groups; managers handle requests and members, admins pick managers. Pilots whose State stops qualifying leave the group automatically | Done, tested live |
 | Discord sync: pilots link on Connected Services (and are added to the server); roles follow their State and Groups, nickname set to the main character; only mapped roles are touched; unmapped roles are stripped; role pickers in Access Control | Done, tested live |
-| Cut-down OIDC provider and client registry | Done |
+| Cut-down OIDC provider and client registry | Done; end-to-end test with an outside app in progress |
 | Bearer REST API for outside apps (versioned; uses the OIDC access token) | v1 built: `/ext/v1/me`, `/me/groups`, `/me/characters` ([design](design/read-api.md)). Data about other pilots comes later |
+| Admin MFA, part 1: passkeys, security keys and authenticator apps on EVE accounts; step-up before dangerous admin actions; a switch to require it for admins ([design](design/admin-mfa.md)) | Done |
+| Admin MFA, part 2: a local install account with a password and recovery codes, for when EVE sign-in is down | Planned |
+| Emergency revoke (**Admin → Emergency**): revoke every ESI grant at CCP, end every session and OIDC token, optional maintenance mode | Done |
+| Opt-in telemetry: a daily anonymous report (version and error counts), off by default ([what's sent](wiki/Telemetry.md)) | Done |
 | Setup wizard | Last in the build order above |
 
 ## Planned modules

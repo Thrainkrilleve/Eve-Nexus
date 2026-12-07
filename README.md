@@ -12,8 +12,11 @@ who gets in and what each person can do, and the Discord roles follow along by t
 
 > Every screenshot here uses a made-up alliance, Ashen Meridian, with made-up pilots.
 
-- **Setting it up?** The [wiki](docs/wiki/Home.md) walks you through installing and running it.
+- **Setting it up?** The [documentation site](https://eve-nexus.readthedocs.io/) (also in
+  [docs/wiki](docs/wiki/Home.md)) walks you through installing and running it.
 - **What's done and what's coming:** the [roadmap](docs/ROADMAP.md).
+- **Latest release:** [v0.1.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/latest), a
+  signed container image for Docker.
 
 ---
 
@@ -145,6 +148,31 @@ groups, re-check their State or sign them out everywhere.
 Every change an admin makes, and every time a leader looks at someone's data, is recorded. You
 can't edit or delete the entries.
 
+### A second lock on admin powers
+
+Admins can add a passkey, a security key or an authenticator app to their account. Nexus asks
+for it again before anything dangerous, like making someone a superadmin, blacklisting a pilot
+or changing the tunnel, so a stolen login alone can't take over your install. You can make it
+required for every admin.
+
+### Emergency stop
+
+If something goes wrong, **Admin → Emergency** cuts every EVE connection Nexus holds, signs
+everyone out of Nexus and the tools that sign in with it, and can put the site into
+maintenance, all in one step. Pilots sign in and reconnect their characters afterwards.
+
+### Sign in with Nexus for your other tools
+
+Your other tools (a wiki, a fleet tracker, a corp tool) can let pilots sign in with Nexus
+instead of each having its own EVE login. Nexus checks the pilot's State and groups every
+time, so someone who leaves your alliance loses access to those tools too. Pilots see what
+each tool asks for and can cut it off on **Connected Services**.
+
+Those tools can also read what the pilot agreed to share, like their characters, State and
+groups, through a small read API. This is how add-ons will plug in. The details for tool
+builders are in the [OIDC provider](docs/design/oidc-provider.md) and
+[read API](docs/design/read-api.md) pages.
+
 ### Putting it online
 
 Nexus can set up its own Cloudflare Tunnel. Enter your domain and a Cloudflare token on the
@@ -162,17 +190,30 @@ Tunnel page, and Nexus is online with HTTPS and no ports opened on your network.
 - Switching a category off deletes that data, and the background-check findings, summaries and alert text built from it. Findings from data a pilot still shares are kept for 180 days, and never more than a year.
 - Leaders see only their own members, and every look is logged.
 - Background checks write a short report on each member for leadership and HR. Pilots can't see their own, and mail is only checked for who wrote to whom.
+- Admins can be required to confirm dangerous changes with a passkey or authenticator app.
+- Every release is signed, so you can check that the image you run is the one this project
+  built. The [installation guide](docs/wiki/Installation.md#verifying-a-release) shows how.
+- The project holds the [OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597)
+  passing badge, and every change goes through code scanning and an automatic security scan
+  of the whole API.
 
-The full details are in the [threat model](docs/security/threat-model.md).
+The full details are in the [threat model](docs/security/threat-model.md) and the
+[assurance case](docs/security/assurance-case.md).
 
 ---
 
 ## What's next
 
-Coming up:
+Coming up, in this order:
 
-- Letting other tools sign in with Nexus
-- A setup wizard for new installs
+- **A smaller first sign-in.** Pilots start by sharing only the basics, and each section asks
+  for what it needs the first time they use it.
+- **Operations:** timer board, structures, fleets and PAPs, doctrines and fittings, and SRP.
+- **Moving from Alliance Auth:** bring your existing install's data across.
+- **Add-ons** that anyone can write and admins can install, running safely walled off from the
+  rest of Nexus.
+- **An admin screen** for updates, backups, logs and health checks.
+- **A setup wizard** for new installs.
 
 See the [roadmap](docs/ROADMAP.md) for the full list.
 
@@ -184,7 +225,14 @@ Nexus is a single program plus a database. The easiest way to run it is with Doc
 [Installation guide](docs/wiki/Installation.md) covers everything from creating your EVE
 application to signing in for the first time.
 
+Nexus can send an anonymous daily count (version and error counts, no names or addresses) so
+we know how many installs there are and whether they're healthy. It's **off** until an admin
+turns it on. See [Telemetry](docs/wiki/Telemetry.md) for exactly what's sent.
+
 - [Wiki home](docs/wiki/Home.md): installation, settings, day-to-day running, troubleshooting
+- [Architecture](docs/wiki/Architecture.md): how the pieces fit together
+- [Contributing](CONTRIBUTING.md), [security policy](SECURITY.md) and
+  [governance](GOVERNANCE.md)
 - [Development](docs/wiki/Development.md): building Nexus, running the tests and working on the
   code
 
