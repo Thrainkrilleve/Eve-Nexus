@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Authorisation, blacklist sign-in, HR claims, redaction and consent purge.
+//! Authorisation, blacklist sign-in, HR claims, redaction and retention after consent changes.
 //! Runs when DATABASE_URL is set. Names and IDs are made up.
 
 use super::{
@@ -225,7 +225,7 @@ async fn hr_claim_is_single_flight_and_only_the_claimer_decides() {
 }
 
 #[tokio::test]
-async fn consent_purge_drops_findings_alerts_and_lookups() {
+async fn switching_off_keeps_findings_until_retention() {
     let Some((db, _lock)) = db().await else {
         eprintln!("DATABASE_URL not set; skipping");
         return;
@@ -277,29 +277,47 @@ async fn consent_purge_drops_findings_alerts_and_lookups() {
         .await
         .unwrap();
 
-    let stats = purge::purge_derived(&db).await.unwrap();
-    assert!(stats.findings >= 1, "the wallet finding is deleted");
-    let left: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM reporter_findings WHERE account_id = $1")
+    // Switching off doesn't delete what was already found: the runner keeps it...
+    let frozen = purge::withdrawn_checks(&db, acc).await.unwrap();
+    assert!(frozen.contains(&"isk_with_unregistered"));
+    assert!(!frozen.contains(&"hostile_mail"), "mail is still shared");
+    let count = |db: PgPool| async move {
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM reporter_findings WHERE account_id = $1")
             .bind(acc)
             .fetch_one(&db)
             .await
-            .unwrap();
-    assert_eq!(left, 0);
-    let summary: i64 =
-        sqlx::query_scalar("SELECT COUNT(*) FROM reporter_summaries WHERE account_id = $1")
-            .bind(acc)
-            .fetch_one(&db)
-            .await
-            .unwrap();
-    assert_eq!(summary, 0);
+            .unwrap()
+    };
+    let config = super::Config::default();
+    purge::purge_expired(&db, &config).await.unwrap();
+    assert_eq!(count(db.clone()).await, 1, "kept while inside retention");
     let text: String =
         sqlx::query_scalar("SELECT text FROM reporter_alerts_sent WHERE account_id = $1")
             .bind(acc)
             .fetch_one(&db)
             .await
             .unwrap();
-    assert!(text.is_empty(), "alert sentences are blanked");
+    assert_eq!(text, "secret sentence", "alert text is kept with it");
+
+    // ...and retention removes it, with the rows that only described it.
+    sqlx::query(
+        "UPDATE reporter_findings SET last_seen = NOW() - make_interval(days => $2)
+         WHERE account_id = $1",
+    )
+    .bind(acc)
+    .bind(config.retention() as i32 + 1)
+    .execute(&db)
+    .await
+    .unwrap();
+    purge::purge_expired(&db, &config).await.unwrap();
+    assert_eq!(count(db.clone()).await, 0, "expired after retention");
+    let alerts: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM reporter_alerts_sent WHERE account_id = $1")
+            .bind(acc)
+            .fetch_one(&db)
+            .await
+            .unwrap();
+    assert_eq!(alerts, 0, "alert rows with nothing left to report go too");
     let lookups: i64 =
         sqlx::query_scalar("SELECT COUNT(*) FROM reporter_lookups WHERE character_id = $1")
             .bind(cid + 9)

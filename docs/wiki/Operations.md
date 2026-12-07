@@ -187,8 +187,9 @@ come from the proxy's address and they share one allowance.
 - **Restricting afterwards.** On **Characters**, each character has a switch per category
   (Identity & corporation roles is always on). Switching one off writes a `scope_restrictions`
   row (time, IP) and `consent.category_restricted` to the audit log; Nexus stops using those
-  scopes at once, deletes the stored rows, and deletes findings, the summary and alert text
-  built from that category. Leaders no longer see that data. It stays off on later sign-ins, even
+  scopes at once and deletes the stored rows. Background-check findings already built from that
+  category are kept as a record until retention expires them (see below). Leaders no longer see
+  the data itself. It stays off on later sign-ins, even
   though EVE's own grant still lists the scope (`esi_tokens.ccp_scopes`). Switching back on
   restores it straight away if EVE still grants it; otherwise the pilot signs in once more.
   Leaders see each member's switched-off categories in the member list of their home page.
@@ -200,8 +201,8 @@ come from the proxy's address and they share one allowance.
   counts and the 5 biggest places; for wallet: the balance only), one row per character and
   section in `character_snapshots`.
 - **Retention.** A section is deleted the moment its category is switched off, and at the next
-  sweep (within 5 minutes) after the token is lost or the scope disappears. Findings built from
-  that section are deleted with it. Deleting the account
+  sweep (within 5 minutes) after the token is lost or the scope disappears. Findings already
+  built from that section are kept until retention expires them. Deleting the account
   or character deletes all of it. A pilot who leaves stays readable only by leaders of the units
   their main is now in, because visibility follows the main; there is no time limit yet for data
   of pilots who have left but keep their token.
@@ -344,7 +345,7 @@ what to ask the pilot and what would clear it. The report is on the account page
 tab.
 
 - **Who can see a report:** superadmins, holders of `hr.audit.view`, and leaders of a page
-  the pilot is in who do not outrank that pilot. A non-superadmin cannot open a superadmin's
+  the pilot is in, unless the pilot holds a higher post than they do. A non-superadmin cannot open a superadmin's
   report. Never the pilot themself (the same 404 as a missing account). Each view is written
   to the audit log. Another account named in a report is hidden unless the viewer could open
   that report.
@@ -356,8 +357,9 @@ tab.
 - **Mail:** only who wrote to whom and when. Subjects and bodies are never read by the checks.
 - **Retention:** a finding from data the pilot still shares is kept for the days set under
   Thresholds (default 180, at most 365) after it was last seen, then deleted, along with
-  lookups and alert rows that nothing still cites. Switching a category off deletes that
-  category's findings immediately.
+  lookups and alert rows that nothing still cites. Switching a category off, or losing the
+  token, stops new checks on that data, but findings already made are kept as a record and
+  expire the same way, counted from when each was last seen.
 
 **Admin → Background Checks** (`reporter.manage`): run now; test; alerts for Medium items and
 new registrations; daily or weekly digest; the manual hostile and friendly lists (standings,

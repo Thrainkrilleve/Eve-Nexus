@@ -24,6 +24,7 @@ import { OidcClients } from "./pages/OidcClients";
 import { OidcConsent } from "./pages/OidcConsent";
 import { OidcLogout } from "./pages/OidcLogout";
 import { Security } from "./pages/Security";
+import { Privacy } from "./pages/Privacy";
 import { StepUpProvider } from "./components/StepUp";
 import { NAV_ITEMS, type NavItem } from "./nav";
 import { MeProvider, hasPermission, useMe } from "./lib/me";
@@ -91,6 +92,8 @@ export function App() {
       <BrowserRouter>
         <StepUpProvider>
           <Routes>
+            {/* Public: the sign-in screen links here, so it must open without a session. */}
+            <Route path="/privacy" element={<Privacy />} />
             <Route element={<AppShell />}>
               {NAV_ITEMS.map((item) => (
                 <Route

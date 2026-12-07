@@ -187,7 +187,7 @@ Tunnel page, and Nexus is online with HTTPS and no ports opened on your network.
 ## Keeping things safe
 
 - Nexus stores EVE logins encrypted, and only keeps what pilots agree to share.
-- Switching a category off deletes that data, and the background-check findings, summaries and alert text built from it. Findings from data a pilot still shares are kept for 180 days, and never more than a year.
+- Switching a category off deletes that data and stops new checks on it. Background-check findings already made are kept as a record for 180 days by default, and never more than a year.
 - Leaders see only their own members, and every look is logged.
 - Background checks write a short report on each member for leadership and HR. Pilots can't see their own, and mail is only checked for who wrote to whom.
 - Admins can be required to confirm dangerous changes with a passkey or authenticator app.

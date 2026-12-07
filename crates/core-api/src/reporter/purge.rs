@@ -1,12 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-//! Deletes findings built from data a pilot no longer shares.
+//! Retention for background-check findings.
 //!
-//! Switching a category off, or losing the token (revoked or transferred), removes the
-//! findings that category fed, the account-level findings rebuilt from them, and the summary.
-//! Alert sentences for that account are blanked (the dedup key stays, so a still-valid item
-//! is not posted again). Lookups no remaining finding cites are deleted.
+//! Switching a category off, or losing the token (revoked or transferred), stops Nexus reading
+//! that data and deletes the stored data itself (at once, or at the next sweep). Findings, the
+//! summary and alert text already built from it are kept as a record and expire with the normal
+//! retention window, counted from when the finding was last seen. While the source is withdrawn
+//! the runner must not treat those findings as stale: [`withdrawn_checks`] names them.
 //!
 //! Reviewer-authored HR decision notes are not derived from the pilot's data and are kept.
 
@@ -14,7 +15,7 @@ use super::Config;
 use sqlx::PgPool;
 use uuid::Uuid;
 
-/// (category, findings stored per character, findings stored on the account).
+/// (category, findings built from it per character, findings built from it on the account).
 const CATEGORIES: &[(&str, &[&str], &[&str])] = &[
     (
         "wallet",
@@ -39,6 +40,7 @@ const CATEGORIES: &[(&str, &[&str], &[&str])] = &[
     ("killmails", &["awox_kill", "hostile_fleet"], &[]),
 ];
 
+/// Account-level findings rebuilt from the findings in `DERIVED_FROM`.
 const DERIVED: &[&str] = &[
     "fresh_character",
     "shared_corp_history",
@@ -46,116 +48,46 @@ const DERIVED: &[&str] = &[
 ];
 const DERIVED_FROM: &[&str] = &["isk_with_unregistered", "contract_with_unregistered"];
 
-/// How many findings were removed.
-#[derive(Debug, Default)]
-pub struct PurgeStats {
-    pub findings: u64,
-    pub lookups: u64,
-}
-
-/// Drops findings whose source category is switched off or whose token is dead, then the
-/// rows that only existed to describe those findings.
-pub async fn purge_derived(db: &PgPool) -> Result<PurgeStats, sqlx::Error> {
-    let mut stats = PurgeStats::default();
-    let mut accounts: Vec<Uuid> = Vec::new();
-    for (category, per_character, account_level) in CATEGORIES {
-        if !per_character.is_empty() {
-            let gone = delete_matching(
-                db,
-                "DELETE FROM reporter_findings f
-                 WHERE f.character_id IS NOT NULL
-                   AND f.check_name = ANY($1)
-                   AND (
-                     EXISTS (SELECT 1 FROM scope_restrictions r
-                             WHERE r.character_id = f.character_id AND r.category = $2)
-                     OR EXISTS (SELECT 1 FROM esi_tokens t
-                                WHERE t.character_id = f.character_id
-                                  AND t.status IN ('revoked', 'owner_changed'))
-                   )
-                 RETURNING f.account_id",
-                per_character,
-                category,
-            )
-            .await?;
-            stats.findings += gone.len() as u64;
-            accounts.extend(gone);
-        }
-        if !account_level.is_empty() {
-            let gone = delete_matching(
-                db,
-                "DELETE FROM reporter_findings f
-                 WHERE f.character_id IS NULL
-                   AND f.check_name = ANY($1)
-                   AND EXISTS (
-                     SELECT 1 FROM characters c
-                     WHERE c.account_id = f.account_id
-                       AND (
-                         EXISTS (SELECT 1 FROM scope_restrictions r
-                                 WHERE r.character_id = c.character_id AND r.category = $2)
-                         OR EXISTS (SELECT 1 FROM esi_tokens t
-                                    WHERE t.character_id = c.character_id
-                                      AND t.status IN ('revoked', 'owner_changed'))
-                       )
-                   )
-                 RETURNING f.account_id",
-                account_level,
-                category,
-            )
-            .await?;
-            stats.findings += gone.len() as u64;
-            accounts.extend(gone);
-        }
-    }
-
-    let derived: Vec<Uuid> = sqlx::query_scalar(
-        "DELETE FROM reporter_findings f
-         WHERE f.check_name = ANY($1)
-           AND NOT EXISTS (
-             SELECT 1 FROM reporter_findings s
-             WHERE s.account_id = f.account_id AND s.check_name = ANY($2)
-           )
-         RETURNING f.account_id",
+/// Checks whose source the account no longer shares: a category switched off on one of its
+/// characters, or a revoked or transferred token. The runner keeps these findings instead of
+/// deleting them as stale; retention removes them later.
+pub async fn withdrawn_checks(
+    db: &PgPool,
+    account: Uuid,
+) -> Result<Vec<&'static str>, sqlx::Error> {
+    let withdrawn: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT r.category FROM scope_restrictions r
+         JOIN characters c ON c.character_id = r.character_id
+         WHERE c.account_id = $1",
     )
-    .bind(DERIVED)
-    .bind(DERIVED_FROM)
+    .bind(account)
     .fetch_all(db)
     .await?;
-    stats.findings += derived.len() as u64;
-    accounts.extend(derived);
-    accounts.sort();
-    accounts.dedup();
-
-    if !accounts.is_empty() {
-        sqlx::query("DELETE FROM reporter_summaries WHERE account_id = ANY($1)")
-            .bind(&accounts)
-            .execute(db)
-            .await?;
-        // Keep the dedup key so a still-valid item is not posted a second time, but the
-        // sentence was built from data the pilot withdrew.
-        sqlx::query("UPDATE reporter_alerts_sent SET text = '' WHERE account_id = ANY($1)")
-            .bind(&accounts)
-            .execute(db)
-            .await?;
-        sqlx::query("UPDATE reporter_items_seen SET text = '' WHERE account_id = ANY($1)")
-            .bind(&accounts)
-            .execute(db)
-            .await?;
-    }
-    stats.lookups += purge_orphan_lookups(db).await?;
-    Ok(stats)
+    let token_lost: bool = sqlx::query_scalar(
+        "SELECT EXISTS (SELECT 1 FROM esi_tokens t
+                        JOIN characters c ON c.character_id = t.character_id
+                        WHERE c.account_id = $1 AND t.status IN ('revoked', 'owner_changed'))",
+    )
+    .bind(account)
+    .fetch_one(db)
+    .await?;
+    Ok(frozen(&withdrawn, token_lost))
 }
 
-async fn delete_matching(
-    db: &PgPool,
-    sql: &'static str,
-    checks: &[&str],
-    category: &str,
-) -> Result<Vec<Uuid>, sqlx::Error> {
-    sqlx::query_scalar(sql)
-        .bind(checks)
-        .bind(category)
-        .fetch_all(db)
-        .await
+fn frozen(withdrawn: &[String], token_lost: bool) -> Vec<&'static str> {
+    let mut out: Vec<&'static str> = Vec::new();
+    for (category, per_character, account_level) in CATEGORIES {
+        if token_lost || withdrawn.iter().any(|w| w == category) {
+            out.extend_from_slice(per_character);
+            out.extend_from_slice(account_level);
+        }
+    }
+    if out.iter().any(|c| DERIVED_FROM.contains(c)) {
+        out.extend_from_slice(DERIVED);
+    }
+    out.sort_unstable();
+    out.dedup();
+    out
 }
 
 /// Lookups for counterparties no finding still mentions, and alert rows for accounts with
@@ -200,4 +132,23 @@ pub async fn purge_expired(db: &PgPool, config: &Config) -> Result<u64, sqlx::Er
     .rows_affected();
     purge_orphans(db).await?;
     Ok(removed)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::frozen;
+
+    #[test]
+    fn withdrawn_sources_freeze_their_checks() {
+        assert!(frozen(&[], false).is_empty());
+        let wallet = frozen(&["wallet".into()], false);
+        assert!(wallet.contains(&"isk_with_unregistered"));
+        assert!(wallet.contains(&"fresh_character"), "derived checks follow");
+        assert!(!wallet.contains(&"hostile_mail"));
+        let contacts = frozen(&["contacts".into()], false);
+        assert!(contacts.contains(&"hostile_standings"));
+        assert!(!contacts.contains(&"fresh_character"));
+        let lost = frozen(&[], true);
+        assert!(lost.contains(&"hostile_mail") && lost.contains(&"awox_kill"));
+    }
 }

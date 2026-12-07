@@ -363,8 +363,8 @@ struct VettingNotice {
 
 const VETTING: VettingNotice = VettingNotice {
     label: "Background checks",
-    description: "Leadership and HR review the data you share for hostile ties, undisclosed alts and similar patterns. You are not shown your own report. Switching a category off deletes that data and the findings, summaries and alert text built from it.",
-    who: "Superadmins, HR, and leaders of your unit who do not outrank you",
+    description: "Leadership and HR review the data you share for hostile ties, undisclosed alts and similar patterns. You are not shown your own report. Switching a category off stops new checks on it and deletes that data; reports already made from it are kept as a record until they expire (at most a year).",
+    who: "Superadmins, HR, and your unit's leaders, unless you hold a higher post than they do",
 };
 
 #[derive(Serialize)]
@@ -380,6 +380,8 @@ struct Disclosure {
     requests_only_public_data: bool,
     /// Not an ESI scope: what the background checks do with data the pilot shares.
     vetting: VettingNotice,
+    /// How long background-check findings are kept after they were last seen (Thresholds).
+    report_retention_days: i64,
 }
 
 #[derive(Deserialize)]
@@ -411,6 +413,10 @@ async fn disclosure(
             .fetch_optional(db)
             .await
             .map_err(db_error)?;
+    let report_retention_days = crate::reporter::load_config(db)
+        .await
+        .map_err(db_error)?
+        .retention();
     let mut headers = HeaderMap::new();
     if hr
         && let Ok(value) =
@@ -426,6 +432,7 @@ async fn disclosure(
             categories,
             requests_only_public_data: !hr && matches!(choice, ScopeChoice::Unset),
             vetting: VETTING,
+            report_retention_days,
         }),
     ))
 }
@@ -625,12 +632,6 @@ async fn set_category(
     )
     .await?;
     tx.commit().await.map_err(db_error)?;
-
-    if !input.enabled {
-        // Findings and alert text built from this category go now, not after retention.
-        let _ = crate::reporter::purge::purge_derived(&state.db).await;
-        crate::reporter::api::refresh_summary(&state, account.account_id).await;
-    }
 
     // Drop the cached access token, then re-check the State (a State may require the scopes).
     state.token_cache.forget(character_id);
