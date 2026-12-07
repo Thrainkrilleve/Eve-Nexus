@@ -52,6 +52,28 @@ healthy, then creates its tables. `docker compose logs -f nexus` should end with
 "EVE Nexus core-api listening". Continue with [step 6](#6-sign-in-and-make-yourself-superadmin),
 using `docker compose exec postgres psql -U nexus_owner -d nexus` for the SQL.
 
+## Verifying a release
+
+Each release publishes a container image to `ghcr.io/thrainkrilleve/eve-nexus`, tagged with the
+version (for example `v0.1.0`). The release workflow signs the image with
+[cosign](https://docs.sigstore.dev/) using GitHub's OIDC identity, so there is no key to
+download: the signature proves the image was built by this repository's release workflow from
+a `v*` tag. Check it before you run it:
+
+```bash
+cosign verify ghcr.io/thrainkrilleve/eve-nexus:v0.1.0 \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+  --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Eve-Nexus/\.github/workflows/release\.yml@refs/tags/v'
+```
+
+A good result lists the signature and says the claims were validated. Any error means the image
+was not built by the release workflow: don't run it. Each image also carries an SBOM and a build
+provenance attestation (`docker buildx imagetools inspect <image> --format '{{ json .Provenance }}'`).
+
+Use the image by digest (`ghcr.io/thrainkrilleve/eve-nexus@sha256:…`, shown in the release
+notes) so the image you checked is the one you run. Release tags are protected and can't be
+moved or deleted.
+
 ---
 
 ## 1. Register an EVE application
