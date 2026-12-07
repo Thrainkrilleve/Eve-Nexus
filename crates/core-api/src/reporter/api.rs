@@ -600,7 +600,6 @@ async fn blacklist_account(
     for character_id in character_ids {
         state.token_cache.forget(character_id);
     }
-    let _ = super::purge::purge_derived(&state.db).await;
     // Back to the default State; Discord roles follow.
     state_engine::evaluate_account_state(&state.db, id, ip)
         .await

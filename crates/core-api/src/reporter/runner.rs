@@ -137,6 +137,9 @@ pub async fn run_account(
     let (c, u) = save_findings(db, &findings).await?;
     created += c;
     updated += u;
+    // Findings from data the pilot no longer shares can't be re-produced; keep them until
+    // retention instead of deleting them as stale.
+    let frozen = super::purge::withdrawn_checks(db, account).await?;
     let mut tx = db.begin().await?;
     for (check, subject) in checks::superseded(&findings) {
         sqlx::query(
@@ -153,21 +156,23 @@ pub async fn run_account(
     let keys: Vec<&str> = findings.iter().map(|f| f.dedup_key.as_str()).collect();
     sqlx::query(
         "DELETE FROM reporter_findings WHERE account_id = $1 AND check_name = ANY($2)
-         AND status = 'new' AND NOT (dedup_key = ANY($3))",
+         AND status = 'new' AND NOT (dedup_key = ANY($3)) AND NOT (check_name = ANY($4))",
     )
     .bind(account)
     .bind(checks::CURRENT_ONLY)
     .bind(&keys)
+    .bind(&frozen)
     .execute(&mut *tx)
     .await?;
     // A single-character watched contact is current state too.
     sqlx::query(
         "DELETE FROM reporter_findings WHERE account_id = $1
          AND check_name IN ('shared_watched_contact', 'watched_contact_single')
-         AND status = 'new' AND NOT (dedup_key = ANY($2))",
+         AND status = 'new' AND NOT (dedup_key = ANY($2)) AND NOT (check_name = ANY($3))",
     )
     .bind(account)
     .bind(&keys)
+    .bind(&frozen)
     .execute(&mut *tx)
     .await?;
     tx.commit().await?;
@@ -347,10 +352,6 @@ async fn run_locked(state: &AppState, force: bool) -> Result<Value, String> {
         return Ok(json!({ "skipped": "not due" }));
     }
     let started = Utc::now();
-    // Findings built from a category the pilot has since switched off, or from a dead token.
-    if let Err(e) = super::purge::purge_derived(&state.db).await {
-        tracing::warn!(error = %e, "Reporter: purge of withdrawn data failed");
-    }
     let lists = lists::build(&state.db, &config).await.map_err(err)?;
     let list_changes = apply_list_changes(&state.db, &mut config, &lists)
         .await

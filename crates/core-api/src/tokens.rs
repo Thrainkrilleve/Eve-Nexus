@@ -242,7 +242,6 @@ async fn refresh(
                 .await
                 .map_err(db)?;
             tx.commit().await.map_err(db)?;
-            let _ = crate::reporter::purge::purge_derived(&state.db).await;
             return Err(RefreshError::Revoked(reason));
         }
     };
@@ -266,7 +265,6 @@ async fn refresh(
                     .await
                     .map_err(db)?;
                 tx.commit().await.map_err(db)?;
-                let _ = crate::reporter::purge::purge_derived(&state.db).await;
                 return Err(failure);
             }
             RefreshError::Transient(reason) => {
@@ -306,7 +304,6 @@ async fn refresh(
         .await
         .map_err(db)?;
         tx.commit().await.map_err(db)?;
-        let _ = crate::reporter::purge::purge_derived(&state.db).await;
         return Err(RefreshError::OwnerChanged);
     }
 

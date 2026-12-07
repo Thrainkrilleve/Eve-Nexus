@@ -21,6 +21,7 @@ export interface DisclosureInfo {
   categories: ScopeCategory[];
   requests_only_public_data: boolean;
   vetting: { label: string; description: string; who: string };
+  report_retention_days: number;
 }
 
 export function useDisclosure(hrApply = false) {
@@ -111,7 +112,11 @@ export function Disclosure({
         <footer className="space-y-3 border-t border-line px-6 py-4">
           <p className="text-xs text-slate-400">
             You can switch any of these off later on <strong className="text-slate-200">Characters</strong>, per character, and Nexus stops using it at once.
-            Your agreement is recorded with the time and your IP address (policy v{info?.policy_version ?? "…"}).
+            Your agreement is recorded with the time and your IP address, under our{" "}
+            <a href="/privacy" target="_blank" rel="noopener" className="text-accent hover:underline">
+              privacy policy (version {info?.policy_version ?? "…"})
+            </a>
+            .
           </p>
           {info && <input type="hidden" name="policy_version" value={info.policy_version} />}
           {link && <input type="hidden" name="link" value="1" />}
