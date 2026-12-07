@@ -165,6 +165,7 @@ jobs:
           PUBLIC_URL: "http://localhost:8080"
           BIND_ADDR: "127.0.0.1:8080"
           EVE_CLIENT_ID: "api-scan-not-a-real-client"
+          EVE_CLIENT_SECRET: "api-scan-not-a-real-secret" # gitleaks:allow (not a real secret)
           RUST_LOG: "core_api=info,tower_http=warn"
         run: |
           set -euo pipefail

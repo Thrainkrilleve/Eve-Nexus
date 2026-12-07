@@ -3,6 +3,20 @@
 
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- `EVE_CLIENT_SECRET` and `PUBLIC_URL` are now required. Sovrel and Docker Compose stop at
+  startup and name the missing setting.
+- The app's logo and name read "S" and "SOVREL" (they still said "N" and "EVE SOVREL").
+
+### Docs
+
+- Wider pages and roomier tables on the docs site.
+- Getting Help links GitHub issues, and the security policy for vulnerabilities.
+- New screenshots.
+
 ## v0.2.0 (2026-12-07)
 
 ### Upgrading from v0.1.0

@@ -203,7 +203,6 @@ async fn async_main(
     client_ip::warn_shared_unknown_bucket();
     tracing::info!(
         client_id = %config.eve_client_id,
-        client_secret = if config.eve_client_secret.is_some() { "set" } else { "not set (PKCE only)" },
         "EVE SSO configured"
     );
     let vault = Arc::new(TokenVault::from_env_str(&config.vault_master_keys)?);
