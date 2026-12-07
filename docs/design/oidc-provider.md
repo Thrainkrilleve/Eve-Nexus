@@ -60,7 +60,7 @@ from before that request, or one older than `max_age`, is `login_required`. `max
 means this request itself must include a new EVE login; it is not a zero-second window,
 which would also reject the login that just completed. `prompt=none` never shows a screen:
 `login_required` when a sign-in is needed, `consent_required` when consent is. There is no
-token introspection endpoint; that belongs with the later read API.
+token introspection endpoint; an app checks a token by calling the [read API](read-api.md).
 
 ## Who may sign in
 
@@ -130,6 +130,7 @@ character's name and is released only with the `profile` scope. ID tokens also c
 | `profile` | `name`, `preferred_username`, main character id, corporation id and name, alliance id and name |
 | `groups` | `groups` (group slugs) and `state` (State slug) |
 | `eve` | one `eve` object with the same character, corporation, and alliance |
+| `characters` | no claims; lets the app read every character on the account (alts included) from the [read API](read-api.md) |
 | `offline_access` | no extra claims; asks for a refresh token |
 
 Nothing else is released. The superadmin flag is not a claim.
@@ -147,12 +148,12 @@ Nothing else is released. The superadmin flag is not a claim.
    also re-checks on refresh.
 6. The pilot revokes the app on Connected Services, which deletes consent and live tokens.
 
-A separate read API for add-ons (characters, groups, and so on, called with this access
-token) is not part of this provider. See the roadmap.
+To read more than the claims, call the [read API](read-api.md) (`/ext/v1`) with the same
+access token.
 
 ## Deliberately left out
 
 Implicit, hybrid, password, and client-credentials grants. Dynamic registration. Request
 objects, pushed authorization requests, and device-code flow. JWT access tokens (opaque
-tokens so revocation is immediate). Token introspection is left for the read API. Wildcard
-redirects. A plugin runtime inside the Nexus process. The read API above.
+tokens so revocation is immediate). Token introspection (apps call the read API instead). Wildcard
+redirects. A plugin runtime inside the Nexus process.

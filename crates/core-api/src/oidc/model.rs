@@ -52,6 +52,11 @@ pub const SCOPES: &[ScopeInfo] = &[
         description: "The same character, corporation and alliance, in one block.",
     },
     ScopeInfo {
+        scope: "characters",
+        label: "Linked characters",
+        description: "Every character on your account, including alts, with their corporations and alliances.",
+    },
+    ScopeInfo {
         scope: "offline_access",
         label: "Stay signed in",
         description: "The app can renew your sign-in until you revoke it on Connected Services.",
@@ -198,6 +203,14 @@ impl OAuthError {
         Self::new(StatusCode::BAD_REQUEST, "invalid_scope", description)
     }
 
+    /// RFC 6750: the token is valid but lacks the scope the request needs.
+    pub const fn insufficient_scope(description: &'static str) -> Self {
+        Self {
+            bearer: true,
+            ..Self::new(StatusCode::FORBIDDEN, "insufficient_scope", description)
+        }
+    }
+
     pub const fn invalid_token(description: &'static str) -> Self {
         Self {
             bearer: true,
@@ -246,10 +259,10 @@ impl IntoResponse for OAuthError {
                 .insert(header::RETRY_AFTER, HeaderValue::from_static("1"));
         }
         if self.bearer {
-            res.headers_mut().insert(
-                header::WWW_AUTHENTICATE,
-                HeaderValue::from_static("Bearer error=\"invalid_token\""),
-            );
+            // `error` is always one of the static codes above, so the value is valid.
+            if let Ok(v) = HeaderValue::from_str(&format!("Bearer error=\"{}\"", self.error)) {
+                res.headers_mut().insert(header::WWW_AUTHENTICATE, v);
+            }
         } else if self.status == StatusCode::UNAUTHORIZED {
             res.headers_mut().insert(
                 header::WWW_AUTHENTICATE,

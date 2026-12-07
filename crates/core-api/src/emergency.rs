@@ -934,6 +934,7 @@ pub fn open_during_maintenance(path: &str) -> bool {
         || path.starts_with("/sso/")
         || !(path.starts_with("/api/")
             || path.starts_with("/oauth/")
+            || path.starts_with("/ext/")
             || path.starts_with("/discord/")
             || path.starts_with("/.well-known/"))
 }

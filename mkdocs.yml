@@ -77,6 +77,7 @@ nav:
       - Coalition structure: design/coalition-structure.md
       - Character and user management: design/character-and-user-management.md
       - OIDC provider: design/oidc-provider.md
+      - Read API: design/read-api.md
       - Admin MFA: design/admin-mfa.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md

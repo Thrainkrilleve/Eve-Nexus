@@ -7,6 +7,7 @@ mod crypto;
 pub use crypto::reseal_signing_keys;
 mod model;
 mod protocol;
+mod read_api;
 mod registry;
 
 #[cfg(test)]
@@ -57,6 +58,15 @@ pub fn public_router() -> Router<AppState> {
         .layer(axum::middleware::from_fn(cors_headers))
 }
 
+/// The bearer read API for outside apps (`docs/design/read-api.md`).
+pub fn read_router() -> Router<AppState> {
+    Router::new()
+        .route("/ext/v1/me", get(read_api::me))
+        .route("/ext/v1/me/groups", get(read_api::my_groups))
+        .route("/ext/v1/me/characters", get(read_api::my_characters))
+        .layer(axum::middleware::from_fn(cors_headers))
+}
+
 pub fn limited_router() -> Router<AppState> {
     Router::new()
         .route("/oauth/authorize", get(authorize))
@@ -85,7 +95,7 @@ fn discovery_document(issuer: &str) -> serde_json::Value {
         "grant_types_supported": ["authorization_code", "refresh_token"],
         "subject_types_supported": ["public"],
         "id_token_signing_alg_values_supported": ["ES256"],
-        "scopes_supported": ["openid", "profile", "groups", "eve", "offline_access"],
+        "scopes_supported": ["openid", "profile", "groups", "eve", "characters", "offline_access"],
         "token_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
         "revocation_endpoint_auth_methods_supported": ["client_secret_basic", "client_secret_post", "none"],
         "code_challenge_methods_supported": ["S256"],
