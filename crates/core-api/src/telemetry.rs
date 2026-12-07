@@ -30,9 +30,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 use uuid::Uuid;
 
-/// The project's receiver, used when TELEMETRY_URL is unset. `None` until it is deployed:
-/// telemetry then can't be turned on unless the install sets TELEMETRY_URL.
-pub const DEFAULT_RECEIVER: Option<&str> = None;
+/// The project's receiver (`telemetry/worker/`), used when TELEMETRY_URL is unset.
+pub const DEFAULT_RECEIVER: Option<&str> = Some("https://telemetry.thrainkrill.space/v1/report");
 
 const ENABLED_KEY: &str = "telemetry.enabled";
 const INSTALL_ID_KEY: &str = "telemetry.install_id";
@@ -336,8 +335,7 @@ mod tests {
     }
 
     #[test]
-    fn no_receiver_is_built_in_yet() {
-        // When the project's receiver is deployed, this must become an https:// URL.
-        assert!(DEFAULT_RECEIVER.is_none_or(|u| u.starts_with("https://")));
+    fn built_in_receiver_is_https() {
+        assert!(DEFAULT_RECEIVER.is_some_and(|u| u.starts_with("https://")));
     }
 }
