@@ -28,7 +28,8 @@ In `.env`, set at least:
 
 | Setting | Value |
 |---|---|
-| `POSTGRES_PASSWORD` | A long random password, letters and digits only |
+| `POSTGRES_PASSWORD` | A long random password, letters and digits only. The schema owner. |
+| `POSTGRES_APP_PASSWORD` | A different long random password, letters and digits only. The role Nexus runs as. Compose won't start without it. |
 | `VAULT_MASTER_KEYS` | `1:` followed by 64 hex characters (see [step 4](#4-create-the-configuration)). **Back it up.** |
 | `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET` | From step 1 |
 | `PUBLIC_URL` | The address pilots use, for example `https://auth.example.com` |
@@ -47,6 +48,7 @@ docker compose --profile caddy up -d     # Caddy gets a certificate for NEXUS_DO
   The image already contains `cloudflared`.
 
 The first `up` builds the image from source (about 10 minutes; later builds reuse the cache).
+To skip the build, use the signed release image instead (see [Verifying a release](#verifying-a-release)).
 Nexus waits for PostgreSQL to report
 healthy, then creates its tables. `docker compose logs -f nexus` should end with
 "EVE Nexus core-api listening". Continue with [step 6](#6-sign-in-and-make-yourself-superadmin),
@@ -220,7 +222,7 @@ If it stops with an error instead, look it up in [Troubleshooting](Troubleshooti
    database:
 
 ```bash
-docker exec -it nexus-pg psql -U nexus -d nexus -c \
+docker exec -it nexus-pg psql -U nexus_owner -d nexus -c \
  "WITH promoted AS (
     UPDATE accounts SET is_superadmin = TRUE
     WHERE id = (
@@ -236,8 +238,9 @@ docker exec -it nexus-pg psql -U nexus -d nexus -c \
 
 The output should say `INSERT 0 1`. Refresh the page and the **Admin** section appears in the menu.
 Only do this for people who should have full control. A superadmin bypasses every permission check.
-The `is_main` match means a renamed alt is not enough. A second factor for this grant is the
-admin MFA follow-up (`docs/design/admin-mfa.md`).
+The `is_main` match means a renamed alt is not enough. Then open **Security** and add a passkey
+or security key: granting superadmin to anyone else from the web asks for it
+([Admin MFA](../design/admin-mfa.md)).
 
 ## 7. Put it behind HTTPS
 

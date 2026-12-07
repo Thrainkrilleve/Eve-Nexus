@@ -68,8 +68,8 @@ it needs when a pilot first uses it, instead of one large request up front.
 ### UI redesign (not generic)
 Replace the current "dark dashboard" look with a distinct visual identity.
 - [x] Round 1 (six themed directions): rejected as too gimmicky and still generic
-- [x] Round 2, five modern-app directions with dark/light toggle: [docs/design/redesign-concepts.md](design/redesign-concepts.md). Also rejected: "looks AI generated"
-- [x] Options brief (real CCP art, living map, alliance theming, motion, identity): [docs/design/visual-direction-options.md](design/visual-direction-options.md)
+- [x] Round 2, five modern-app directions with dark/light toggle. Also rejected: "looks AI generated"
+- [x] Options brief (real CCP art, living map, alliance theming, motion, identity)
 - [x] Slice 1 (pilot as hero, ship renders, accent from the corp / alliance logo, motion), built behind a flag and judged with live data
 - [x] **Adopted** as the look for every screen; the flag and the old home screen are gone
 - [x] Design tokens (colour, type, motion) in `web/src/index.css`: use `bg-surface`, `border-line`, `text-accent`, `bg-accent/12`, never hex values
