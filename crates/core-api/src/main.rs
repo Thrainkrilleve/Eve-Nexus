@@ -549,7 +549,12 @@ async fn serve_spa(uri: Uri) -> Response {
     let path = uri.path().trim_start_matches('/');
 
     // Never fall back to index.html for unknown API/auth routes
-    if path.starts_with("api/") || path.starts_with("sso/") || path.starts_with("oauth2/") {
+    if path.starts_with("api/")
+        || path.starts_with("sso/")
+        || path.starts_with("oauth2/")
+        || path == "ext"
+        || path.starts_with("ext/")
+    {
         return (StatusCode::NOT_FOUND, "Endpoint not found").into_response();
     }
 
@@ -724,7 +729,9 @@ mod tests {
 
     #[tokio::test]
     async fn api_paths_never_fall_back() {
-        let res = serve_spa("/api/v1/nope".parse().unwrap()).await;
-        assert_eq!(res.status(), StatusCode::NOT_FOUND);
+        for path in ["/api/v1/nope", "/ext", "/ext/v1/users"] {
+            let res = serve_spa(path.parse().unwrap()).await;
+            assert_eq!(res.status(), StatusCode::NOT_FOUND, "{path}");
+        }
     }
 }

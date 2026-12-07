@@ -1263,3 +1263,51 @@ async fn read_api_scopes_and_revocation() {
         .await
         .unwrap();
 }
+
+/// Unknown read API paths answer a JSON 404 with no-store and CORS, whatever the method;
+/// known paths with the wrong method stay 405.
+#[tokio::test]
+async fn read_api_unknown_paths_are_json_404() {
+    use axum::body::{Body, to_bytes};
+    use axum::http::{Request, StatusCode, header};
+    use tower::ServiceExt;
+
+    let Some((db, _lock, vault)) = connect().await else {
+        eprintln!("DATABASE_URL not set; skipping");
+        return;
+    };
+    let state = crate::emergency::tests::test_state(db, vault, "http://127.0.0.1:9".into()).await;
+    let app = super::read_router().with_state(state);
+    let send = |method: &'static str, path: &'static str| {
+        let app = app.clone();
+        async move {
+            app.oneshot(
+                Request::builder()
+                    .method(method)
+                    .uri(path)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap()
+        }
+    };
+    for (method, path) in [
+        ("GET", "/ext"),
+        ("GET", "/ext/"),
+        ("GET", "/ext/v1/users"),
+        ("GET", "/ext/v1/me/wallet"),
+        ("GET", "/ext/v1/me/%2e%2e/admin/users"),
+        ("POST", "/ext/v2/me"),
+    ] {
+        let res = send(method, path).await;
+        assert_eq!(res.status(), StatusCode::NOT_FOUND, "{method} {path}");
+        assert_eq!(res.headers()[header::CACHE_CONTROL], "no-store");
+        assert_eq!(res.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN], "*");
+        let body = to_bytes(res.into_body(), 1 << 16).await.unwrap();
+        let json: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        assert_eq!(json["error"], "not_found", "{method} {path}");
+    }
+    let res = send("POST", "/ext/v1/me").await;
+    assert_eq!(res.status(), StatusCode::METHOD_NOT_ALLOWED);
+}
