@@ -40,7 +40,7 @@ services:
 
   nexus:
     build: .
-    image: eve-nexus:0.1.0
+    image: eve-nexus:0.2.0
     restart: unless-stopped
     depends_on:
       postgres:
@@ -92,7 +92,7 @@ services:
     build:
       context: .
       dockerfile: docker/cloudflared/Dockerfile
-    image: eve-nexus-cloudflared:0.1.0
+    image: eve-nexus-cloudflared:0.2.0
     restart: unless-stopped
     depends_on:
       - nexus

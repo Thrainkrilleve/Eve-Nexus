@@ -4,13 +4,12 @@ Working roadmap for the repository.
 
 ## Where things stand (2026-12-07)
 
-- **Released:** [v0.1.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/tag/v0.1.0), a
-  signed container image with an SBOM and build provenance.
-- **Built since:** the read API for outside apps (v1), opt-in telemetry with a working default
-  receiver, and the project documents (governance, code of conduct, architecture, assurance
-  case).
+- **Released:** [v0.2.0](https://github.com/Thrainkrilleve/Eve-Nexus/releases/tag/v0.2.0): the
+  read API for outside apps (v1), a privacy policy page, background-check reports kept until
+  retention, MFA fixes and a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Eve-Nexus/blob/main/CHANGELOG.md).
+  Each release is a signed container image with an SBOM and build provenance.
 - **Now:** proving the add-on path end to end: an outside test app signs in with Nexus and
-  reads the read API. Then v0.1.1 (below).
+  reads the read API. Then v0.2.1 (below).
 - **Next in the build order:** the scope model change, then Phase 4 operations.
 
 ## Releases and project health
@@ -18,7 +17,8 @@ Working roadmap for the repository.
 | Item | Status |
 |---|---|
 | v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
-| v0.1.1: install and operations fixes (first-run settings, backup commands, `TELEMETRY_URL` in Compose), a faster multi-arch release build, and the read API and telemetry receiver in a release | Next |
+| v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
+| v0.2.1: install and operations fixes (first-run settings, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | Next |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |

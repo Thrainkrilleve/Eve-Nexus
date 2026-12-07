@@ -33,7 +33,7 @@ data export (SDE) and the image server. Discord and a Cloudflare Tunnel are opti
 
 ## Current status
 
-The first release, **v0.1.0**, is out. What works today: sign-in with EVE Online and alt
+The current release is **v0.2.0** ([changelog](https://github.com/Thrainkrilleve/Eve-Nexus/blob/main/CHANGELOG.md)). What works today: sign-in with EVE Online and alt
 linking; States, groups and access rules; Discord roles and nicknames; the character and member
 pages for leaders; background checks for leadership and HR; Nexus as the login for your other
 apps (OIDC) and the read API; admin MFA with passkeys and authenticator apps; the emergency
