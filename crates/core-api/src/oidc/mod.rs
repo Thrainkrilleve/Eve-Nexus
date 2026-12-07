@@ -22,7 +22,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     middleware::Next,
     response::{IntoResponse, Redirect, Response},
-    routing::{get, post},
+    routing::{any, get, post},
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, PrivateCookieJar, SameSite};
 use serde::Deserialize;
@@ -64,7 +64,21 @@ pub fn read_router() -> Router<AppState> {
         .route("/ext/v1/me", get(read_api::me))
         .route("/ext/v1/me/groups", get(read_api::my_groups))
         .route("/ext/v1/me/characters", get(read_api::my_characters))
+        // Anything else under /ext is a JSON 404, never the web app's index.html with a 200:
+        // an add-on probing for an endpoint must not mistake the SPA for an answer.
+        .route("/ext", any(read_api_not_found))
+        .route("/ext/", any(read_api_not_found))
+        .route("/ext/{*rest}", any(read_api_not_found))
         .layer(axum::middleware::from_fn(cors_headers))
+}
+
+async fn read_api_not_found() -> Response {
+    model::OAuthError::new(
+        StatusCode::NOT_FOUND,
+        "not_found",
+        "No such read API endpoint",
+    )
+    .into_response()
 }
 
 pub fn limited_router() -> Router<AppState> {
