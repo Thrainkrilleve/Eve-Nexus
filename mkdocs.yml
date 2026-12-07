@@ -81,8 +81,6 @@ nav:
       - Admin MFA: design/admin-mfa.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
-      - Redesign concepts: design/redesign-concepts.md
-      - Visual direction: design/visual-direction-options.md
   - Decisions:
       - "0001: Multi-tenancy": decisions/0001-multi-tenancy.md
   - Roadmap: ROADMAP.md

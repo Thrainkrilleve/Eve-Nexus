@@ -3,7 +3,7 @@
 Status: part 1 built (December 2026): passkeys, security keys and an authenticator app on EVE
 accounts, step-up on the list below, and the `admin_mfa_required` switch (`crates/core-api/src/mfa.rs`,
 migration 0031). Part 2, the local install account with its password, recovery codes and
-`core-api admin init`, is not built yet. A security review found that admin and superadmin
+`core-api admin init`, is still planned. A security review found that admin and superadmin
 actions rested on a single EVE login; this is the fix.
 
 Part 1 differs from the text below in small ways:

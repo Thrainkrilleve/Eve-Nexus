@@ -48,8 +48,8 @@ Tests that need PostgreSQL are skipped unless `DATABASE_URL` is set. Point it at
 `background_jobs`. `SDE_LIVE=1` also runs a live import of CCP's current SDE.
 
 ```powershell
-docker run -d --name nexus-pg -e POSTGRES_USER=nexus -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=nexus -p 127.0.0.1:55432:5432 postgres:17-alpine
-$env:DATABASE_URL = "postgres://nexus:devpass@127.0.0.1:55432/nexus"
+docker run -d --name nexus-pg -e POSTGRES_USER=nexus_owner -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=nexus -p 127.0.0.1:55432:5432 postgres:17-alpine
+$env:DATABASE_URL = "postgres://nexus_owner:devpass@127.0.0.1:55432/nexus"
 cargo test --workspace
 ```
 

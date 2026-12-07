@@ -3,19 +3,52 @@
 
 # EVE Nexus
 
-EVE Nexus is a self-hosted sign-in and member management server for EVE Online alliances and
-corporations. Pilots sign in with EVE Online; admins decide who can see what.
+One place to run your EVE Online corporation, alliance or coalition. Pilots sign in with EVE
+Online; leaders see their members; admins set up who gets in and what they can do from clear
+pages. You run it yourself, on any machine with Docker. It's free and open source.
 
 ![The Nexus home page](screenshots/home-page.png)
 
+## What you get
+
+**For pilots**
+
+- Sign in with EVE Online. Nexus never sees your EVE password.
+- Link your alts and see them in one place, with data pulled in automatically.
+- You choose what you share, per character, and can switch anything off at any time.
+
+**For leaders**
+
+- See who's in your corporation or alliance, and who hasn't set up properly.
+- See what your members can fly, what they own and where their ISK goes.
+- Leaders only see their own members, and every look is recorded.
+
+**For admins**
+
+- Set up who gets in, what they can do, groups, Discord roles and connected apps from clear
+  pages, not an admin panel.
+- Discord roles and nicknames update by themselves. Someone who leaves loses access
+  automatically.
+- Your other tools (wikis, fleet trackers) can use Nexus as their login, and read a pilot's
+  characters and groups through the [read API](design/read-api.md).
+
+**Built to be safe**
+
+- EVE logins are stored encrypted.
+- Admin powers can need a second step: a passkey, security key or authenticator app.
+- An emergency stop locks everything down if something goes wrong.
+- Releases are signed. See the [threat model](security/threat-model.md).
+
 ## Where to start
 
-| I am… | Read |
+| I want to… | Read |
 |---|---|
-| Installing or running Nexus | [Running Nexus](wiki/Home.md) |
-| Checking how Nexus protects data | [Threat model](security/threat-model.md) |
-| Curious how a feature was designed | [Design notes](design/coalition-structure.md) |
-| Wondering what's coming next | [Roadmap](ROADMAP.md) |
+| Install Nexus | [Installation](wiki/Installation.md) (check the [Requirements](wiki/Requirements.md) first) |
+| Run, upgrade or back up Nexus | [Operations](wiki/Operations.md) |
+| Fix something | [Troubleshooting](wiki/Troubleshooting.md), then [Getting help](wiki/Getting-Help.md) |
+| Connect another app to Nexus | [OIDC provider](design/oidc-provider.md) and [Read API](design/read-api.md) |
+| Check how Nexus protects data | [Threat model](security/threat-model.md) |
+| See what's coming next | [Roadmap](ROADMAP.md) |
 
-The source code is on [GitHub](https://github.com/Thrainkrilleve/Eve-Nexus). Nexus is licensed
-under the GNU Affero General Public License v3.0.
+The source code and releases are on [GitHub](https://github.com/Thrainkrilleve/Eve-Nexus).
+Nexus is licensed under the GNU Affero General Public License v3.0.

@@ -63,17 +63,20 @@ Two things must be backed up, and **separately**:
 A database backup without the vault key can't decrypt stored tokens. Keeping them apart means a
 stolen backup alone is useless to an attacker.
 
-**Back up (Docker):**
+**Back up (Docker Compose):**
 
 ```bash
-docker exec nexus-pg pg_dump -U nexus -Fc nexus > nexus-$(date +%F).dump
+docker compose exec -T postgres pg_dump -U nexus_owner -Fc nexus > nexus-$(date +%F).dump
 ```
 
-**Restore** into an empty database, with Nexus stopped:
+**Restore** into an empty database, with Nexus stopped (`docker compose stop nexus`):
 
 ```bash
-docker exec -i nexus-pg pg_restore -U nexus -d nexus --clean --if-exists < nexus-2026-12-03.dump
+docker compose exec -T postgres pg_restore -U nexus_owner -d nexus --clean --if-exists < nexus-2026-12-03.dump
 ```
+
+With a standalone container from [Installation step 2](Installation.md#2-set-up-postgresql),
+replace `docker compose exec -T postgres` with `docker exec -i nexus-pg`.
 
 Test a restore at least once, on a spare database.
 

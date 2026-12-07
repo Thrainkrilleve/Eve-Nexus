@@ -55,15 +55,12 @@ SARIF upload is best-effort
 when the upload is skipped. After code scanning is enabled, the same upload steps start
 filing results without a workflow change.
 
-Scorecard calls GitHub's GraphQL API. The default `GITHUB_TOKEN` cannot do that on a
-private repository (`ListCommits: githubv4.Query: Resource not accessible by integration`),
-so the job is skipped while this repository is private (`if: github.event.repository.private == false`).
-It turns on by itself when the repository is made public. Results are published only
-then. A read-only fine-grained PAT stored as `SCORECARD_TOKEN` is passed as `repo_token`
-when it is set. A job condition cannot read secrets, so that token does not start the
-job on a private repository; remove the condition to run it there, and leave
-`publish_results` tied to the repository being public. Do not require the Scorecard
-check while the repository is private: a skipped job is not a passing required check.
+Scorecard calls GitHub's GraphQL API, which the default `GITHUB_TOKEN` can't do on a
+private repository (`ListCommits: githubv4.Query: Resource not accessible by integration`).
+The job therefore runs only on a public repository (`if: github.event.repository.private == false`),
+which this one is, and publishes its results to the OpenSSF badge. A fork made private
+skips it. A read-only fine-grained PAT stored as `SCORECARD_TOKEN` is passed as `repo_token`
+when it is set.
 
 ### API scan
 
@@ -127,17 +124,17 @@ Turn these on in the repository settings. This change does not set them.
    - `gitleaks`
    - `trivy`
 
-   Leave `OpenSSF Scorecard` off this list while the repository is private. The job does
-   not run, so GitHub would wait on a check that never reports. Add it after the repository
-   is public and the job is running.
-3. Require CodeQL. Enable code scanning for the repository (GitHub Advanced Security on a
-   private repository), then require the two `Analyze` checks above. Until code scanning is
-   on, those jobs still run the analysis, and the SARIF upload is skipped.
+   Leave `OpenSSF Scorecard` off this list on a private fork: the job doesn't run there,
+   so GitHub would wait on a check that never reports.
+3. Require CodeQL. Code scanning is free on a public repository; on a private one it needs
+   GitHub Advanced Security. Until it's on, those jobs still run the analysis and skip the
+   SARIF upload.
 4. Do not allow force pushes.
 5. Do not allow the branch to be deleted.
 
-Optional, and worth turning on with the rest: require the branch to be up to date before
-merging, and do not allow administrators to bypass the rules.
+Optional: do not allow administrators to bypass the rules. This repository does not require
+branches to be up to date before merging: with that on, every merge forces a re-run of every
+other open pull request.
 
 CodeQL and Trivy still report a check on every pull request. When the diff has no
 dependency or Dockerfile change, that check succeeds without scanning, so a required

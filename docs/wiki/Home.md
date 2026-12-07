@@ -23,7 +23,7 @@ EVE Nexus is a single server program (`core-api`) plus a PostgreSQL database. Pi
 EVE Online's SSO. Nexus stores their characters and encrypted ESI tokens, works out what each
 account may access, and serves the web interface from the same program. There's no separate
 web server or worker process to run today. It talks to four CCP services: EVE SSO, ESI, the static
-data export (SDE) and the image server.
+data export (SDE) and the image server. Discord and a Cloudflare Tunnel are optional.
 
 ```
  Pilots' browsers ──HTTPS──> [ your proxy / Cloudflare ] ──HTTP──> core-api :8080 ──> PostgreSQL
@@ -33,8 +33,11 @@ data export (SDE) and the image server.
 
 ## Current status
 
-Nexus is in **Phase 1**: sign-in, alt linking, one disclosure screen before sign-in with per-category switches afterwards, the token vault,
-name lookups and System Health all work. Timers, fleets, SRP, HR and the other modules on the
+The first release, **v0.1.0**, is out. What works today: sign-in with EVE Online and alt
+linking; States, groups and access rules; Discord roles and nicknames; the character and member
+pages for leaders; background checks for leadership and HR; Nexus as the login for your other
+apps (OIDC) and the read API; admin MFA with passkeys and authenticator apps; the emergency
+stop; and System Health. Timers, structures, fleets, doctrines, SRP and the other modules on the
 [roadmap](../ROADMAP.md) are not built yet and are hidden from the menu until they are.
 
 ## Conventions on these pages

@@ -148,4 +148,4 @@ Filter by actor, target, action and date. Paged. Leaders see entries for account
   characters stay blocked on any new account (by owner hash, so a sold character is released).
 - **Reporter's rules carry over:**
   - The `test-data` CSVs hold real players' data. They never enter this repository.
-  - Detection logic stays out of public places. The Nexus repository is private (checked 2026-12-04). If it ever goes public, the checks must move to a private module first.
+  - Detection logic stays out of public places. This public repository ships the checks as stubs; the real rules are kept privately.

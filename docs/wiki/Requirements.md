@@ -8,8 +8,12 @@
 | CPU / RAM | 1 vCPU / 1 GB (plus what PostgreSQL needs) | 2 vCPU / 4 GB |
 | Disk | 2 GB free (the database is about 20 MB after the static data import and grows with pilots) | 20 GB SSD |
 | Database | PostgreSQL **17** or newer | PostgreSQL 17, on the same host or LAN |
+| Docker | Optional: Docker Engine or Docker Desktop with Compose v2 | The easiest install: Compose runs Nexus and PostgreSQL for you |
 
-## To build Nexus (until prebuilt releases exist)
+## To build Nexus yourself
+
+Not needed with Docker Compose, which builds the image for you, or with the signed release image
+(`ghcr.io/thrainkrilleve/eve-nexus`, see [Verifying a release](Installation.md#verifying-a-release)).
 
 | Tool | Version | Check with |
 |---|---|---|
@@ -35,6 +39,10 @@ handles HTTPS. See [Installation, step 7](Installation.md#7-put-it-behind-https)
 | `esi.evetech.net` | Character affiliations, names, later all ESI data |
 | `sde.evetech.net` | CCP's static data (items, systems, regions) at startup and every 6 hours |
 | `www.cloudflare.com` | Only if `TRUST_CLOUDFLARE_IPS=true`: daily refresh of Cloudflare's IP ranges |
+| `discord.com` | Only with the Discord integration: account linking, roles and nicknames |
+| Cloudflare's tunnel network | Only with the built-in Cloudflare Tunnel (outbound port 7844, or 443 as a fallback) |
+| `ghcr.io` | Only to pull the release image |
+| The telemetry receiver | Only if a superadmin turns on the daily usage report (see [Telemetry](Telemetry.md)) |
 
 Pilots' browsers also load portraits and logos from `images.evetech.net`.
 
