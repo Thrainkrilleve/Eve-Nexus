@@ -1,0 +1,106 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Measures Rust test coverage (unit and PostgreSQL tests) with cargo-llvm-cov and reports it in
+# the run summary, with the LCOV file as an artifact. It never fails on a low number: it is a
+# measurement, not a gate. Nothing is sent to an outside coverage service.
+
+name: Coverage
+
+on:
+  push:
+    branches: ["main"]
+  schedule:
+    - cron: "41 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  coverage:
+    name: Rust coverage
+    # GitHub-hosted only, and only on the public repository.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Postgres for tests
+        run: |
+          set -euo pipefail
+          docker run -d --name nexus-cov-pg --rm \
+            -e POSTGRES_USER=nexus \
+            -e POSTGRES_PASSWORD=nexus_ci_pass \
+            -e POSTGRES_DB=nexus_test \
+            -p 127.0.0.1:5432:5432 \
+            postgres:17.12-alpine
+          for _ in $(seq 1 30); do
+            if docker exec nexus-cov-pg pg_isready -U nexus -d nexus_test; then
+              echo "DATABASE_URL=postgres://nexus:nexus_ci_pass@127.0.0.1:5432/nexus_test" >> "$GITHUB_ENV"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "Postgres did not become ready" >&2
+          exit 1
+
+      # core-api embeds web/dist. Coverage only runs the Rust tests, so a placeholder will do.
+      - name: Placeholder web/dist
+        run: |
+          mkdir -p web/dist
+          printf '<!doctype html><title>Nexus coverage</title>\n' > web/dist/index.html
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        with:
+          toolchain: "1.100.1"
+          components: llvm-tools-preview
+
+      # Downloads the release binary and checks its checksum.
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@ba5e746c23a7afe3397118297613968c6e2d46e6 # v2.90.16
+        with:
+          tool: cargo-llvm-cov@0.9.4
+
+      - name: Cache Cargo dependencies
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+
+      - name: Run the tests with coverage
+        run: cargo llvm-cov --workspace --locked --lcov --output-path lcov.info
+
+      - name: Summary
+        run: |
+          set -euo pipefail
+          {
+            echo "## Rust test coverage"
+            echo
+            echo '```'
+            cargo llvm-cov report --summary-only
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cargo llvm-cov report --summary-only | tail -1
+
+      - name: Upload LCOV
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-lcov
+          path: lcov.info
+          retention-days: 30
