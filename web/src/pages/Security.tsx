@@ -331,6 +331,9 @@ function Required({
   reload: () => void;
 }) {
   const a = useAction();
+  // Turning it on needs a passkey on your own account: some actions accept only a passkey,
+  // so with just an authenticator app you'd lock yourself out of them. An app isn't needed.
+  const hasPasskey = status.credentials.length > 0;
   return (
     <section className={card}>
       <h2 className="text-sm font-semibold text-slate-200">
@@ -339,15 +342,28 @@ function Required({
       <p className="text-xs text-slate-400">
         Off: admins without a second factor can still do the guarded admin
         actions (superadmins see a reminder). On: anyone without the right
-        factor is refused them; passkey-only actions need a passkey or security
-        key. Turn it on once every admin has a factor and every superadmin a
-        passkey. Pilots without admin rights aren't affected.
+        factor is refused them. Most actions accept either a passkey or an
+        authenticator code; the most sensitive (granting superadmin, the tunnel,
+        revoking every ESI grant) accept only a passkey or security key. Pilots
+        without admin rights aren't affected.
       </p>
+      <p className="text-xs text-slate-400">
+        To turn it on, your own account needs a passkey or security key. An
+        authenticator app is optional. Turn it on once every admin has a factor
+        and every superadmin a passkey.
+      </p>
+      {!status.required && !hasPasskey && (
+        <p className="text-xs text-amber-300">
+          Add a passkey or security key above first. An authenticator app alone
+          isn&apos;t enough, because the most sensitive actions only accept a
+          passkey.
+        </p>
+      )}
       <label className="flex items-center gap-2 text-sm text-slate-200">
         <input
           type="checkbox"
           checked={status.required}
-          disabled={a.busy}
+          disabled={a.busy || (!status.required && !hasPasskey)}
           onChange={(e) => {
             const required = e.target.checked;
             a.run(async () => {
