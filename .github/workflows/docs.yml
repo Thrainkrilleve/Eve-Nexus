@@ -45,11 +45,24 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
           git checkout --quiet --detach FETCH_HEAD
 
+      # uv makes the venv: the self-hosted runner image has Python but not the venv module.
       - name: Install MkDocs (hash-pinned)
+        env:
+          # uv 0.13.13, x86_64 Linux. Checksum from the release's .sha256 file.
+          UV_VERSION: "0.13.13"
+          UV_SHA256: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
         run: |
           set -euo pipefail
-          python3 -m venv "$RUNNER_TEMP/docs-venv"
-          "$RUNNER_TEMP/docs-venv/bin/pip" install --quiet --require-hashes --no-deps -r docs/site/requirements.txt
+          dir="$RUNNER_TEMP/docs-tools"
+          mkdir -p "$dir"
+          curl -fsSL -o "$dir/uv.tar.gz" \
+            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
+          echo "${UV_SHA256}  $dir/uv.tar.gz" | sha256sum -c -
+          tar -xzf "$dir/uv.tar.gz" -C "$dir" --strip-components=1
+          export UV_CACHE_DIR="$dir/cache"
+          "$dir/uv" venv --quiet --python python3 "$RUNNER_TEMP/docs-venv"
+          "$dir/uv" pip install --quiet --python "$RUNNER_TEMP/docs-venv/bin/python" --require-hashes \
+            -r docs/site/requirements.txt
 
       - name: Build the site
         run: |
