@@ -65,6 +65,33 @@ jobs:
           # enough once the repository is public.
           repo_token: ${{ secrets.SCORECARD_TOKEN || github.token }}
 
+      # On a pull request Scorecard runs only its local checks, so the SARIF has no
+      # supply-chain/branch-protection or supply-chain/online-scm run, and code scanning
+      # warns that two configurations from main are missing. Those checks read repository
+      # settings, which a pull request can't change, so add them as empty runs.
+      - name: Add repository-level categories (pull requests)
+        if: github.event_name == 'pull_request' && hashFiles('results.sarif') != ''
+        shell: python
+        run: |
+          import copy, json
+
+          with open("results.sarif", encoding="utf-8") as f:
+              sarif = json.load(f)
+          base = sarif["runs"][0]
+          suffix = base.get("automationDetails", {}).get("id", "").rsplit("/", 1)[-1] or "pr"
+          have = {r.get("automationDetails", {}).get("id", "").rsplit("/", 1)[0] for r in sarif["runs"]}
+          for category in ("supply-chain/branch-protection", "supply-chain/online-scm"):
+              if category in have:
+                  continue
+              run = copy.deepcopy(base)
+              run["results"] = []
+              run["tool"]["driver"]["rules"] = []
+              run["automationDetails"] = {"id": f"{category}/{suffix}"}
+              sarif["runs"].append(run)
+          with open("results.sarif", "w", encoding="utf-8") as f:
+              json.dump(sarif, f)
+          print("categories:", sorted(r["automationDetails"]["id"].rsplit("/", 1)[0] for r in sarif["runs"]))
+
       - name: Upload SARIF
         if: always() && hashFiles('results.sarif') != ''
         continue-on-error: true
