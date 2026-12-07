@@ -59,6 +59,7 @@ nav:
   - Home: index.md
   - Running Nexus:
       - Overview: wiki/Home.md
+      - Architecture: wiki/Architecture.md
       - Requirements: wiki/Requirements.md
       - Installation: wiki/Installation.md
       - Configuration: wiki/Configuration.md
@@ -69,6 +70,7 @@ nav:
       - Telemetry: wiki/Telemetry.md
   - Security:
       - Threat model: security/threat-model.md
+      - Assurance case: security/assurance-case.md
       - Incident runbook: security/incident-runbook.md
       - CI security checks: security/ci.md
   - Design:
