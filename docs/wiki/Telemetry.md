@@ -45,6 +45,6 @@ The request carries the User-Agent `EVE-Nexus-telemetry`, not your `PUBLIC_URL`.
 
 ## Where it goes
 
-To the project's receiver, a small Cloudflare Worker whose code is in this repository
-(`telemetry/worker/`). It keeps one row per install per day and never stores IP addresses.
+To the project's receiver at `https://telemetry.thrainkrill.space/v1/report`, a small
+Cloudflare Worker whose code is in this repository (`telemetry/worker/`). It keeps one row per install per day and never stores IP addresses.
 Reports older than a year are deleted.

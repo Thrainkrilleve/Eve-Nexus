@@ -25,3 +25,6 @@ Thumbs.db
 
 # Docs site build output
 /_build/
+
+# Wrangler (Cloudflare Workers) local state
+.wrangler/

@@ -27,6 +27,8 @@ npx wrangler deploy
 ```
 
 `deploy` prints the Worker's address. The report endpoint is that address plus `/v1/report`.
+The project's receiver uses a custom domain (Settings, Domains & Routes) with the
+`workers.dev` address turned off.
 To make it the default for every install, set `DEFAULT_RECEIVER` in
 `crates/core-api/src/telemetry.rs` to that URL. An install can also point at it with
 `TELEMETRY_URL`.
