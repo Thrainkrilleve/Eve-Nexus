@@ -1,5 +1,7 @@
 # EVE Nexus
 
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597/badge)](https://www.bestpractices.dev/projects/17597)
+
 **One place to run your EVE Online corporation, alliance or coalition.**
 
 Pilots sign in with their EVE account, link their alts and choose what they share. Leaders see
