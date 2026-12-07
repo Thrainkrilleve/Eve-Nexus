@@ -1228,7 +1228,7 @@ async fn set_required(
             == 0
     {
         return Err(bad(
-            "Add a passkey or security key to your own account first, so you aren't locked out",
+            "Add a passkey or security key to your own account first. An authenticator app alone isn't enough: the most sensitive actions only accept a passkey, so you'd be locked out of them",
         ));
     }
     require_step_up(&state, &account, Level::WebAuthn, "mfa.required").await?;
