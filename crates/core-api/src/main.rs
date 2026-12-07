@@ -318,6 +318,7 @@ async fn async_main(
             get(oidc::discovery),
         )
         .merge(oidc::public_router())
+        .merge(oidc::read_router())
         .merge(oidc::limited_router())
         .nest("/api/v1", api_routes)
         .nest("/sso", sso::router().layer(sign_in_limit.clone()))

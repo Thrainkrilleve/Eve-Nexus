@@ -1566,6 +1566,27 @@ struct AccessRow {
 }
 
 pub async fn userinfo(db: &PgPool, raw: &str) -> Result<Map<String, Value>, OAuthError> {
+    let grant = check_access_token(db, raw).await?;
+    let mut tx = db.begin().await.map_err(db_oauth)?;
+    let identity = load_identity(&mut tx, grant.account_id)
+        .await
+        .map_err(db_oauth)?;
+    tx.commit().await.map_err(db_oauth)?;
+    Ok(claim_set(&identity, &grant.scopes))
+}
+
+/// What a valid access token allows: whose data, and which scopes.
+#[derive(Debug, Clone)]
+pub struct AccessGrant {
+    pub account_id: Uuid,
+    pub scopes: Vec<String>,
+}
+
+/// Checks a raw bearer access token the same way on every use: it exists, isn't revoked or
+/// expired, the client is enabled and still allows the scopes, the pilot's consent still
+/// covers them, and the account may still use the client (State, group, blacklist). A token
+/// that fails the later checks is revoked on the spot.
+pub async fn check_access_token(db: &PgPool, raw: &str) -> Result<AccessGrant, OAuthError> {
     if raw.is_empty() || raw.len() > 512 || raw.chars().any(|c| c.is_whitespace()) {
         return Err(OAuthError::invalid_token("Access token is not valid"));
     }
@@ -1614,12 +1635,10 @@ pub async fn userinfo(db: &PgPool, raw: &str) -> Result<Map<String, Value>, OAut
         .await;
         return Err(OAuthError::invalid_token("Access token is not valid"));
     }
-    let mut tx = db.begin().await.map_err(db_oauth)?;
-    let identity = load_identity(&mut tx, row.account_id)
-        .await
-        .map_err(db_oauth)?;
-    tx.commit().await.map_err(db_oauth)?;
-    Ok(claim_set(&identity, &row.scopes))
+    Ok(AccessGrant {
+        account_id: row.account_id,
+        scopes: row.scopes,
+    })
 }
 
 /// `token` is the raw token. `hint` is `access_token` or `refresh_token` (anything else tries access first).

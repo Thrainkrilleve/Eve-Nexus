@@ -1042,3 +1042,224 @@ async fn vault_rotation_reseals_signing_keys() {
     }
     crypto::forget_jwks_cache();
 }
+
+#[tokio::test]
+async fn read_api_scopes_and_revocation() {
+    let Some((db, _lock, vault)) = connect().await else {
+        eprintln!("DATABASE_URL not set; skipping");
+        return;
+    };
+    let n = rand::random::<u32>();
+    let state_slug = format!("read-demo-{n}");
+    let group_slug = format!("read-group-{n}");
+    let state_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO states (slug, name, priority)
+         SELECT $1, 'Read State', COALESCE(MAX(priority), 0) + 1 FROM states
+         RETURNING id",
+    )
+    .bind(&state_slug)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let group_id: Uuid = sqlx::query_scalar(
+        "INSERT INTO groups (slug, name, kind) VALUES ($1, 'Read Group', 'hidden') RETURNING id",
+    )
+    .bind(&group_slug)
+    .fetch_one(&db)
+    .await
+    .unwrap();
+    let member = Uuid::new_v4();
+    let admin = Uuid::new_v4();
+    for (id, state, superadmin) in [(member, Some(state_id), false), (admin, None, true)] {
+        sqlx::query("INSERT INTO accounts (id, state_id, is_superadmin) VALUES ($1, $2, $3)")
+            .bind(id)
+            .bind(state)
+            .bind(superadmin)
+            .execute(&db)
+            .await
+            .unwrap();
+    }
+    sqlx::query("INSERT INTO group_memberships (group_id, account_id) VALUES ($1, $2)")
+        .bind(group_id)
+        .bind(member)
+        .execute(&db)
+        .await
+        .unwrap();
+    let main_id = 2_160_000_000 + (n as i64 % 50_000_000);
+    let alt_id = main_id + 1;
+    let corp_id = 98_200_000 + (n as i64 % 1000);
+    for (id, name, is_main) in [(main_id, "Read Main", true), (alt_id, "Read Alt", false)] {
+        sqlx::query(
+            "INSERT INTO characters (character_id, account_id, character_name, owner_hash, is_main, corporation_id)
+             VALUES ($1, $2, $3, 'read-owner', $4, $5)",
+        )
+        .bind(id)
+        .bind(member)
+        .bind(name)
+        .bind(is_main)
+        .bind(corp_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    }
+    sqlx::query(
+        "INSERT INTO eve_entity_names (id, category, name) VALUES ($1, 'corporation', 'Read Corp')
+         ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, category = EXCLUDED.category",
+    )
+    .bind(corp_id)
+    .execute(&db)
+    .await
+    .unwrap();
+
+    async fn make_client(
+        db: &PgPool,
+        admin: Uuid,
+        state_id: Uuid,
+        scope: &str,
+    ) -> registry::Created {
+        registry::create_client(
+            db,
+            admin,
+            None,
+            &ClientBody {
+                name: format!("Read Demo {scope}"),
+                kind: "confidential".into(),
+                redirect_uris: vec![REDIRECT.into()],
+                allowed_scopes: scope.split_whitespace().map(str::to_string).collect(),
+                allow_refresh: false,
+                enabled: true,
+                rules: vec![RuleIn {
+                    state_id: Some(state_id),
+                    group_id: None,
+                }],
+            },
+        )
+        .await
+        .unwrap()
+    }
+    async fn token_for(
+        db: &PgPool,
+        vault: &TokenVault,
+        member: Uuid,
+        client_id: &str,
+        secret: &str,
+        scope: &str,
+    ) -> String {
+        let (code, verifier) = obtain_code(db, member, client_id, scope).await;
+        protocol::issue_token(
+            db,
+            vault,
+            ISSUER,
+            &token_input(
+                "authorization_code",
+                client_id,
+                secret,
+                &code,
+                &verifier,
+                "",
+            ),
+            None,
+        )
+        .await
+        .unwrap()
+        .access_token
+    }
+
+    // Full scopes: everything is released.
+    let full = make_client(&db, admin, state_id, "openid profile groups characters").await;
+    let full_id = full.client.client_id.clone();
+    let full_secret = full.client_secret.clone().unwrap();
+    let token = token_for(
+        &db,
+        &vault,
+        member,
+        &full_id,
+        &full_secret,
+        "openid profile groups characters",
+    )
+    .await;
+    let grant = protocol::check_access_token(&db, &token).await.unwrap();
+    assert_eq!(grant.account_id, member);
+    let me = super::read_api::load_me(&db, &grant).await.unwrap();
+    let main = me.main_character.expect("profile releases the main");
+    assert_eq!((main.character_id, main.is_main), (main_id, true));
+    assert_eq!(main.corporation.unwrap().name.as_deref(), Some("Read Corp"));
+    assert_eq!(me.state.unwrap().unwrap().slug, state_slug);
+    assert_eq!(me.groups.unwrap()[0].slug, group_slug);
+    let chars = super::read_api::load_characters(&db, member, false)
+        .await
+        .unwrap();
+    let ids: Vec<i64> = chars.iter().map(|c| c.character_id).collect();
+    assert_eq!(ids, vec![main_id, alt_id], "main first, then the alt");
+
+    // openid only: no character, State or groups in /me.
+    let bare = make_client(&db, admin, state_id, "openid").await;
+    let bare_secret = bare.client_secret.clone().unwrap();
+    let bare_token = token_for(
+        &db,
+        &vault,
+        member,
+        &bare.client.client_id,
+        &bare_secret,
+        "openid",
+    )
+    .await;
+    let bare_grant = protocol::check_access_token(&db, &bare_token)
+        .await
+        .unwrap();
+    assert_eq!(bare_grant.scopes, vec!["openid".to_string()]);
+    let bare_me = super::read_api::load_me(&db, &bare_grant).await.unwrap();
+    assert!(
+        bare_me.main_character.is_none() && bare_me.state.is_none() && bare_me.groups.is_none()
+    );
+
+    // A garbage token and a revoked token are both refused.
+    assert!(
+        protocol::check_access_token(&db, "nxat_not-a-real-token")
+            .await
+            .is_err()
+    );
+    protocol::revoke_token(&db, &full_id, &full_secret, &token, "access_token", None)
+        .await
+        .unwrap();
+    assert!(protocol::check_access_token(&db, &token).await.is_err());
+
+    // Losing the State that the client's rule needs cuts off a live token.
+    let live = token_for(
+        &db,
+        &vault,
+        member,
+        &full_id,
+        &full_secret,
+        "openid profile groups characters",
+    )
+    .await;
+    assert!(protocol::check_access_token(&db, &live).await.is_ok());
+    sqlx::query("UPDATE accounts SET state_id = NULL WHERE id = $1")
+        .bind(member)
+        .execute(&db)
+        .await
+        .unwrap();
+    assert!(protocol::check_access_token(&db, &live).await.is_err());
+
+    sqlx::query("DELETE FROM oidc_clients WHERE client_id = ANY($1)")
+        .bind(vec![full_id, bare.client.client_id])
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM accounts WHERE id = ANY($1)")
+        .bind(vec![member, admin])
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM groups WHERE id = $1")
+        .bind(group_id)
+        .execute(&db)
+        .await
+        .unwrap();
+    sqlx::query("DELETE FROM states WHERE id = $1")
+        .bind(state_id)
+        .execute(&db)
+        .await
+        .unwrap();
+}

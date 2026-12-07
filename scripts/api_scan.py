@@ -215,14 +215,15 @@ def _status(url: str, method: str, origin: str) -> int:
 
 
 def sweep(base: str) -> None:
-    """Every non-public /api/v1 route, called without a session, must refuse: any 4xx.
+    """Every non-public /api/v1 route, and every /ext/v1 read API route, called without a
+    session or token, must refuse: any 4xx.
     A 2xx or 3xx means it answered someone who isn't signed in; a 5xx means it broke.
     Ids are tried as a UUID and as a number, keeping the answer closest to the sign-in
     check, so a route that rejects the id's shape first doesn't hide a missing check."""
     base = base.rstrip("/")
     failures, tally = [], {}
     for path, methods in sorted(collect().items()):
-        if not path.startswith("/api/v1") or any(re.search(p, path) for p in PUBLIC):
+        if not path.startswith(("/api/v1", "/ext/v1")) or any(re.search(p, path) for p in PUBLIC):
             continue
         for method in sorted(methods):
             seen = []

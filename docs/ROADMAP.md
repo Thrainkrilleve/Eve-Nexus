@@ -93,9 +93,10 @@ Inspired by the Alliance Auth + CorpTools test install; Reporter is ported in (i
 What comes after the OIDC provider, in this order:
 
 1. **OIDC provider and a small read API.** The provider is done in this phase: another app can
-   use Sign in with Nexus (authorization code, PKCE, client registry, consent, revoke). Still
-   to build: a versioned, bearer-only REST API so that app can read what the token's scopes
-   allow (character, corporation, alliance, State, groups) without using the pilot UI. The
+   use Sign in with Nexus (authorization code, PKCE, client registry, consent, revoke). The
+   read API v1 is built: a versioned, bearer-only REST API so that app can read what the
+   token's scopes allow (character, corporation, alliance, State, groups, linked characters)
+   without using the pilot UI. See [Read API](design/read-api.md). The
    access token from this provider is the credential. No implicit grant, no client-credentials
    grant, no dynamic registration.
 2. **Scope model change** (design, then build). `publicData` is always required. Every other
@@ -124,7 +125,7 @@ What comes after the OIDC provider, in this order:
 | Groups directory (`/groups`): open groups to join, requestable groups with manager approval, invite-only groups; managers handle requests and members, admins pick managers. Pilots whose State stops qualifying leave the group automatically | Done, tested live |
 | Discord sync: pilots link on Connected Services (and are added to the server); roles follow their State and Groups, nickname set to the main character; only mapped roles are touched; unmapped roles are stripped; role pickers in Access Control | Done, tested live |
 | Cut-down OIDC provider and client registry | Done |
-| Bearer REST API for outside apps (versioned; uses the OIDC access token) | Planned. The provider is the credential; the read API is not built |
+| Bearer REST API for outside apps (versioned; uses the OIDC access token) | v1 built: `/ext/v1/me`, `/me/groups`, `/me/characters` ([design](design/read-api.md)). Data about other pilots comes later |
 | Setup wizard | Last in the build order above |
 
 ## Planned modules
