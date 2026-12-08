@@ -30,8 +30,10 @@
   the pages under it. Pilots with `ops.timers.manage` add timers for their own pages, leaders for
   the pages they lead; a time can be typed as EVE shows it (`1d 4h 30m`) or as EVE time.
   Reinforced, anchoring and unanchoring structures connected under Structures add their own
-  timers. Leaders set a Discord webhook per page for a reminder an hour before each timer.
-  Migration 0035 adds the tables. See [Operations](docs/wiki/Operations.md#timer-board).
+  timers, and so do reinforcement notifications for skyhooks, sovereignty hubs, customs offices
+  and mercenary dens. Leaders set a Discord webhook per page: new timers are posted as they're
+  added, with reminders at the times the page picks (24 h to 5 min before, an hour by default)
+  and an optional `@here`, `@everyone` or role ping. Migrations 0035 and 0036 add the tables. See [Operations](docs/wiki/Operations.md#timer-board).
 
 ## v0.2.1 (2026-12-08)
 

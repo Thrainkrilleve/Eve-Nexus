@@ -234,7 +234,8 @@ What comes after the OIDC provider, in this order:
 - **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
   Built ([design](design/structures.md)).
 - **Timer board:** timers posted per page (corporation, alliance or coalition), our reinforced
-  structures added on their own, Discord reminders an hour ahead. Built
+  structures and notification timers added on their own, new timers and reminders posted to
+  Discord with a ping of the page's choosing. Built
   ([design](design/timers.md)).
 
 ## Phase 2: Access, Discord, OIDC (in progress)
@@ -262,7 +263,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 |---|---|---|---|
 | Personal | Connected Services (Discord, and OIDC apps the pilot can revoke) | `/services` | done |
 | Personal | My SRP Submissions | `/srp` | 4 |
-| Operations | Timer Board: per-page reach, our structures' timers, Discord reminders ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
+| Operations | Timer Board: per-page reach, timers from structures and notifications, Discord posts with reminder steps and pings ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAP Analytics | `/ops/fleets` | 4 |
 | Operations | Doctrines & Fittings | `/ops/doctrines` | 4 |

@@ -111,10 +111,13 @@ async fn post(_state: &AppState, url: &str, payload: Value) -> Result<(), String
     post_as(url, payload, "Sovrel checks").await
 }
 
-/// Posts to a Discord webhook as `username`, with mentions off. Retries once on 429.
+/// Posts to a Discord webhook as `username`. Mentions are off unless the payload carries its own
+/// `allowed_mentions` (timer pings a leader chose). Retries once on 429.
 pub(crate) async fn post_as(url: &str, payload: Value, username: &str) -> Result<(), String> {
     let mut payload = payload;
-    payload["allowed_mentions"] = json!({ "parse": [] });
+    if payload.get("allowed_mentions").is_none() {
+        payload["allowed_mentions"] = json!({ "parse": [] });
+    }
     payload["username"] = json!(username);
     for attempt in 0..2 {
         let res = webhook_http()

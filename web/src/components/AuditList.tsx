@@ -54,6 +54,7 @@ const ACTION_TEXT: Record<string, string> = {
   "timers.deleted": "Timer deleted",
   "timers.webhook_set": "Timer reminders webhook set",
   "timers.webhook_removed": "Timer reminders webhook removed",
+  "timers.webhook_settings": "Timer reminder settings changed",
   "group.member_added": "Added to group",
   "group.member_removed": "Removed from group",
   "group.joined": "Joined group",

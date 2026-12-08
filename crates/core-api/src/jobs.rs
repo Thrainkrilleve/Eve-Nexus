@@ -184,6 +184,10 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
             }
         }),
         structures::SWEEP_QUEUE => structures::sweep(state).await.map(|r| {
+            if r.read + r.events > 0 {
+                let db = state.db.clone();
+                tokio::spawn(async move { timers::sweep_soon(&db).await });
+            }
             if r.read + r.failed + r.events + r.posted > 0 {
                 tracing::info!(
                     read = r.read,
@@ -195,11 +199,11 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
             }
         }),
         timers::SWEEP_QUEUE => timers::sweep(state).await.map(|r| {
-            if r.added + r.removed > 0 || r.reminded + r.failed > 0 {
+            if r.added + r.removed > 0 || r.posted + r.failed > 0 {
                 tracing::info!(
                     added = r.added,
                     removed = r.removed,
-                    reminded = r.reminded,
+                    posted = r.posted,
                     failed = r.failed,
                     "Timers sweep done"
                 );

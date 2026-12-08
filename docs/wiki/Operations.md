@@ -496,19 +496,30 @@ The same people edit and delete them.
 
 **Our structures** connected under [Structures](#structures) add their own timers: when one is
 armor or hull reinforced, anchoring or unanchoring, its timer appears on the board for the
-corporation's alliance within about 5 minutes of the hourly structure read. A repair removes it.
-Leaders can move these to another page and add notes, but not delete them.
+corporation's alliance straight after the hourly structure read. A repair removes it.
+Skyhooks, sovereignty hubs, customs offices and mercenary dens aren't in that list, so their
+reinforcement notifications add timers instead. Leaders can move these game timers to another
+page and add notes, but not delete them.
 
-**Discord reminders.** Leaders see **Discord reminders** at the bottom of the board: one webhook
-per page they lead, with **Send a test**. An hour before a timer comes out it is posted to the
-webhook of the page it was posted for, and only that one, so an alliance channel never gets a
-corporation-only timer. The webhook is stored encrypted with the vault key; notes and names are
-escaped and mentions are off.
+**Discord.** Leaders see **Discord reminders** at the bottom of the board: one webhook per page
+they lead, with **Send a test**. Timers go to the webhook of the page they were posted for, and
+only that one, so an alliance channel never gets a corporation-only timer. Once a webhook is
+set, choose for it:
+
+- **Post new timers as they're added** (on by default).
+- **Reminders before the timer:** any of 24 h, 6 h, 3 h, 1 h, 30 min, 15 min and 5 min (1 h by
+  default). Steps already behind a timer when you save aren't sent.
+- **Ping:** none, `@here`, `@everyone` or a role. For a role, turn on Developer Mode in Discord,
+  right-click the role and **Copy Role ID**. Pings go on reminders, and on new timers too if
+  you tick that. If a role ping doesn't notify anyone, check the role allows everyone to
+  mention it (Server Settings → Roles).
+
+The webhook is stored encrypted with the vault key; notes and names are escaped and nothing
+but the chosen ping can mention anyone.
 
 - Audit log: `timers.created`, `timers.updated`, `timers.deleted`, `timers.webhook_set`,
-  `timers.webhook_removed`.
-- Skyhooks, sovereignty hubs, customs offices and control towers aren't in EVE's structure list;
-  add their timers by hand.
+  `timers.webhook_settings`, `timers.webhook_removed`.
+- Control towers aren't read yet; add their timers by hand.
 
 ### Home pages
 
