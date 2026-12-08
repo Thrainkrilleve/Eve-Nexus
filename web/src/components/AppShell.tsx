@@ -2,10 +2,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useEffect, useState } from "react";
-import { NavLink, Outlet } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Clock, LogOut, Search } from "lucide-react";
+import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, LogOut, Search } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { LIVE_NAV_SECTIONS } from "../nav";
+import { useNavSectionState } from "../lib/navSections";
 import { hasPermission, localAllowed, useMe } from "../lib/me";
 import { useAllianceAccent } from "../lib/palette";
 import { SignInShowcase } from "./SignInShowcase";
@@ -22,6 +23,8 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [compact, setCompact] = useState(false);
   const [cmdOpen, setCmdOpen] = useState(false);
+  const { pathname } = useLocation();
+  const navSections = useNavSectionState(me?.account_id);
   const [utcTime, setUtcTime] = useState(() => new Date().toISOString().slice(11, 19));
 
   useEffect(() => {
@@ -152,14 +155,36 @@ export function AppShell() {
               collapsed ? "w-14 px-2 py-4" : "w-[220px] px-3 py-4"
             }`}
           >
-            {sections.map((section) => (
-              <div key={section.title} className="mb-5">
+            {sections.map((section) => {
+              // The section holding the current page always stays open, and the icon-only
+              // rail shows every item since it has no headings to click.
+              const holdsCurrent = section.items.some((i) => matchPath({ path: i.to, end: i.to === "/" }, pathname));
+              const open = collapsed || holdsCurrent || navSections.isOpen(section.title);
+              const listId = `nav-section-${section.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+              return (
+              <div key={section.title} className={open ? "mb-5" : "mb-2"}>
                 {!collapsed && (
-                  <div className="px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase">
+                  <button
+                    type="button"
+                    aria-expanded={open}
+                    aria-controls={listId}
+                    aria-disabled={holdsCurrent || undefined}
+                    title={holdsCurrent ? "This section holds the page you are on" : undefined}
+                    onClick={() => !holdsCurrent && navSections.toggle(section.title)}
+                    className={`flex w-full items-center justify-between rounded px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none ${
+                      holdsCurrent ? "cursor-default" : "hover:text-slate-300"
+                    }`}
+                  >
                     {section.title}
-                  </div>
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-3 w-3 shrink-0 transition-transform duration-150 ${open ? "" : "-rotate-90"} ${
+                        holdsCurrent ? "opacity-40" : ""
+                      }`}
+                    />
+                  </button>
                 )}
-                <nav className="space-y-0.5" aria-label={section.title}>
+                <nav id={listId} hidden={!open} className="space-y-0.5" aria-label={section.title}>
                   {section.items.map((item) => {
                     const Icon = item.icon;
                     return (
@@ -187,7 +212,8 @@ export function AppShell() {
                   })}
                 </nav>
               </div>
-            ))}
+              );
+            })}
           </aside>
         )}
 

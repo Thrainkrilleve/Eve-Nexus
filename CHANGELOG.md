@@ -35,6 +35,12 @@
   added, with reminders at the times the page picks (24 h to 5 min before, an hour by default)
   and an optional `@here`, `@everyone` or role ping. Migrations 0035 and 0036 add the tables. See [Operations](docs/wiki/Operations.md#timer-board).
 
+### Changed
+
+- **Collapsible sidebar sections.** Click a section heading (Personal, Operations, Management,
+  Admin) to fold it away. Each pilot's choice is remembered in this browser, and the section
+  holding the page you're on always stays open.
+
 ## v0.2.1 (2026-12-08)
 
 ### Upgrading from v0.2.0
