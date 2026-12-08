@@ -10,8 +10,12 @@
 - **Check `.env` has `EVE_CLIENT_SECRET` and `PUBLIC_URL`.** Both are now required; Sovrel and
   Docker Compose stop at startup and name the missing one. Installs that followed the
   Installation guide already set both.
-- Then `docker compose up -d --build` (or pull `ghcr.io/thrainkrilleve/sovrel:v0.2.1`). No
-  database changes.
+- Then `docker compose up -d --build` (or pull `ghcr.io/thrainkrilleve/sovrel:v0.2.1`). One
+  new table (`scope_answers`, migration 0032) is added automatically at start.
+- **Sign-in now asks EVE only for identity and corporation roles.** Tokens pilots already have
+  keep what they share. New pilots and new alts share other categories from the pages that
+  need them. Check Admin → Organisation: a saved list became Requested (listed categories) and
+  Optional (the rest).
 - Optional: `UPDATE_CHECK=off` in `.env` if this server shouldn't ask GitHub for new releases.
 
 ### New
@@ -20,9 +24,6 @@
   GitHub for the latest Sovrel release. When a newer one is out it says so and links the
   release notes. Nothing about the install is sent; `UPDATE_CHECK=off` stops the check. See
   [Telemetry → Update check](docs/wiki/Telemetry.md#update-check).
-
-### New
-
 - **A smaller sign-in.** Signing in asks EVE only for identity and corporation roles. Every
   other category is shared per character from the section that needs it (or from Characters),
   after a short screen for that one category. EVE's page must be answered with that same

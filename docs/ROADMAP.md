@@ -2,11 +2,12 @@
 
 Working roadmap for the repository.
 
-## Where things stand (2026-12-07)
+## Where things stand (2026-12-08)
 
 - **Released:** [v0.2.1](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.1): required
-  settings checked at startup, an update notice on System Health, `TELEMETRY_URL` in Compose
-  and faster release builds. Before it,
+  settings checked at startup, a smaller sign-in (each other category is shared when a page needs
+  it), an update notice on System Health, `TELEMETRY_URL` in Compose and faster release builds.
+  Before it,
   [v0.2.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.0): the read API for outside
   apps (v1), a privacy policy page, background-check reports kept until retention, MFA fixes and
   a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
@@ -14,7 +15,9 @@ Working roadmap for the repository.
 - **Add-on path proven (2026-12-08):** an outside test app signed in with Sovrel and read the
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
-- **Now:** the scope model change (design first).
+- **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
+  next are reminders for Requested categories with the Members & Compliance column, then the HR
+  snapshot.
 - **Next in the build order:** Phase 4 operations.
 
 ## Releases and project health
@@ -23,7 +26,7 @@ Working roadmap for the repository.
 |---|---|
 | v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
-| v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | Done |
+| v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose), scope model slice 1 (identity-only sign-in, per-category sharing) and a faster multi-arch release build | Done |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
@@ -132,7 +135,8 @@ What comes after the OIDC provider, in this order:
    scope is requested by the section that needs it, the first time the pilot uses that section
    or is asked for it (incremental consent), instead of one big request at first sign-in.
    Applying through HR requests everything; after HR is done the pilot may switch categories
-   off again. Leaders still see switched-off categories.
+   off again. Leaders still see switched-off categories. [Design](design/scope-model.md) agreed
+   2026-12-08; slice 1 (identity-only sign-in, per-category sharing, levels) is in v0.2.1.
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP.
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
