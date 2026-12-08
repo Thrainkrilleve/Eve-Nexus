@@ -209,8 +209,9 @@ What comes after the OIDC provider, in this order:
    Eden, come after that.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
-   Sovrel, modelled on existing Alliance Auth admin tooling. Includes automatic
-   database backups and versioned releases and tags.
+   Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases
+   and tags. Automatic database backups moved ahead of it (2026-12-08): a daily `backup`
+   service in Docker Compose, shown on System Health.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
 
 ## Phase 4 details (added 2026-12-08)
