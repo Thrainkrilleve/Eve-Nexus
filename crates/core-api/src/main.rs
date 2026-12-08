@@ -7,6 +7,7 @@ mod admin;
 mod affiliation;
 mod api;
 mod audit;
+mod backup_status;
 mod client_ip;
 mod config;
 mod contacts;

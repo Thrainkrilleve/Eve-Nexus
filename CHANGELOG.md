@@ -7,6 +7,10 @@
 
 ### New
 
+- **Automatic database backups.** A `backup` service in Docker Compose backs the database up
+  daily (03:00 UTC, kept 14 days, into `./backups`), checks each backup and never deletes the
+  last good ones. System Health shows the last good backup and warns when backups fail or
+  stop. Copy the folder off the server. See [Operations → Backups](docs/wiki/Operations.md#backups).
 - **Structures** (Operations → Structures). Leaders connect a corporation with a Station
   Manager or Director character; Sovrel lists its Upwell structures with state, reinforcement
   timers, fuel and services, and keeps 90 days of structure notifications. With a Discord

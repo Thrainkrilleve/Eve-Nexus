@@ -90,6 +90,40 @@ services:
       - internal
       - edge
 
+  # Daily database backups into BACKUP_DIR (./backups by default), checked and pruned. See
+  # docs/wiki/Operations.md#backups. Copy that folder off the server; the vault key in .env is
+  # backed up separately, never next to the dumps.
+  backup:
+    image: postgres:17.12-alpine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "/usr/local/bin/backup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: sovrel_owner
+      PGDATABASE: sovrel
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_HOUR: ${BACKUP_HOUR:-3}
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./docker/backup/backup.sh:/usr/local/bin/backup.sh:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    # Runs as root with no capabilities except writing into the backup folder, whoever owns it.
+    # Dumps are written readable by their owner only.
+    read_only: true
+    cap_drop:
+      - ALL
+    cap_add:
+      - DAC_OVERRIDE
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    networks:
+      - internal
+
   # Connector only. No vault key, no database password, no Discord token.
   # Edge network only: it can reach sovrel and cannot reach Postgres.
   cloudflared:

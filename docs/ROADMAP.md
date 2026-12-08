@@ -85,6 +85,65 @@ Replace the current "dark dashboard" look with a distinct visual identity.
 - [ ] Every new module ships in the new style (Access Control is the first)
 - [ ] Later: slice 2, the living map of New Eden (option 2 in the options brief)
 
+### Maps (added 2026-12-08)
+Three maps, kept separate: each has its own page, data and permissions.
+- [ ] **Pilot map:** where your own characters are, from the Location category.
+- [ ] **Corporation / alliance map:** members who share Location, sovereignty, structures and
+      timers, for leaders of that unit. Builds on Phase 4 structures and timers.
+- [ ] **Wormhole map:** [Wormies](https://github.com/Thrainkrilleve/wormies-beta), a
+      WormholeSystems build (MIT) that already runs beside Sovrel. See
+      [Wormies](#wormies-wormhole-mapper-added-2026-12-08).
+- The New Eden maps may reuse Wormies' map rendering (MIT, kept with its notice) where it
+  fits. They stay their own screens; the slice 2 "living map" in the UI redesign is the same
+  work as the corporation / alliance map.
+
+### Wormies (wormhole mapper, added 2026-12-08)
+Wormies signs in through an outside OIDC provider today (Alliance Auth), reading groups, state,
+characters and a permission from the ID token. Sovrel is an OIDC provider, so:
+- [ ] Sign in to Wormies with Sovrel: a Sovrel OIDC client for Wormies, with the claims it
+      reads (groups, State, characters, a "may use the mapper" permission). Wormies keeps its
+      own map data.
+- [ ] **ESI token loan for apps (decided 2026-12-08).** Apps get ESI access tokens from
+      Sovrel through the read API, so Wormies and other apps don't need EVE applications of
+      their own. With Alliance Auth a plugin does the same for Wormies. Limits:
+      - each app declares the ESI scopes it needs; adding the app grants them
+        automatically, and an admin can narrow or widen the list later (see
+        [Scopes follow features](#scopes-follow-features-added-2026-12-08));
+      - the pilot sees the app's scopes once, on its consent screen; a category the pilot
+        doesn't share yet is asked for through the usual share flow. An app only gets
+        scopes of categories the pilot shares; switching a category off or revoking the
+        app stops it at once;
+      - only short-lived access tokens are lent, never refresh tokens;
+      - each loan is rate-limited and written to the audit log, and the pilot sees which
+        apps borrowed what.
+- Later, Wormies may become an installable add-on (build order step 5).
+
+### Scopes follow features (added 2026-12-08)
+Too much about scopes is set by hand today. The rule from now on: what's installed decides the
+scopes, and an admin only adjusts.
+- [ ] **Apps declare their scopes.** An OIDC client (and later an add-on) carries the ESI
+      scopes it needs. Adding it grants them; no ticking per scope.
+- [ ] **Modules declare their categories.** Turning a module on (structures, doctrines,
+      buyback, Wormies) sets the categories it needs to Requested; turning it off sets them
+      back, unless an admin chose a level by hand.
+- [ ] **Manual override stays.** Admin → Organisation and the app's page show what was set
+      automatically and why, and any level or scope can be changed there. A hand-set value
+      isn't overwritten by automation.
+
+### Holding corporations (added 2026-12-08)
+Corporations often keep a holding corp outside the alliance for structures, assets or ISK.
+- [ ] **A corporation adds its own holding corps.** A leader of the corporation page adds a
+      corporation that isn't in the alliance as its holding corp. It hangs under that
+      corporation's page only.
+- [ ] **Only the corporation that added it sees it.** Its leaders see the holding corp on
+      their pages (Members, Corp Wallets, Structures) and can connect its wallet and
+      structures. Alliance and coalition pages never include it: their roll-ups, member
+      counts and searches leave it out, and their leaders can't open it.
+- [ ] **No access from being in it.** Membership in a holding corp gives no State or group;
+      its pilots get access from their main as today.
+- Decided 2026-12-08: the corporation's leaders add holding corps on their own, with no admin
+  approval (written to the audit log). Superadmins can see them, as they can see everything.
+
 ### IT wiki (install, troubleshoot, get help)
 Documentation for the people who run Sovrel, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
@@ -137,8 +196,9 @@ What comes after the OIDC provider, in this order:
    Applying through HR requests everything; after HR is done the pilot may switch categories
    off again. Leaders still see switched-off categories. [Design](design/scope-model.md) agreed
    2026-12-08; slice 1 (identity-only sign-in, per-category sharing, levels) is in v0.2.1.
-3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP. Structures is
-   built first ([design](design/structures.md)); the timer board builds on its timers next.
+3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
+   See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
+   ([design](design/structures.md)); the timer board builds on its timers next.
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -150,9 +210,27 @@ What comes after the OIDC provider, in this order:
    Eden, come after that.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
-   Sovrel, modelled on existing Alliance Auth admin tooling. Includes automatic
-   database backups and versioned releases and tags.
+   Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases
+   and tags. Automatic database backups moved ahead of it (2026-12-08): a daily `backup`
+   service in Docker Compose, shown on System Health.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
+
+## Phase 4 details (added 2026-12-08)
+
+- **Doctrines and fittings, synced with the game.** ESI reads and writes a character's own saved
+  fittings (`esi-fittings.read_fittings.v1`, `esi-fittings.write_fittings.v1`). There is no ESI
+  route for corporation or alliance fittings (as far as found; check before building), so the
+  in-game corporation fittings tab can't be synced. Instead:
+  - import a doctrine from a fit manager's saved fittings, or from an EFT paste;
+  - push doctrine fits into each pilot's own in-game fittings, with their consent (a new
+    category);
+  - show who can fly each fit, from the skills Sovrel already reads.
+- **Buyback.** A pilot pastes items and gets a quote priced from market data (Jita by
+  default), then makes the item exchange contract in game (ESI can't create contracts).
+  Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
+  and marks it matched, wrong or late.
+- **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
+  Built ([design](design/structures.md)).
 
 ## Phase 2: Access, Discord, OIDC (in progress)
 
@@ -194,7 +272,7 @@ Planned split:
 
 - **Phase 2:** see the Phase 2 table above.
 - **Phase 3:** HR and audit (recruitment queue, compliance, pilot audit views).
-- **Phase 4:** Operations (timers, structures, fleets/PAPs, doctrines, SRP).
+- **Phase 4:** Operations (timers, structures, fleets/PAPs, doctrines, SRP, buyback).
 - **Phase 5:** SeAT import and multi-tenant mode. The Alliance Auth import moved up: see the
   build order (agreed 2026-12-05). EVE logins only work with the EVE application that issued
   them, so an imported pilot signs in once more unless Sovrel uses that same application.
