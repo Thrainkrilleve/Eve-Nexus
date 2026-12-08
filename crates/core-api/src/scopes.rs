@@ -6,8 +6,9 @@
 //!
 //! - **Sign-in asks for the minimum** (`docs/design/scope-model.md`): the required identity
 //!   category only, after one disclosure screen (`POST /sso/start`).
-//! - **Each category is asked for when it's needed.** A pilot grants one category for one
-//!   character from its section (`POST /sso/start` with `grant`). Leadership sets each category's
+//! - **Each category is asked for when it's needed.** A pilot grants a category for one
+//!   character from its section (`POST /sso/start` with `grant`), or ticks several on
+//!   Characters and grants them all with one EVE sign-in (`grant=skills,wallet`). Leadership sets each category's
 //!   level on Admin → Organisation (`system_config` key `org.scope_categories`): `off` (never
 //!   asked), `optional` (the default) or `requested`. An HR application (`hr=1`) asks for every
 //!   category that isn't off.
@@ -305,13 +306,40 @@ pub async fn sign_in_scopes(db: &PgPool, hr_apply: bool) -> Result<Vec<String>, 
     Ok(sign_in_scope_list(&scope_choice(db).await?, hr_apply))
 }
 
-/// What a grant asks CCP for: the scopes the character may use now plus the category's. CCP
-/// replaces the whole token, so asking for the category alone would drop the others.
-pub fn grant_scope_list(usable_now: &[String], key: &str) -> Vec<String> {
+/// What a grant asks CCP for: the scopes the character may use now plus every chosen
+/// category's. CCP replaces the whole token, so asking for the chosen categories alone would
+/// drop the others.
+pub fn grant_scope_list(usable_now: &[String], keys: &[&str]) -> Vec<String> {
     let mut out: BTreeSet<String> = usable_now.iter().cloned().collect();
     out.extend(identity_scopes());
-    out.extend(scopes_of(&[key]));
+    out.extend(scopes_of(keys));
     out.into_iter().collect()
+}
+
+/// The categories of a grant, from a comma-separated list (`skills,wallet`). One key is the
+/// single-category form. Known keys only, each once, in catalogue order; `None` if any key is
+/// unknown or the list is empty.
+pub fn parse_grant_keys(raw: &str) -> Option<Vec<&'static str>> {
+    let asked: BTreeSet<&str> = raw
+        .split(',')
+        .map(str::trim)
+        .filter(|k| !k.is_empty())
+        .collect();
+    if asked.is_empty() || asked.iter().any(|k| category(k).is_none()) {
+        return None;
+    }
+    Some(
+        CATEGORIES
+            .iter()
+            .filter(|c| asked.contains(c.key))
+            .map(|c| c.key)
+            .collect(),
+    )
+}
+
+/// A grant's categories, checked against the organisation's levels: each must be grantable.
+pub fn grant_keys(choice: &ScopeChoice, raw: &str) -> Option<Vec<&'static str>> {
+    parse_grant_keys(raw).filter(|keys| keys.iter().all(|k| grantable(choice, k)))
 }
 
 /// Whether every scope of the category is in the grant.
@@ -356,6 +384,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/sign-in/disclosure", get(disclosure))
         .route("/admin/org/scopes", get(admin_get).put(admin_put))
+        .route("/characters/{id}/categories", post(set_categories))
         .route("/characters/{id}/categories/{key}", post(set_category))
         .route(
             "/characters/{id}/categories/{key}/decline",
@@ -410,8 +439,8 @@ struct Disclosure {
     /// The coalition / alliance / corp this Sovrel serves, if set up.
     org_name: Option<String>,
     policy_version: String,
-    /// What this request asks CCP for: the identity category for a sign-in, one category for
-    /// a grant, every category that isn't off for an HR application.
+    /// What this request asks CCP for: the identity category for a sign-in, the chosen
+    /// categories for a grant, every category that isn't off for an HR application.
     categories: Vec<CategoryView>,
     /// Every category that isn't off, with its level: what a pilot may grant later.
     available: Vec<AvailableCategory>,
@@ -433,7 +462,7 @@ struct DisclosureQuery {
     /// `hr` is the application flow. It shows every category and sets a short-lived cookie
     /// that `POST /sso/start` requires before it will ask CCP for all of them.
     flow: Option<String>,
-    /// A grant: the one category the pilot is about to share.
+    /// A grant: the categories the pilot is about to share, comma-separated (`skills,wallet`).
     category: Option<String>,
 }
 
@@ -445,15 +474,8 @@ async fn disclosure(
     let db = &state.db;
     let choice = scope_choice(db).await.map_err(db_error)?;
     let asked: Vec<&'static str> = match (&q.category, hr) {
-        (Some(key), false) => {
-            if !grantable(&choice, key) {
-                return Err(bad("That category can't be granted here"));
-            }
-            CATEGORIES
-                .iter()
-                .filter(|c| c.key == key)
-                .map(|c| c.key)
-                .collect()
+        (Some(keys), false) => {
+            grant_keys(&choice, keys).ok_or_else(|| bad("That category can't be granted here"))?
         }
         (None, true) => categories_for(&choice),
         (None, false) => CATEGORIES
@@ -733,6 +755,9 @@ struct Switched {
     granted_scopes: Vec<String>,
     /// Switching on needs one more sign-in with this character: CCP's grant lacks some scopes.
     needs_sign_in: bool,
+    /// The categories switched on that need that sign-in, in catalogue order. One EVE sign-in
+    /// can ask for all of them (`POST /sso/start` with `grant=a,b`).
+    sign_in_categories: Vec<&'static str>,
 }
 
 async fn set_category(
@@ -747,7 +772,61 @@ async fn set_category(
     let Some(cat) = category(&key) else {
         return Err(bad("Unknown category"));
     };
-    if cat.required && !input.enabled {
+    switch(&state, &account, ip, character_id, &[cat], input.enabled)
+        .await
+        .map(Json)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct BulkSwitchInput {
+    enabled: bool,
+    /// The categories to switch. Left out: every category that isn't required or off.
+    #[serde(default)]
+    categories: Option<Vec<String>>,
+}
+
+/// Every switch for a character at once ("Turn all on" / "Turn all off" on Characters).
+async fn set_categories(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Path(character_id): Path<i64>,
+    Json(input): Json<BulkSwitchInput>,
+) -> Result<Json<Switched>, AdminError> {
+    session::require_same_origin(&headers, &state.config.public_origin())?;
+    let cats: Vec<&'static Category> = match &input.categories {
+        Some(keys) => {
+            let keys = parse_grant_keys(&keys.join(",")).ok_or_else(|| bad("Unknown category"))?;
+            keys.iter().filter_map(|k| category(k)).collect()
+        }
+        None => {
+            let choice = scope_choice(&state.db).await.map_err(db_error)?;
+            CATEGORIES
+                .iter()
+                .filter(|c| grantable(&choice, c.key))
+                .collect()
+        }
+    };
+    if cats.is_empty() {
+        return Err(bad("Choose at least one category"));
+    }
+    switch(&state, &account, ip, character_id, &cats, input.enabled)
+        .await
+        .map(Json)
+}
+
+/// Switches categories on or off for one of the account's characters, in one transaction.
+async fn switch(
+    state: &AppState,
+    account: &CurrentAccount,
+    ip: Option<std::net::IpAddr>,
+    character_id: i64,
+    cats: &[&'static Category],
+    enabled: bool,
+) -> Result<Switched, AdminError> {
+    if !enabled && let Some(cat) = cats.iter().find(|c| c.required) {
         return Err(bad(format!(
             "{} can't be switched off: Sovrel needs it to know who you are",
             cat.label
@@ -769,28 +848,30 @@ async fn set_category(
         return Err(bad("That character isn't on your account"));
     };
 
-    if input.enabled {
-        sqlx::query("DELETE FROM scope_restrictions WHERE character_id = $1 AND category = $2")
+    for cat in cats {
+        if enabled {
+            sqlx::query("DELETE FROM scope_restrictions WHERE character_id = $1 AND category = $2")
+                .bind(character_id)
+                .bind(cat.key)
+                .execute(&mut *tx)
+                .await
+                .map_err(db_error)?;
+        } else {
+            sqlx::query(
+                "INSERT INTO scope_restrictions (character_id, category, client_ip)
+                 VALUES ($1, $2, $3::inet) ON CONFLICT DO NOTHING",
+            )
             .bind(character_id)
             .bind(cat.key)
+            .bind(ip.map(|i| i.to_string()))
             .execute(&mut *tx)
             .await
             .map_err(db_error)?;
-    } else {
-        sqlx::query(
-            "INSERT INTO scope_restrictions (character_id, category, client_ip)
-             VALUES ($1, $2, $3::inet) ON CONFLICT DO NOTHING",
-        )
-        .bind(character_id)
-        .bind(cat.key)
-        .bind(ip.map(|i| i.to_string()))
-        .execute(&mut *tx)
-        .await
-        .map_err(db_error)?;
-        // What was read with it goes at once, not at the next sweep.
-        crate::pilot::forget_category(&mut *tx, character_id, cat.key)
-            .await
-            .map_err(db_error)?;
+            // What was read with it goes at once, not at the next sweep.
+            crate::pilot::forget_category(&mut *tx, character_id, cat.key)
+                .await
+                .map_err(db_error)?;
+        }
     }
     let restricted = restricted_categories(&mut *tx, character_id)
         .await
@@ -804,20 +885,22 @@ async fn set_category(
     .execute(&mut *tx)
     .await
     .map_err(db_error)?;
-    audit(
-        &mut tx,
-        account.account_id,
-        ip,
-        if input.enabled {
-            "consent.category_allowed"
-        } else {
-            "consent.category_restricted"
-        },
-        "character",
-        character_id,
-        serde_json::json!({ "category": cat.key, "scopes": cat.scopes }),
-    )
-    .await?;
+    for cat in cats {
+        audit(
+            &mut tx,
+            account.account_id,
+            ip,
+            if enabled {
+                "consent.category_allowed"
+            } else {
+                "consent.category_restricted"
+            },
+            "character",
+            character_id,
+            serde_json::json!({ "category": cat.key, "scopes": cat.scopes }),
+        )
+        .await?;
+    }
     tx.commit().await.map_err(db_error)?;
 
     // Drop the cached access token, then re-check the State (a State may require the scopes).
@@ -826,15 +909,19 @@ async fn set_category(
         .await
         .map_err(db_error)?;
 
-    let needs_sign_in = input.enabled
-        && cat
-            .scopes
-            .iter()
-            .any(|s| !ccp_scopes.iter().any(|g| g == s));
-    Ok(Json(Switched {
+    let sign_in_categories: Vec<&'static str> = if enabled {
+        cats.iter()
+            .filter(|c| !category_granted(c.key, &ccp_scopes))
+            .map(|c| c.key)
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Ok(Switched {
         granted_scopes: granted,
-        needs_sign_in,
-    }))
+        needs_sign_in: !sign_in_categories.is_empty(),
+        sign_in_categories,
+    })
 }
 
 #[cfg(test)]
@@ -970,7 +1057,7 @@ mod tests {
         ]
         .map(String::from)
         .to_vec();
-        let asked = grant_scope_list(&now, "skills");
+        let asked = grant_scope_list(&now, &["skills"]);
         for scope in now.iter().map(String::as_str).chain([
             "esi-skills.read_skills.v1",
             "esi-clones.read_implants.v1",
@@ -980,12 +1067,58 @@ mod tests {
         }
         assert!(!asked.iter().any(|s| s.contains("esi-mail")));
         // A character with no working token still asks for the identity category.
-        let fresh = grant_scope_list(&[], "mail");
+        let fresh = grant_scope_list(&[], &["mail"]);
         assert!(fresh.iter().any(|s| s == "publicData"));
         assert!(fresh.iter().any(|s| s == "esi-mail.read_mail.v1"));
 
         assert!(category_granted("skills", &asked));
         assert!(!category_granted("mail", &asked));
+    }
+
+    #[test]
+    fn one_grant_asks_for_every_chosen_category() {
+        let now: Vec<String> = ["publicData", "esi-characters.read_corporation_roles.v1"]
+            .map(String::from)
+            .to_vec();
+        let asked = grant_scope_list(&now, &["skills", "wallet", "mail"]);
+        for key in ["core", "skills", "wallet", "mail"] {
+            assert!(category_granted(key, &asked), "{key}");
+        }
+        assert!(asked.iter().any(|s| s == STRUCTURE_NAMES_SCOPE));
+        assert!(!category_granted("assets", &asked));
+        // Sorted and without repeats: it goes straight into CCP's scope parameter.
+        let mut sorted = asked.clone();
+        sorted.sort();
+        sorted.dedup();
+        assert_eq!(asked, sorted);
+        let param = scope_param(&asked);
+        assert!(
+            param.contains("esi-wallet.read_character_wallet.v1"),
+            "{param}"
+        );
+        assert!(param.contains("esi-mail.read_mail.v1"), "{param}");
+    }
+
+    #[test]
+    fn grant_keys_are_a_comma_list_of_grantable_categories() {
+        assert_eq!(parse_grant_keys("skills"), Some(vec!["skills"]));
+        // Catalogue order, each once, spaces ignored.
+        assert_eq!(
+            parse_grant_keys(" mail,skills , mail,,wallet"),
+            Some(vec!["skills", "wallet", "mail"])
+        );
+        assert_eq!(parse_grant_keys(""), None);
+        assert_eq!(parse_grant_keys(" , "), None);
+        assert_eq!(parse_grant_keys("skills,bogus"), None);
+
+        let choice = parse_scope_choice(Some(&serde_json::json!({"mail": "off"})));
+        assert_eq!(
+            grant_keys(&choice, "skills,wallet"),
+            Some(vec!["skills", "wallet"])
+        );
+        // One key the pilot may not share refuses the whole grant.
+        assert_eq!(grant_keys(&choice, "skills,mail"), None);
+        assert_eq!(grant_keys(&choice, "core,skills"), None);
     }
 
     #[test]

@@ -94,18 +94,57 @@ pub struct StartForm {
     /// `1`: an HR application. Asks for every category. Ordinary sign-in does not set this.
     #[serde(default)]
     pub hr: Option<String>,
-    /// A grant: the category to add for `character`, one of the signed-in account's characters.
+    /// A grant: the categories to add for `character`, one of the signed-in account's
+    /// characters. Comma-separated (`skills,wallet`): one EVE sign-in asks for all of them.
     #[serde(default)]
     pub grant: Option<String>,
     #[serde(default)]
     pub character: Option<i64>,
 }
 
-/// The character and category a grant is for, carried through CCP in the PKCE cookie.
+/// The character and categories a grant is for, carried through CCP in the PKCE cookie.
 #[derive(Serialize, Deserialize)]
 struct GrantTarget {
     character_id: i64,
-    category: String,
+    #[serde(default)]
+    categories: Vec<String>,
+    /// A cookie written before grants could carry several categories (it lives ten minutes).
+    #[serde(default, skip_serializing)]
+    category: Option<String>,
+}
+
+impl GrantTarget {
+    /// Every category of the grant.
+    fn keys(&self) -> Vec<&str> {
+        self.categories
+            .iter()
+            .chain(self.category.iter())
+            .map(String::as_str)
+            .collect()
+    }
+}
+
+/// Where the callback sends the pilot after a grant: every category granted, or which ones CCP
+/// left out (and which it did grant, if any).
+fn grant_redirect(character_id: i64, keys: &[&str], effective_scopes: &[String]) -> String {
+    let (granted, missing): (Vec<&str>, Vec<&str>) = keys
+        .iter()
+        .partition(|k| crate::scopes::category_granted(k, effective_scopes));
+    if missing.is_empty() {
+        return format!(
+            "/characters?granted={}&character={character_id}",
+            granted.join(",")
+        );
+    }
+    let mut to = format!(
+        "/characters?grant_error=not_granted&character={character_id}&category={}",
+        missing.join(",")
+    );
+    if !granted.is_empty() {
+        to.push_str("&granted=");
+        to.push_str(&granted.join(","));
+    }
+    to
 }
 
 #[derive(Deserialize)]
@@ -292,7 +331,8 @@ async fn start_login(
 }
 
 /// POST /sso/start — submitted by the disclosure screen. A sign-in asks CCP for the identity
-/// category. `grant` + `character` adds one category for one of the account's characters.
+/// category. `grant` + `character` adds the chosen categories for one of the account's
+/// characters, all in one EVE sign-in.
 /// `hr=1` is the HR application and asks for every category that isn't off.
 async fn start_with_disclosure(
     State(state): State<AppState>,
@@ -380,14 +420,14 @@ async fn start_with_disclosure(
     )
 }
 
-/// A grant: asks CCP for the scopes the character may use now plus the category's, and
-/// remembers which character must come back.
+/// A grant: asks CCP for the scopes the character may use now plus every chosen category's,
+/// and remembers which character must come back.
 async fn start_grant(
     state: &AppState,
     current_user: Option<&CurrentAccount>,
     jar: PrivateCookieJar,
     form: &StartForm,
-    key: &str,
+    raw_keys: &str,
 ) -> Result<(PrivateCookieJar, Redirect), ApiError> {
     let start_failed = || fail(StatusCode::INTERNAL_SERVER_ERROR, "Could not start sign-in");
     let Some(user) = current_user else {
@@ -409,12 +449,12 @@ async fn start_grant(
     let choice = crate::scopes::scope_choice(&state.db)
         .await
         .map_err(start_failed())?;
-    if !crate::scopes::grantable(&choice, key) {
+    let Some(keys) = crate::scopes::grant_keys(&choice, raw_keys) else {
         return Err((
             StatusCode::BAD_REQUEST,
             "That category can't be shared here".into(),
         ));
-    }
+    };
     // The scopes Sovrel may use now, from a working token only.
     let usable_now: Option<Vec<String>> = sqlx::query_scalar(
         "SELECT CASE WHEN t.status IN ('valid', 'missing_scopes') THEN t.granted_scopes
@@ -434,7 +474,7 @@ async fn start_grant(
             "That character isn't on your account".into(),
         ));
     };
-    let scopes = crate::scopes::grant_scope_list(&usable_now, key);
+    let scopes = crate::scopes::grant_scope_list(&usable_now, &keys);
     begin_sso(
         state,
         Some(user.account_id),
@@ -444,7 +484,8 @@ async fn start_grant(
         CorpUnits::default(),
         Some(GrantTarget {
             character_id,
-            category: key.to_string(),
+            categories: keys.iter().map(|k| k.to_string()).collect(),
+            category: None,
         }),
     )
 }
@@ -697,7 +738,8 @@ async fn handle_callback(
             session_jar,
             Redirect::to(&format!(
                 "/characters?grant_error=wrong_character&character={}&category={}",
-                grant.character_id, grant.category
+                grant.character_id,
+                grant.keys().join(",")
             )),
         ));
     }
@@ -712,27 +754,30 @@ async fn handle_callback(
         .unwrap_or_else(|| granted_scopes.clone());
 
     if let Some(grant) = &pkce.grant {
-        // Granting a category switches it back on and answers the request.
+        // Granting a category switches it back on and answers the request, for every
+        // category the pilot chose.
         let mut tx = state.db.begin().await.map_err(fail(
             StatusCode::INTERNAL_SERVER_ERROR,
             "Could not save character",
         ))?;
-        sqlx::query("DELETE FROM scope_restrictions WHERE character_id = $1 AND category = $2")
-            .bind(character_id)
-            .bind(&grant.category)
-            .execute(&mut *tx)
-            .await
-            .map_err(fail(
-                StatusCode::INTERNAL_SERVER_ERROR,
-                "Could not save character",
-            ))?;
-        if crate::scopes::category_granted(&grant.category, &effective_scopes) {
-            crate::scopes::clear_answer(&mut *tx, character_id, &grant.category)
+        for key in grant.keys() {
+            sqlx::query("DELETE FROM scope_restrictions WHERE character_id = $1 AND category = $2")
+                .bind(character_id)
+                .bind(key)
+                .execute(&mut *tx)
                 .await
                 .map_err(fail(
                     StatusCode::INTERNAL_SERVER_ERROR,
                     "Could not save character",
                 ))?;
+            if crate::scopes::category_granted(key, &effective_scopes) {
+                crate::scopes::clear_answer(&mut *tx, character_id, key)
+                    .await
+                    .map_err(fail(
+                        StatusCode::INTERNAL_SERVER_ERROR,
+                        "Could not save character",
+                    ))?;
+            }
         }
         tx.commit().await.map_err(fail(
             StatusCode::INTERNAL_SERVER_ERROR,
@@ -850,17 +895,7 @@ async fn handle_callback(
         }
         None if pkce.grant.is_some() => {
             let grant = pkce.grant.as_ref().expect("checked above");
-            let to = if crate::scopes::category_granted(&grant.category, &effective_scopes) {
-                format!(
-                    "/characters?granted={}&character={character_id}",
-                    grant.category
-                )
-            } else {
-                format!(
-                    "/characters?grant_error=not_granted&character={character_id}&category={}",
-                    grant.category
-                )
-            };
+            let to = grant_redirect(character_id, &grant.keys(), &effective_scopes);
             (pkce_jar, to)
         }
         None => match pkce_jar
@@ -1329,6 +1364,45 @@ mod tests {
         // A grant that added something the stored token lacks is never "narrower".
         let other = v(&["publicData", "esi-wallet.read_character_wallet.v1"]);
         assert!(!is_strict_superset(&wider, &other));
+    }
+
+    #[test]
+    fn a_grant_cookie_carries_every_category() {
+        let target = GrantTarget {
+            character_id: 7,
+            categories: vec!["skills".into(), "wallet".into()],
+            category: None,
+        };
+        let json = serde_json::to_string(&target).unwrap();
+        let back: GrantTarget = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.keys(), vec!["skills", "wallet"]);
+        // A cookie from before multi-category grants still reads.
+        let old: GrantTarget =
+            serde_json::from_str(r#"{"character_id":7,"category":"mail"}"#).unwrap();
+        assert_eq!(old.keys(), vec!["mail"]);
+    }
+
+    #[test]
+    fn grant_callback_reports_each_category() {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let all = v(&[
+            "publicData",
+            "esi-wallet.read_character_wallet.v1",
+            "esi-mail.read_mail.v1",
+        ]);
+        assert_eq!(
+            grant_redirect(9, &["wallet", "mail"], &all),
+            "/characters?granted=wallet,mail&character=9"
+        );
+        let partial = v(&["publicData", "esi-wallet.read_character_wallet.v1"]);
+        assert_eq!(
+            grant_redirect(9, &["wallet", "mail"], &partial),
+            "/characters?grant_error=not_granted&character=9&category=mail&granted=wallet"
+        );
+        assert_eq!(
+            grant_redirect(9, &["mail"], &partial),
+            "/characters?grant_error=not_granted&character=9&category=mail"
+        );
     }
 
     #[test]

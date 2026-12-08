@@ -382,6 +382,27 @@ function ScopeSettings() {
           that explains it. An HR application asks for every category that isn&apos;t off. Pilots can switch any category off again; leaders see who did.
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-2 text-xs">
+        <span className="text-slate-400">Set every category to</span>
+        {LEVELS.map((l) => {
+          const already = data.categories.filter((c) => !c.required).every((c) => (levels[c.key] ?? "optional") === l.value);
+          return (
+            <button
+              key={l.value}
+              title={l.hint}
+              disabled={already}
+              onClick={() => {
+                setSaved(false);
+                setLevels((prev) => ({ ...prev, ...Object.fromEntries(data.categories.filter((c) => !c.required).map((c) => [c.key, l.value])) }));
+              }}
+              className="rounded-full border border-line px-2.5 py-0.5 text-slate-300 hover:text-slate-100 disabled:opacity-40"
+            >
+              {l.label}
+            </button>
+          );
+        })}
+        <span className="text-[11px] text-slate-500">Nothing changes until you save.</span>
+      </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {data.categories.map((c) => (
           <div key={c.key} className={`flex gap-3 rounded-xl border border-line px-3 py-2 ${c.required ? "opacity-70" : ""}`}>

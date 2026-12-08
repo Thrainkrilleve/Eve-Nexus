@@ -207,13 +207,21 @@ come from the proxy's address and they share one allowance.
 
 - **What sign-in asks for.** Signing in asks EVE only for *Identity & corporation roles*,
   after one screen that explains it. Every other category is shared per character, from the
-  section that needs it (or from Characters): a short screen for that one category, then EVE's
-  page, where the pilot must pick that same character (any other is ignored). The request keeps
-  what the character already shares. **I agree** records the agreement (scopes, policy version,
+  section that needs it (or from Characters): a short screen for what is being shared, then
+  EVE's page, where the pilot must pick that same character (any other is ignored). The request
+  keeps what the character already shares.
+- **Several at once.** On **Characters** a pilot ticks every category they want for a character,
+  then presses **Share N with one EVE sign-in**: one screen lists them all and one EVE sign-in
+  asks for all of them (`POST /sso/start` with `grant=skills,wallet`). **Turn all on** does the
+  same for everything the organisation hasn't turned off, and **Turn all off** switches every
+  category off except identity. A character page with several unshared sections offers
+  **Share all** too. If EVE grants only some of them, the ones it granted are kept and the page
+  says which are missing. **I agree** records the agreement (scopes, policy version,
   time, IP in `scope_consents`). An HR application asks for every category at once.
 - **Levels.** On Admin → Organisation → **What Sovrel asks pilots for**, each category is
   **Off** (never asked for, sections hidden), **Optional** (the default: pilots can share it) or
-  **Requested** (reminders come in a later release). Scopes are not set per State. A pilot can
+  **Requested** (reminders come in a later release). **Set every category to** Off, Optional or
+  Requested changes them all at once (save to apply). Scopes are not set per State. A pilot can
   answer **Not now** on a section; leaders see "chose not to share".
 - **A later sign-in keeps what was shared.** If a character's stored token still works and
   carries more than the new sign-in, Sovrel keeps it (it checks with EVE first).

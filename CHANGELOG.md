@@ -7,6 +7,15 @@
 
 ### New
 
+- **Share several EVE categories with one sign-in.** On Characters, tick every category you
+  want to share for a character, then press **Share N with one EVE sign-in**: one screen lists
+  them and one EVE sign-in asks for all of them, instead of one sign-in per category.
+  **Turn all on** and **Turn all off** switch every category for a character at once (turning
+  all on ends in one sign-in for whatever isn't shared yet). A character page with several
+  unshared sections has a **Share all** button. Admins can set every category to Off, Optional
+  or Requested at once on Admin → Organisation. See
+  [Operations → Consent and pilot data](docs/wiki/Operations.md#consent-and-pilot-data).
+
 - **Automatic database backups.** A `backup` service in Docker Compose backs the database up
   daily (03:00 UTC, kept 14 days, into `./backups`), checks each backup and never deletes the
   last good ones. System Health shows the last good backup and warns when backups fail or

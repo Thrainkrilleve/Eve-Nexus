@@ -30,6 +30,7 @@ export interface DisclosureInfo {
   report_retention_days: number;
 }
 
+/** `category`: a grant's categories, comma-separated (`skills,wallet`). */
 export function useDisclosure(hrApply = false, category?: string) {
   const [info, setInfo] = useState<DisclosureInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -42,17 +43,17 @@ export function useDisclosure(hrApply = false, category?: string) {
   return { info, error };
 }
 
-/** Sharing one category for one character (docs/design/scope-model.md). */
+/** Sharing categories for one character with one EVE sign-in (docs/design/scope-model.md). */
 export interface GrantTarget {
   characterId: number;
   characterName: string;
-  category: string;
+  categories: string[];
 }
 
 /**
  * The screen pilots see before EVE's sign-in: what Sovrel will read and who can see it.
  * "Continue" posts a real form to /sso/start, which checks the Origin and the policy version.
- * A sign-in asks EVE for identity and roles; a grant adds one category for one character;
+ * A sign-in asks EVE for identity and roles; a grant adds the chosen categories for one character;
  * an HR application asks for every category. Pilots switch categories off on Characters.
  */
 export function Disclosure({
@@ -67,11 +68,16 @@ export function Disclosure({
   characterName?: string;
   /** HR application: the disclosure lists every category, and the form sends hr=1. */
   hrApply?: boolean;
-  /** Share one category for one of the account's characters. */
+  /** Share one or more categories for one of the account's characters, in one EVE sign-in. */
   grant?: GrantTarget;
 }) {
-  const { info, error } = useDisclosure(hrApply, grant?.category);
-  const grantLabel = grant ? (info?.categories[0]?.label ?? "this") : null;
+  const grantKeys = grant?.categories.join(",");
+  const { info, error } = useDisclosure(hrApply, grantKeys);
+  const grantLabel = grant
+    ? info && info.categories.length > 1
+      ? `${info.categories.length} categories`
+      : (info?.categories[0]?.label ?? "this")
+    : null;
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="disclosure-title">
@@ -95,6 +101,7 @@ export function Disclosure({
                 <>
                   EVE will ask you to confirm. On EVE&apos;s page, pick <strong className="text-slate-200">{grant.characterName}</strong>; Sovrel ignores any
                   other character. What {grant.characterName} already shares stays as it is.
+                  {grant.categories.length > 1 && " One EVE sign-in asks for everything listed below."}
                 </>
               ) : (
                 <>
@@ -155,7 +162,7 @@ export function Disclosure({
           {hrApply && <input type="hidden" name="hr" value="1" />}
           {grant && (
             <>
-              <input type="hidden" name="grant" value={grant.category} />
+              <input type="hidden" name="grant" value={grantKeys} />
               <input type="hidden" name="character" value={grant.characterId} />
             </>
           )}

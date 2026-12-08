@@ -146,6 +146,10 @@ export function PilotView({ id }: { id: number }) {
   const c = profile.character;
   const name = (n: number | null | undefined) => (n == null ? "—" : (profile.names[n] ?? `#${n}`));
   const pub = profile.sections.find((s) => s.key === "public")?.data;
+  /** Categories this pilot could share from the cards below; one EVE sign-in can take them all. */
+  const unshared = profile.own
+    ? [...new Set(profile.sections.filter((s) => (s.state === "not_granted" || s.state === "declined") && s.category).map((s) => s.category!.key))]
+    : [];
 
   return (
     <div className="space-y-5">
@@ -197,6 +201,18 @@ export function PilotView({ id }: { id: number }) {
         )}
       </header>
 
+      {unshared.length > 1 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface px-5 py-3 text-xs text-slate-300">
+          <span className="flex-1">{unshared.length} sections below aren&apos;t shared yet. Share them all with one EVE sign-in, or pick them one by one.</span>
+          <button
+            onClick={() => setGrant({ characterId: c.character_id, characterName: c.character_name, categories: unshared })}
+            className="rounded-full bg-accent px-3 py-1 font-semibold text-canvas hover:brightness-110"
+          >
+            Share all {unshared.length}
+          </button>
+        </div>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-[1fr_18rem]">
         <div className="grid content-start gap-4 md:grid-cols-2">
           {profile.sections
@@ -207,7 +223,7 @@ export function PilotView({ id }: { id: number }) {
                 s={s}
                 profile={profile}
                 own={profile.own}
-                onShare={(category) => setGrant({ characterId: profile.character.character_id, characterName: profile.character.character_name, category })}
+                onShare={(category) => setGrant({ characterId: profile.character.character_id, characterName: profile.character.character_name, categories: [category] })}
                 onChanged={load}
               />
             ))}
