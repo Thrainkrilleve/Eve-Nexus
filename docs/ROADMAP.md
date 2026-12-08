@@ -8,8 +8,10 @@ Working roadmap for the repository.
   read API for outside apps (v1), a privacy policy page, background-check reports kept until
   retention, MFA fixes and a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
   Each release is a signed container image with an SBOM and build provenance.
-- **Now:** proving the add-on path end to end: an outside test app signs in with Sovrel and
-  reads the read API. Then v0.2.1 (below).
+- **Add-on path proven (2026-12-08):** an outside test app signed in with Sovrel and read the
+  read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
+  (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
+- **Now:** v0.2.1 (below).
 - **Next in the build order:** the scope model change, then Phase 4 operations.
 
 ## Releases and project health
@@ -18,7 +20,7 @@ Working roadmap for the repository.
 |---|---|
 | v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
-| v0.2.1: install and operations fixes (first-run settings, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | Next |
+| v0.2.1: install and operations fixes (required settings checked at startup, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | In progress |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
@@ -121,7 +123,7 @@ What comes after the OIDC provider, in this order:
    token's scopes allow (character, corporation, alliance, State, groups, linked characters)
    without using the pilot UI. See [Read API](design/read-api.md). The
    access token from this provider is the credential. No implicit grant, no client-credentials
-   grant, no dynamic registration. Next: an end-to-end test with an outside app, as the
+   grant, no dynamic registration. Tested end to end with an outside app (2026-12-08), the
    first proof of the add-on path.
 2. **Scope model change** (design, then build). `publicData` is always required. Every other
    scope is requested by the section that needs it, the first time the pilot uses that section
@@ -151,7 +153,7 @@ What comes after the OIDC provider, in this order:
 | Access Control admin (`/admin/states`): States with rules and permissions; Groups with eligible States, Discord role and permissions; permission matrix. ESI scopes come from Admin → Organisation categories, not from a State. Changes are audit-logged and re-check every pilot within seconds | Done, tested live |
 | Groups directory (`/groups`): open groups to join, requestable groups with manager approval, invite-only groups; managers handle requests and members, admins pick managers. Pilots whose State stops qualifying leave the group automatically | Done, tested live |
 | Discord sync: pilots link on Connected Services (and are added to the server); roles follow their State and Groups, nickname set to the main character; only mapped roles are touched; unmapped roles are stripped; role pickers in Access Control | Done, tested live |
-| Cut-down OIDC provider and client registry | Done; end-to-end test with an outside app in progress |
+| Cut-down OIDC provider and client registry | Done; tested end to end with an outside app |
 | Bearer REST API for outside apps (versioned; uses the OIDC access token) | v1 built: `/ext/v1/me`, `/me/groups`, `/me/characters` ([design](design/read-api.md)). Data about other pilots comes later |
 | Admin MFA, part 1: passkeys, security keys and authenticator apps on EVE accounts; step-up before dangerous admin actions; a switch to require it for admins ([design](design/admin-mfa.md)) | Done |
 | Admin MFA, part 2: a local install account with a password and recovery codes, for when EVE sign-in is down | Planned |

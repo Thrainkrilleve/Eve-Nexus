@@ -16,10 +16,31 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Each platform builds on a native runner: no QEMU, so arm64 isn't emulated.
+  # Stays on GitHub-hosted runners, so a tag still publishes when the dev PC is off.
+  build-amd64:
+    name: Build linux/amd64
+    uses: ./.github/workflows/release-build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      platform: linux/amd64
+      runner: ubuntu-24.04
+
+  build-arm64:
+    name: Build linux/arm64
+    uses: ./.github/workflows/release-build.yml
+    permissions:
+      contents: read
+      packages: write
+    with:
+      platform: linux/arm64
+      runner: ubuntu-24.04-arm
+
   publish:
-    # Stays on GitHub-hosted runners. A tag should still publish when the dev PC
-    # is off, and the multi-arch build is heavier than the CI sidecar.
     name: Publish image and draft release
+    needs: [build-amd64, build-arm64]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -27,29 +48,12 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - name: Check out (SHA-256 repository)
-        env:
-          TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          SHA: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          # actions/checkout creates a SHA-1 repository and cannot fetch this one.
-          git init --quiet --object-format=sha256 .
-          git remote add origin "https://github.com/${REPO}"
-          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
-          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
-          git checkout --quiet --detach FETCH_HEAD
-
       - name: Image name
         id: image
         run: |
           set -euo pipefail
           owner=$(printf '%s' "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')
           echo "name=ghcr.io/${owner}/sovrel" >> "$GITHUB_OUTPUT"
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
       - name: Set up Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -61,16 +65,20 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push
+      - name: Join the platforms under the version tag
         id: build
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          platforms: linux/amd64,linux/arm64
-          push: true
-          tags: ${{ steps.image.outputs.name }}:${{ github.ref_name }}
-          sbom: true
-          provenance: mode=max
+        env:
+          IMAGE: ${{ steps.image.outputs.name }}
+          TAG: ${{ github.ref_name }}
+          AMD64: ${{ needs.build-amd64.outputs.digest }}
+          ARM64: ${{ needs.build-arm64.outputs.digest }}
+        run: |
+          set -euo pipefail
+          # Each source is an index holding the image and its SBOM and provenance, so the
+          # attestations carry over into the joined index.
+          docker buildx imagetools create --tag "${IMAGE}:${TAG}" "${IMAGE}@${AMD64}" "${IMAGE}@${ARM64}"
+          digest=$(docker buildx imagetools inspect "${IMAGE}:${TAG}" --format '{{.Manifest.Digest}}')
+          echo "digest=${digest}" >> "$GITHUB_OUTPUT"
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4

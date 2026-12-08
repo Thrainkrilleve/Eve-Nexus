@@ -10,12 +10,17 @@
 - `EVE_CLIENT_SECRET` and `PUBLIC_URL` are now required. Sovrel and Docker Compose stop at
   startup and name the missing setting.
 - The app's logo and name read "S" and "SOVREL" (they still said "N" and "EVE SOVREL").
+- Docker Compose passes `TELEMETRY_URL` through, so `TELEMETRY_URL=off` in `.env` works there.
+- Admin → OIDC Clients has Copy buttons for the client ID and a new secret.
+- Release images build each platform on a native runner instead of emulating arm64, so a
+  release takes minutes instead of about an hour.
 
 ### Docs
 
 - Wider pages and roomier tables on the docs site.
 - Getting Help links GitHub issues, and the security policy for vulnerabilities.
 - New screenshots.
+- `BIND_ADDR`: the documented default is now the real one, `127.0.0.1:8080`.
 
 ## v0.2.0 (2026-12-07)
 

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useState } from "react";
-import { KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 
 interface Rule {
@@ -103,7 +103,10 @@ export function OidcClients() {
       {secret && (
         <div className="rounded-xl border border-warn/40 bg-warn/10 p-4">
           <p className="text-sm font-semibold text-amber-200">Copy this secret now. Sovrel only stores a hash of it.</p>
-          <input readOnly value={secret} onFocus={(e) => e.target.select()} className={`${input} mt-2 font-mono-tabular`} />
+          <div className="mt-2 flex items-center gap-2">
+            <input readOnly value={secret} onFocus={(e) => e.target.select()} className={`${input} font-mono-tabular`} />
+            <CopyButton value={secret} label="secret" />
+          </div>
         </div>
       )}
 
@@ -161,7 +164,9 @@ export function OidcClients() {
                   {c.name}{" "}
                   {!c.enabled && <span className="text-xs font-normal text-warn">disabled</span>}
                 </h2>
-                <p className="font-mono-tabular text-xs text-slate-500">{c.client_id}</p>
+                <p className="flex items-center gap-1 font-mono-tabular text-xs text-slate-500">
+                  {c.client_id} <CopyButton value={c.client_id} label="client ID" />
+                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <button className={ghost} onClick={() => { setEditing(c.id); setSecret(null); }}>Edit</button>
@@ -348,5 +353,28 @@ function Editor({
         </button>
       </div>
     </form>
+  );
+}
+
+/** Copies a value, so IDs like `l` and `1` don't get mistyped. */
+function CopyButton({ value, label }: { value: string; label: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const t = window.setTimeout(() => setCopied(false), 1500);
+    return () => window.clearTimeout(t);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      title={copied ? "Copied" : `Copy ${label}`}
+      aria-label={copied ? "Copied" : `Copy ${label}`}
+      className="inline-flex shrink-0 items-center rounded p-1 text-slate-400 hover:bg-white/5 hover:text-slate-100"
+      onClick={() => {
+        void navigator.clipboard.writeText(value).then(() => setCopied(true));
+      }}
+    >
+      {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+    </button>
   );
 }
