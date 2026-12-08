@@ -35,7 +35,7 @@ What to keep from the Alliance Auth admin tools already in use (the toolkit plug
 
 ## Where it runs
 
-Compose today builds `sovrel:0.2.0`, pins `postgres:17.12-alpine`, publishes Sovrel on loopback, and puts `cloudflared` in the `sovrel` image. Migrations run as `sovrel_owner` (`DATABASE_MIGRATE_URL`) before the process listens, then the API connects as `sovrel_app`, which does not own the tables. `GET /api/v1/health` stays a database liveness probe and gains no new fields.
+Compose today builds `sovrel:0.2.1`, pins `postgres:17.12-alpine`, publishes Sovrel on loopback, and puts `cloudflared` in the `sovrel` image. Migrations run as `sovrel_owner` (`DATABASE_MIGRATE_URL`) before the process listens, then the API connects as `sovrel_app`, which does not own the tables. `GET /api/v1/health` stays a database liveness probe and gains no new fields.
 
 v1 backups run inside `sovrel`. The image build copies `pg_dump` and `pg_restore` from a Debian-based Postgres 17 image of the same major (the Alpine server image is musl; the runtime image is glibc). That copy happens in the Dockerfile. The running container does not install packages. The client major must match the server. The database password is passed in a `PGPASSFILE` the process creates with mode `0600`, never on the command line, so it cannot land in the log ring or the live output.
 

@@ -3,7 +3,23 @@
 
 # Changelog
 
-## Unreleased
+## v0.2.1 (2026-12-08)
+
+### Upgrading from v0.2.0
+
+- **Check `.env` has `EVE_CLIENT_SECRET` and `PUBLIC_URL`.** Both are now required; Sovrel and
+  Docker Compose stop at startup and name the missing one. Installs that followed the
+  Installation guide already set both.
+- Then `docker compose up -d --build` (or pull `ghcr.io/thrainkrilleve/sovrel:v0.2.1`). No
+  database changes.
+- Optional: `UPDATE_CHECK=off` in `.env` if this server shouldn't ask GitHub for new releases.
+
+### New
+
+- **Update notice.** System Health shows the version this server runs and, once a day, checks
+  GitHub for the latest Sovrel release. When a newer one is out it says so and links the
+  release notes. Nothing about the install is sent; `UPDATE_CHECK=off` stops the check. See
+  [Telemetry → Update check](docs/wiki/Telemetry.md#update-check).
 
 ### Changed
 
@@ -14,6 +30,9 @@
 - Admin → OIDC Clients has Copy buttons for the client ID and a new secret.
 - Release images build each platform on a native runner instead of emulating arm64, so a
   release takes minutes instead of about an hour.
+- The image builds the web UI once instead of once per platform, and keeps a separate build
+  cache per platform.
+- The telemetry Worker serves only on its custom domain (`workers_dev = false`).
 
 ### Docs
 
