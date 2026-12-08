@@ -85,6 +85,30 @@ Replace the current "dark dashboard" look with a distinct visual identity.
 - [ ] Every new module ships in the new style (Access Control is the first)
 - [ ] Later: slice 2, the living map of New Eden (option 2 in the options brief)
 
+### Maps (added 2026-12-08)
+Three maps, kept separate: each has its own page, data and permissions.
+- [ ] **Pilot map:** where your own characters are, from the Location category.
+- [ ] **Corporation / alliance map:** members who share Location, sovereignty, structures and
+      timers, for leaders of that unit. Builds on Phase 4 structures and timers.
+- [ ] **Wormhole map:** [Wormies](https://github.com/Thrainkrilleve/wormies-beta), a
+      WormholeSystems build (MIT) that already runs beside Sovrel. See
+      [Wormies](#wormies-wormhole-mapper-added-2026-12-08).
+- The New Eden maps may reuse Wormies' map rendering (MIT, kept with its notice) where it
+  fits. They stay their own screens; the slice 2 "living map" in the UI redesign is the same
+  work as the corporation / alliance map.
+
+### Wormies (wormhole mapper, added 2026-12-08)
+Wormies signs in through an outside OIDC provider today (Alliance Auth), reading groups, state,
+characters and a permission from the ID token. Sovrel is an OIDC provider, so:
+- [ ] Sign in to Wormies with Sovrel: a Sovrel OIDC client for Wormies, with the claims it
+      reads (groups, State, characters, a "may use the mapper" permission). Wormies keeps its
+      own map data.
+- [ ] Decide how Wormies gets live locations. With Alliance Auth a plugin lends it ESI access
+      tokens; Sovrel's rule so far is that outside apps never get ESI scopes. Options: a read
+      API route for locations of pilots who share Location, or a narrow, audited token loan
+      for the location scopes only.
+- Later, Wormies may become an installable add-on (build order step 5).
+
 ### IT wiki (install, troubleshoot, get help)
 Documentation for the people who run Sovrel, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
@@ -137,7 +161,8 @@ What comes after the OIDC provider, in this order:
    Applying through HR requests everything; after HR is done the pilot may switch categories
    off again. Leaders still see switched-off categories. [Design](design/scope-model.md) agreed
    2026-12-08; slice 1 (identity-only sign-in, per-category sharing, levels) is in v0.2.1.
-3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP.
+3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
+   See [Phase 4 details](#phase-4-details-added-2026-12-08).
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -152,6 +177,22 @@ What comes after the OIDC provider, in this order:
    Sovrel, modelled on existing Alliance Auth admin tooling. Includes automatic
    database backups and versioned releases and tags.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
+
+## Phase 4 details (added 2026-12-08)
+
+- **Doctrines and fittings, synced with the game.** ESI reads and writes a character's own saved
+  fittings (`esi-fittings.read_fittings.v1`, `esi-fittings.write_fittings.v1`). There is no ESI
+  route for corporation or alliance fittings (as far as found; check before building), so the
+  in-game corporation fittings tab can't be synced. Instead:
+  - import a doctrine from a fit manager's saved fittings, or from an EFT paste;
+  - push doctrine fits into each pilot's own in-game fittings, with their consent (a new
+    category);
+  - show who can fly each fit, from the skills Sovrel already reads.
+- **Buyback.** A pilot pastes items and gets a quote priced from market data (Jita by
+  default), then makes the item exchange contract in game (ESI can't create contracts).
+  Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
+  and marks it matched, wrong or late.
+- **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
 
 ## Phase 2: Access, Discord, OIDC (in progress)
 
@@ -193,7 +234,7 @@ Planned split:
 
 - **Phase 2:** see the Phase 2 table above.
 - **Phase 3:** HR and audit (recruitment queue, compliance, pilot audit views).
-- **Phase 4:** Operations (timers, structures, fleets/PAPs, doctrines, SRP).
+- **Phase 4:** Operations (timers, structures, fleets/PAPs, doctrines, SRP, buyback).
 - **Phase 5:** SeAT import and multi-tenant mode. The Alliance Auth import moved up: see the
   build order (agreed 2026-12-05). EVE logins only work with the EVE application that issued
   them, so an imported pilot signs in once more unless Sovrel uses that same application.
