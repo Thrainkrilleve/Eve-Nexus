@@ -13,6 +13,8 @@ import { Disclosure, useDisclosure, type GrantTarget, type ScopeCategory } from 
 interface Switched {
   granted_scopes: string[];
   needs_sign_in: boolean;
+  /** Categories switched on that still need an EVE sign-in. */
+  sign_in_categories: string[];
 }
 
 const STATUS_STYLE: Record<string, string> = {
@@ -43,13 +45,23 @@ export function Characters() {
   const { me } = state;
   const categories = info?.available ?? [];
   const nameOf = (id: string | null) => me.characters.find((c) => String(c.character_id) === id)?.character_name ?? "that character";
-  const labelOf = (key: string | null) => categories.find((c) => c.key === key)?.label ?? "it";
-  const result = params.get("granted")
+  /** "Skills & clones, Wallet" for `skills,wallet`. */
+  const labelOf = (keys: string | null) =>
+    (keys ?? "")
+      .split(",")
+      .filter(Boolean)
+      .map((k) => categories.find((c) => c.key === k)?.label ?? k)
+      .join(", ") || "it";
+  const result =
+    params.get("granted") && !params.get("grant_error")
     ? { ok: true, text: `${nameOf(params.get("character"))} now shares ${labelOf(params.get("granted"))}.` }
     : params.get("grant_error") === "wrong_character"
       ? { ok: false, text: `EVE signed in a different character. Nothing changed. Try again and pick ${nameOf(params.get("character"))} on EVE's page.` }
       : params.get("grant_error") === "not_granted"
-        ? { ok: false, text: `EVE didn't grant everything ${labelOf(params.get("category"))} needs. Try again and leave every box ticked.` }
+        ? {
+            ok: false,
+            text: `${params.get("granted") ? `${nameOf(params.get("character"))} now shares ${labelOf(params.get("granted"))}. ` : ""}EVE didn't grant everything ${labelOf(params.get("category"))} needs. Try again and leave every box ticked.`,
+          }
         : null;
 
   return (
@@ -178,7 +190,7 @@ export function Characters() {
                         categories={categories}
                         onChanged={reload}
                         onError={setError}
-                        onShare={(cat) => setGrant({ characterId: c.character_id, characterName: c.character_name, category: cat.key })}
+                        onShare={(keys) => setGrant({ characterId: c.character_id, characterName: c.character_name, categories: keys })}
                       />
                     </td>
                   </tr>
@@ -227,10 +239,21 @@ function Switches({
   categories: ScopeCategory[];
   onChanged: () => void;
   onError: (e: string | null) => void;
-  /** Opens the screen that shares this category for this character. */
-  onShare: (cat: ScopeCategory) => void;
+  /** Opens the screen that shares these categories for this character, in one EVE sign-in. */
+  onShare: (keys: string[]) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
+  /** Categories not shared yet that the pilot ticked: all go to EVE in one sign-in. */
+  const [picked, setPicked] = useState<string[]>([]);
+  const optional = categories.filter((cat) => !cat.required);
+  const states = new Map(optional.map((cat) => [cat.key, switchState(character, cat)]));
+  const missing = optional.filter((cat) => states.get(cat.key) === "missing").map((cat) => cat.key);
+  /** In catalogue order, the order the server uses too. */
+  const pickedInOrder = optional.map((cat) => cat.key).filter((k) => picked.includes(k));
+  const allOn = optional.every((cat) => states.get(cat.key) === "on" || picked.includes(cat.key));
+  const allOff = optional.every((cat) => states.get(cat.key) === "off");
+
+  const togglePick = (key: string) => setPicked((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
 
   const set = async (cat: ScopeCategory, enabled: boolean) => {
     if (!enabled && !window.confirm(`Switch off ${cat.label} for ${character.character_name}? Sovrel stops reading it, and leaders can no longer see it.`)) return;
@@ -239,7 +262,35 @@ function Switches({
     try {
       const res = await apiSend<Switched>("POST", `/api/v1/characters/${character.character_id}/categories/${cat.key}`, { enabled });
       onChanged();
-      if (res?.needs_sign_in) onShare(cat);
+      if (res?.needs_sign_in) setPicked((prev) => (prev.includes(cat.key) ? prev : [...prev, cat.key]));
+    } catch (e) {
+      onError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /** Every switch at once. Turning all on ends in one EVE sign-in for whatever isn't shared yet. */
+  const setAll = async (enabled: boolean) => {
+    if (
+      !enabled &&
+      !window.confirm(`Switch off everything for ${character.character_name} except identity and roles? Sovrel stops reading it, and leaders can no longer see it.`)
+    )
+      return;
+    setBusy("all");
+    onError(null);
+    try {
+      const res = await apiSend<Switched>("POST", `/api/v1/characters/${character.character_id}/categories`, { enabled });
+      onChanged();
+      if (!enabled) {
+        setPicked([]);
+        return;
+      }
+      const toShare = [...new Set([...(res?.sign_in_categories ?? []), ...missing])];
+      if (toShare.length > 0) {
+        setPicked(toShare);
+        onShare(optional.map((cat) => cat.key).filter((k) => toShare.includes(k)));
+      }
     } catch (e) {
       onError(errorMessage(e));
     } finally {
@@ -248,48 +299,82 @@ function Switches({
   };
 
   return (
-    <div className="grid gap-2 rounded-xl border border-line bg-canvas/50 p-3 sm:grid-cols-2">
-      {categories.map((cat) => {
-        const st = switchState(character, cat);
-        const on = st === "on";
-        return (
-          <div key={cat.key} className="flex items-start gap-3 rounded-lg border border-line bg-surface px-3 py-2">
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                {cat.label}
-                {cat.sensitive && <span className="rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Private</span>}
+    <div className="space-y-2 rounded-xl border border-line bg-canvas/50 p-3">
+      {optional.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-1">
+          <button
+            onClick={() => void setAll(true)}
+            disabled={busy !== null || allOn}
+            className="text-xs font-semibold text-accent hover:brightness-125 disabled:opacity-40"
+          >
+            Turn all on
+          </button>
+          <button onClick={() => void setAll(false)} disabled={busy !== null || allOff} className="text-xs text-slate-400 hover:text-slate-100 disabled:opacity-40">
+            Turn all off
+          </button>
+          {busy === "all" && <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-400" />}
+          <span className="flex-1" />
+          {pickedInOrder.length > 0 ? (
+            <>
+              <button onClick={() => setPicked([])} className="text-xs text-slate-400 hover:text-slate-100">
+                Clear
+              </button>
+              <button
+                onClick={() => onShare(pickedInOrder)}
+                className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-canvas hover:brightness-110"
+              >
+                Share {pickedInOrder.length} with one EVE sign-in
+              </button>
+            </>
+          ) : (
+            missing.length > 0 && <span className="text-[11px] text-slate-500">Tick what you want to share, then sign in to EVE once.</span>
+          )}
+        </div>
+      )}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {categories.map((cat) => {
+          const st = switchState(character, cat);
+          const isPicked = st === "missing" && picked.includes(cat.key);
+          const on = st === "on" || isPicked;
+          return (
+            <div key={cat.key} className="flex items-start gap-3 rounded-lg border border-line bg-surface px-3 py-2">
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                  {cat.label}
+                  {cat.sensitive && <span className="rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Private</span>}
+                </div>
+                <p className="text-xs text-slate-400">{cat.description}</p>
+                <p className="text-[11px] text-slate-500">Who sees it: {cat.who}</p>
+                {st === "missing" && (
+                  <p className={`mt-1 text-xs ${isPicked ? "text-accent" : "text-slate-400"}`}>
+                    {isPicked ? "Chosen: shared at the next EVE sign-in." : "Not shared yet."}
+                  </p>
+                )}
               </div>
-              <p className="text-xs text-slate-400">{cat.description}</p>
-              <p className="text-[11px] text-slate-500">Who sees it: {cat.who}</p>
-              {st === "missing" && (
-                <button onClick={() => onShare(cat)} className="mt-1 text-xs font-semibold text-accent hover:brightness-125">
-                  Not shared yet: share it
+              {cat.required ? (
+                <span className="flex items-center gap-1 pt-0.5 text-[11px] text-slate-500">
+                  <Lock className="h-3 w-3" /> Always on
+                </span>
+              ) : (
+                <button
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={`${cat.label} for ${character.character_name}`}
+                  disabled={busy !== null}
+                  onClick={() => (st === "missing" ? togglePick(cat.key) : void set(cat, st === "off"))}
+                  className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-slate-700"} ${isPicked ? "opacity-70 ring-2 ring-accent/40" : ""} disabled:opacity-50`}
+                >
+                  {busy === cat.key ? (
+                    <Loader2 className="absolute top-0.5 left-2.5 h-4 w-4 animate-spin text-white" />
+                  ) : (
+                    <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? "left-4.5" : "left-0.5"}`} />
+                  )}
                 </button>
               )}
             </div>
-            {cat.required ? (
-              <span className="flex items-center gap-1 pt-0.5 text-[11px] text-slate-500">
-                <Lock className="h-3 w-3" /> Always on
-              </span>
-            ) : (
-              <button
-                role="switch"
-                aria-checked={on}
-                aria-label={`${cat.label} for ${character.character_name}`}
-                disabled={busy !== null}
-                onClick={() => (st === "missing" ? onShare(cat) : void set(cat, st === "off"))}
-                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-slate-700"} disabled:opacity-50`}
-              >
-                {busy === cat.key ? (
-                  <Loader2 className="absolute top-0.5 left-2.5 h-4 w-4 animate-spin text-white" />
-                ) : (
-                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? "left-4.5" : "left-0.5"}`} />
-                )}
-              </button>
-            )}
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
     </div>
   );
 }

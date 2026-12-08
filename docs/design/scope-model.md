@@ -20,6 +20,8 @@ it's needed instead (incremental consent).
 2. **Each section asks for its own category.** A section whose category this character hasn't
    granted shows a card that says what it would read and who sees it, with a **Grant** button.
    Grant opens a short disclosure for that one category, then CCP sign-in for that character.
+   On Characters a pilot can tick several categories first and grant them in one CCP sign-in
+   (`grant=skills,wallet`); a section page with several unshared sections offers the same.
 3. **Leadership can request a category.** On Admin → Organisation each category is **Off**,
    **Optional** or **Requested**:
    - *Off:* the section is hidden and Sovrel never asks for it.
