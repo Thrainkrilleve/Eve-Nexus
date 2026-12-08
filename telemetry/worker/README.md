@@ -19,16 +19,16 @@ npx wrangler login
 npx wrangler d1 create sovrel-telemetry
 ```
 
-Copy the `database_id` it prints into `wrangler.toml`, then:
+Copy the `database_id` it prints into `wrangler.toml`. `workers_dev` is off, so also set
+`routes` there to your own domain (the domain must be on the same Cloudflare account). Then:
 
 ```sh
 npx wrangler d1 execute sovrel-telemetry --remote --file schema.sql
 npx wrangler deploy
 ```
 
-`deploy` prints the Worker's address. The report endpoint is that address plus `/v1/report`.
-The project's receiver uses a custom domain (Settings, Domains & Routes) with the
-`workers.dev` address turned off.
+The report endpoint is `https://<your domain>/v1/report`. Keep the domain in `routes`
+rather than adding it only in the dashboard: a deploy replaces dashboard-only routes.
 To make it the default for every install, set `DEFAULT_RECEIVER` in
 `crates/core-api/src/telemetry.rs` to that URL. An install can also point at it with
 `TELEMETRY_URL`.
@@ -36,7 +36,7 @@ To make it the default for every install, set `DEFAULT_RECEIVER` in
 ## Check it
 
 ```sh
-curl -i -X POST https://<worker address>/v1/report \
+curl -i -X POST https://<your domain>/v1/report \
   -H 'Content-Type: application/json' \
   -d '{"schema":1,"install_id":"00000000-0000-4000-8000-000000000000","version":"0.0.0","counts":{"server_errors":0,"job_failures":0,"jobs_dead_lettered":0}}'
 ```

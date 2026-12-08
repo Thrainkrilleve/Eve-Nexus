@@ -40,7 +40,7 @@ services:
 
   sovrel:
     build: .
-    image: sovrel:0.2.0
+    image: sovrel:0.2.1
     restart: unless-stopped
     depends_on:
       postgres:
@@ -72,6 +72,8 @@ services:
       DISCORD_SET_NICKNAMES: ${DISCORD_SET_NICKNAMES:-true}
       # Empty: the project's receiver. "off" disables the report for this install.
       TELEMETRY_URL: ${TELEMETRY_URL:-}
+      # "off" stops the daily check for a newer Sovrel release.
+      UPDATE_CHECK: ${UPDATE_CHECK:-on}
       RUST_LOG: ${RUST_LOG:-core_api=info,esi_engine=info,tower_http=info,sqlx=warn}
     ports:
       # This machine only. Put Caddy or a tunnel in front for anything else.
@@ -94,7 +96,7 @@ services:
     build:
       context: .
       dockerfile: docker/cloudflared/Dockerfile
-    image: sovrel-cloudflared:0.2.0
+    image: sovrel-cloudflared:0.2.1
     restart: unless-stopped
     depends_on:
       - sovrel

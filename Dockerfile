@@ -6,7 +6,9 @@
 #   docker compose build      (or: docker build -t sovrel .)
 
 # 1. Web UI (embedded into the binary by rust-embed, so it must exist before step 2).
-FROM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
+#    The output is plain JS and CSS, so build it once on the build machine's platform
+#    instead of once per target platform under emulation.
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web
 WORKDIR /src/web
 COPY web/package.json web/package-lock.json ./
 RUN npm ci --no-audit --no-fund
@@ -19,13 +21,15 @@ FROM rust:1.100-slim-bookworm@sha256:e7e97f5b70b6b2ddad4aa07a235d2cf56863618ea25
 RUN apt-get update \
  && apt-get install -y --no-install-recommends pkg-config libssl-dev \
  && rm -rf /var/lib/apt/lists/*
+# One target cache per platform, so amd64 and arm64 builds never share build output.
+ARG TARGETPLATFORM
 WORKDIR /src
 COPY Cargo.toml Cargo.lock ./
 COPY crates crates
 COPY migrations migrations
 COPY --from=web /src/web/dist web/dist
-RUN --mount=type=cache,target=/usr/local/cargo/registry \
-    --mount=type=cache,target=/src/target \
+RUN --mount=type=cache,target=/usr/local/cargo/registry,sharing=locked \
+    --mount=type=cache,target=/src/target,id=sovrel-target-$TARGETPLATFORM \
     cargo build --release --locked -p core-api \
  && cp target/release/core-api /usr/local/bin/core-api
 

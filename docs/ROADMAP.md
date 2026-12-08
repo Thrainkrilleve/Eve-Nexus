@@ -4,15 +4,18 @@ Working roadmap for the repository.
 
 ## Where things stand (2026-12-07)
 
-- **Released:** [v0.2.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.0): the
-  read API for outside apps (v1), a privacy policy page, background-check reports kept until
-  retention, MFA fixes and a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
+- **Released:** [v0.2.1](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.1): required
+  settings checked at startup, an update notice on System Health, `TELEMETRY_URL` in Compose
+  and faster release builds. Before it,
+  [v0.2.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.0): the read API for outside
+  apps (v1), a privacy policy page, background-check reports kept until retention, MFA fixes and
+  a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
   Each release is a signed container image with an SBOM and build provenance.
 - **Add-on path proven (2026-12-08):** an outside test app signed in with Sovrel and read the
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
-- **Now:** v0.2.1 (below).
-- **Next in the build order:** the scope model change, then Phase 4 operations.
+- **Now:** the scope model change (design first).
+- **Next in the build order:** Phase 4 operations.
 
 ## Releases and project health
 
@@ -20,7 +23,7 @@ Working roadmap for the repository.
 |---|---|
 | v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
-| v0.2.1: install and operations fixes (required settings checked at startup, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | In progress |
+| v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose) and a faster multi-arch release build | Done |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, CheckCircle2, RefreshCw } from "lucide-react";
+import { AlertTriangle, ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { useMe } from "../lib/me";
 
@@ -22,6 +22,12 @@ interface AdminHealth {
     peer_is_trusted_proxy: boolean;
     cloudflare_ray_present: boolean;
     warnings: string[];
+  };
+  update: {
+    enabled: boolean;
+    current_version: string;
+    latest: { version: string; url: string; checked_at: string } | null;
+    update_available: boolean;
   };
 }
 
@@ -68,8 +74,21 @@ export function SystemHealth() {
 
 function HealthView({ data }: { data: AdminHealth }) {
   const edge = data.edge_diagnostics;
+  const update = data.update;
   return (
     <>
+      {update.update_available && update.latest && (
+        <p className="flex items-center gap-2 rounded-xl border border-sky-500/40 bg-sky-500/10 p-4 text-xs text-sky-200">
+          <ArrowUpCircle className="h-4 w-4 shrink-0" />
+          <span>
+            Sovrel {update.latest.version} is available (this server runs {update.current_version}).{" "}
+            <a href={update.latest.url} target="_blank" rel="noopener noreferrer" className="underline hover:text-sky-100">
+              Release notes
+            </a>
+          </span>
+        </p>
+      )}
+
       {edge.warnings.length > 0 ? (
         <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
           {edge.warnings.map((w) => (
@@ -86,6 +105,8 @@ function HealthView({ data }: { data: AdminHealth }) {
 
       <Section title="Core">
         <Row label="Status" value={data.status} good={data.status === "ok"} />
+        <Row label="Version" value={update.current_version} />
+        <Row label="Latest release" value={latestText(update)} good={update.latest ? !update.update_available : undefined} />
         <Row label="Database" value={data.database} good={data.database === "connected"} />
         <Row label="EVE static data (SDE)" value={data.sde_release ?? "not imported yet"} good={data.sde_release !== null} />
         <Row label="Public URL" value={data.public_url} />
@@ -103,6 +124,13 @@ function HealthView({ data }: { data: AdminHealth }) {
       </Section>
     </>
   );
+}
+
+function latestText(update: AdminHealth["update"]): string {
+  if (!update.enabled) return "not checked (UPDATE_CHECK=off)";
+  if (!update.latest) return "not checked yet";
+  const checked = new Date(update.latest.checked_at).toLocaleString();
+  return `${update.latest.version}${update.update_available ? " (update available)" : " (up to date)"}, checked ${checked}`;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

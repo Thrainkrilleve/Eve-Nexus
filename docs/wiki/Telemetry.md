@@ -48,3 +48,13 @@ The request carries the User-Agent `Sovrel-telemetry`, not your `PUBLIC_URL`.
 To the project's receiver at `https://telemetry.thrainkrill.space/v1/report`, a small
 Cloudflare Worker whose code is in this repository (`telemetry/worker/`). It keeps one row per install per day and never stores IP addresses.
 Reports older than a year are deleted.
+
+## Update check
+
+Separate from the report, and on by default: once a day Sovrel asks GitHub which Sovrel release
+is the latest (`api.github.com/repos/Thrainkrilleve/Sovrel/releases/latest`). System Health
+shows this server's version and, when there is one, a newer release with a link to its notes.
+
+The request sends nothing about your install: no ID, version, domain or member data. Its
+User-Agent is `Sovrel-update-check`. GitHub sees your server's IP address, as it does for any
+download. The answer is kept in memory only. Set `UPDATE_CHECK=off` to stop it.

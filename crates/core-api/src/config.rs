@@ -64,6 +64,9 @@ pub struct AppConfig {
     /// Where the opt-in daily telemetry report goes. `None`: telemetry can't be turned on
     /// (TELEMETRY_URL=off, or no receiver configured). See `telemetry.rs`.
     pub telemetry_url: Option<String>,
+    /// Look up the latest Sovrel release once a day (UPDATE_CHECK, on by default). See
+    /// `update_check.rs`.
+    pub update_check: bool,
 }
 
 #[derive(Clone)]
@@ -323,6 +326,7 @@ impl AppConfig {
         }
 
         let telemetry_url = parse_telemetry_url(env::var("TELEMETRY_URL").ok().as_deref())?;
+        let update_check = parse_update_check(env::var("UPDATE_CHECK").ok().as_deref())?;
 
         Ok(Self {
             tunnel_external,
@@ -348,6 +352,7 @@ impl AppConfig {
             oidc_jwks_per_minute,
             eve_revoke_url,
             telemetry_url,
+            update_check,
         })
     }
 
@@ -440,6 +445,7 @@ impl fmt::Debug for AppConfig {
             .field("oidc_jwks_per_minute", &self.oidc_jwks_per_minute)
             .field("eve_revoke_url", &self.eve_revoke_url)
             .field("telemetry_url", &self.telemetry_url)
+            .field("update_check", &self.update_check)
             .field(
                 "discord",
                 &self.discord.as_ref().map(|d| {
@@ -476,9 +482,30 @@ pub fn parse_telemetry_url(raw: Option<&str>) -> Result<Option<String>, String> 
     Ok(Some(url.to_string()))
 }
 
+/// Reads UPDATE_CHECK. Unset, empty or `on`: check for new releases. `off`: don't.
+pub fn parse_update_check(raw: Option<&str>) -> Result<bool, String> {
+    let raw = raw.map(str::trim).unwrap_or_default();
+    if raw.is_empty() || raw.eq_ignore_ascii_case("on") {
+        Ok(true)
+    } else if raw.eq_ignore_ascii_case("off") {
+        Ok(false)
+    } else {
+        Err("UPDATE_CHECK must be 'on' or 'off'".into())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn update_check_rules() {
+        assert_eq!(parse_update_check(None), Ok(true));
+        assert_eq!(parse_update_check(Some(" ")), Ok(true));
+        assert_eq!(parse_update_check(Some("ON")), Ok(true));
+        assert_eq!(parse_update_check(Some(" off ")), Ok(false));
+        assert!(parse_update_check(Some("false")).is_err());
+    }
 
     #[test]
     fn telemetry_url_rules() {
@@ -529,6 +556,7 @@ mod tests {
             oidc_jwks_per_minute: 60,
             eve_revoke_url: crate::sso::EVE_REVOKE_URL.into(),
             telemetry_url: None,
+            update_check: false,
         };
         let out = format!("{cfg:?}");
         assert!(

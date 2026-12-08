@@ -85,6 +85,8 @@ pub struct AdminHealthResponse {
     affiliation_interval_minutes: u32,
     affiliation_worst_case_minutes: u32,
     edge_diagnostics: EdgeDiagnostics,
+    /// This version and the latest release on GitHub (UPDATE_CHECK).
+    update: crate::update_check::UpdateStatus,
 }
 
 #[derive(Serialize)]
@@ -162,6 +164,7 @@ pub async fn admin_health(
             cloudflare_ray_present,
             warnings,
         },
+        update: crate::update_check::status(state.config.update_check),
     }))
 }
 

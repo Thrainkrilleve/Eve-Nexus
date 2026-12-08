@@ -42,6 +42,7 @@ handles HTTPS. See [Installation, step 7](Installation.md#7-put-it-behind-https)
 | `discord.com` | Only with the Discord integration: account linking, roles and nicknames |
 | Cloudflare's tunnel network | Only with the built-in Cloudflare Tunnel (outbound port 7844, or 443 as a fallback) |
 | `ghcr.io` | Only to pull the release image |
+| `api.github.com` | Daily check for a newer Sovrel release, unless `UPDATE_CHECK=off` (see [Telemetry](Telemetry.md#update-check)) |
 | The telemetry receiver | Only if a superadmin turns on the daily usage report (see [Telemetry](Telemetry.md)) |
 
 Pilots' browsers also load portraits and logos from `images.evetech.net`.
