@@ -72,6 +72,8 @@ services:
       DISCORD_SET_NICKNAMES: ${DISCORD_SET_NICKNAMES:-true}
       # Empty: the project's receiver. "off" disables the report for this install.
       TELEMETRY_URL: ${TELEMETRY_URL:-}
+      # "off" stops the daily check for a newer Sovrel release.
+      UPDATE_CHECK: ${UPDATE_CHECK:-on}
       RUST_LOG: ${RUST_LOG:-core_api=info,esi_engine=info,tower_http=info,sqlx=warn}
     ports:
       # This machine only. Put Caddy or a tunnel in front for anything else.

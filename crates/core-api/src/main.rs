@@ -32,6 +32,7 @@ mod telemetry;
 mod throttle;
 mod tokens;
 mod tunnel;
+mod update_check;
 mod users;
 mod vault;
 
@@ -271,6 +272,7 @@ async fn async_main(
     };
     jobs::spawn(state.clone());
     telemetry::spawn(state.clone());
+    update_check::spawn(&state);
     tunnel::start(&state).await;
     if let Err(e) = oidc::reseal_signing_keys(&state.db, &state.vault).await {
         tracing::error!(error = ?e, "OIDC signing keys were not re-sealed");
