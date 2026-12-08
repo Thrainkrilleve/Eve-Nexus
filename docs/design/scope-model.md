@@ -88,7 +88,10 @@ Today switching a category off deletes that category's stored data at once
 
 ## Not changing
 
-- The OIDC provider and read API: outside apps never get ESI scopes.
+- The OIDC provider: outside apps never get ESI scopes from signing in. Lending ESI access
+  tokens to apps through the read API is a separate, later change (decided 2026-12-08, see
+  the [roadmap](../ROADMAP.md)): only scopes an admin allows for that app, of categories the
+  pilot shares and agreed to for that app.
 - The corporation wallet scope: still asked for from the corp wallet page by its leader.
 - The structure-names scope: still part of *Skills & clones*, with its existing hint.
 

@@ -103,10 +103,15 @@ characters and a permission from the ID token. Sovrel is an OIDC provider, so:
 - [ ] Sign in to Wormies with Sovrel: a Sovrel OIDC client for Wormies, with the claims it
       reads (groups, State, characters, a "may use the mapper" permission). Wormies keeps its
       own map data.
-- [ ] Decide how Wormies gets live locations. With Alliance Auth a plugin lends it ESI access
-      tokens; Sovrel's rule so far is that outside apps never get ESI scopes. Options: a read
-      API route for locations of pilots who share Location, or a narrow, audited token loan
-      for the location scopes only.
+- [ ] **ESI token loan for apps (decided 2026-12-08).** Apps get ESI access tokens from
+      Sovrel through the read API, so Wormies and other apps don't need EVE applications of
+      their own. With Alliance Auth a plugin does the same for Wormies. Limits:
+      - an admin sets which ESI scopes each OIDC client may borrow (none by default);
+      - the pilot agrees per app, and an app only gets scopes of categories the pilot
+        shares; switching a category off or revoking the app stops it at once;
+      - only short-lived access tokens are lent, never refresh tokens;
+      - each loan is rate-limited and written to the audit log, and the pilot sees which
+        apps borrowed what.
 - Later, Wormies may become an installable add-on (build order step 5).
 
 ### IT wiki (install, troubleshoot, get help)
