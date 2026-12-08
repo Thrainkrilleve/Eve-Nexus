@@ -210,7 +210,6 @@ async fn async_main(
     }
 
     let config = Arc::new(AppConfig::from_env()?);
-    client_ip::warn_shared_unknown_bucket();
     tracing::info!(
         client_id = %config.eve_client_id,
         "EVE SSO configured"

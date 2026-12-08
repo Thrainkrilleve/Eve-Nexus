@@ -30,15 +30,9 @@ use std::{
 
 static UNRESOLVED_CLIENT_IP: AtomicBool = AtomicBool::new(false);
 
-/// Logged once at startup. A missing client IP is throttled, but every such request shares
-/// one bucket, so a proxy that hides the visitor collapses the per-IP limits.
-pub fn warn_shared_unknown_bucket() {
-    tracing::warn!(
-        "Requests whose client IP cannot be resolved share one rate-limit bucket. \
-         If a proxy sits in front of Sovrel, set TRUSTED_PROXIES to that proxy so each visitor is limited on their own."
-    );
-}
-
+/// Logged on the first request with no client IP. Such requests are throttled, but they all
+/// share one bucket, so a proxy that hides the visitor collapses the per-IP limits. (An unset
+/// `TRUSTED_PROXIES` is warned about at startup by the config.)
 pub fn note_unresolved_client_ip() {
     if !UNRESOLVED_CLIENT_IP.swap(true, Ordering::Relaxed) {
         tracing::warn!(

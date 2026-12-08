@@ -530,6 +530,61 @@ struct GuildRole {
     position: i64,
     #[serde(default)]
     managed: bool,
+    #[serde(default)]
+    mentionable: bool,
+}
+
+/// A server role a message can ping.
+#[derive(Serialize)]
+pub struct PingRole {
+    pub id: String,
+    pub name: String,
+    pub color: u32,
+    /// Anyone may mention it. Otherwise a webhook's ping only notifies when the channel lets
+    /// it mention all roles.
+    pub mentionable: bool,
+}
+
+/// The server's roles that can be pinged (all but @everyone and roles managed by an
+/// integration), highest first. `None` when Discord isn't set up on this Sovrel.
+pub async fn ping_roles(state: &AppState) -> Option<Result<Vec<PingRole>, String>> {
+    let cfg = state.config.discord.clone()?;
+    let res = match send(|| {
+        bot(
+            state,
+            &cfg,
+            Method::GET,
+            &format!("/guilds/{}/roles", cfg.guild_id),
+        )
+    })
+    .await
+    {
+        Ok(res) => res,
+        Err(e) => return Some(Err(e)),
+    };
+    if !res.status().is_success() {
+        return Some(Err(discord_error(res).await));
+    }
+    let roles: Vec<GuildRole> = match res.json().await {
+        Ok(r) => r,
+        Err(e) => return Some(Err(format!("Discord's role list didn't read: {e}"))),
+    };
+    Some(Ok(pingable(roles, cfg.guild_id)))
+}
+
+fn pingable(mut roles: Vec<GuildRole>, guild_id: u64) -> Vec<PingRole> {
+    let everyone = guild_id.to_string();
+    roles.retain(|r| r.id != everyone && !r.managed);
+    roles.sort_by_key(|r| std::cmp::Reverse(r.position));
+    roles
+        .into_iter()
+        .map(|r| PingRole {
+            id: r.id,
+            name: r.name,
+            color: r.color,
+            mentionable: r.mentionable,
+        })
+        .collect()
 }
 
 #[derive(Deserialize)]
@@ -988,6 +1043,31 @@ mod tests {
 
     fn set(v: &[u64]) -> BTreeSet<u64> {
         v.iter().copied().collect()
+    }
+
+    #[test]
+    fn ping_roles_leave_out_everyone_and_integrations() {
+        let role = |id: &str, position: i64, managed: bool| GuildRole {
+            id: id.into(),
+            name: format!("r{id}"),
+            color: 0,
+            position,
+            managed,
+            mentionable: false,
+        };
+        let out = pingable(
+            vec![
+                role("7", 0, false),
+                role("1", 1, false),
+                role("2", 3, true),
+                role("3", 2, false),
+            ],
+            7,
+        );
+        assert_eq!(
+            out.iter().map(|r| r.id.as_str()).collect::<Vec<_>>(),
+            ["3", "1"]
+        );
     }
 
     #[test]

@@ -509,10 +509,11 @@ set, choose for it:
 - **Post new timers as they're added** (on by default).
 - **Reminders before the timer:** any of 24 h, 6 h, 3 h, 1 h, 30 min, 15 min and 5 min (1 h by
   default). Steps already behind a timer when you save aren't sent.
-- **Ping:** none, `@here`, `@everyone` or a role. For a role, turn on Developer Mode in Discord,
-  right-click the role and **Copy Role ID**. Pings go on reminders, and on new timers too if
-  you tick that. If a role ping doesn't notify anyone, check the role allows everyone to
-  mention it (Server Settings → Roles).
+- **Ping:** none, `@here`, `@everyone` or a role. With [Discord](Configuration.md#discord) connected, pick the
+  role from the server's list; otherwise type its ID (turn on Developer Mode in Discord,
+  right-click the role and **Copy Role ID**). Pings go on reminders, and on new timers too if
+  you tick that. Sovrel warns when the role isn't mentionable: turn on **Allow anyone to
+  @mention this role** (Server Settings → Roles) so the ping notifies.
 
 The webhook is stored encrypted with the vault key; notes and names are escaped and nothing
 but the chosen ping can mention anyone.
