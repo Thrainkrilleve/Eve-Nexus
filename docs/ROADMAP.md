@@ -106,13 +106,29 @@ characters and a permission from the ID token. Sovrel is an OIDC provider, so:
 - [ ] **ESI token loan for apps (decided 2026-12-08).** Apps get ESI access tokens from
       Sovrel through the read API, so Wormies and other apps don't need EVE applications of
       their own. With Alliance Auth a plugin does the same for Wormies. Limits:
-      - an admin sets which ESI scopes each OIDC client may borrow (none by default);
-      - the pilot agrees per app, and an app only gets scopes of categories the pilot
-        shares; switching a category off or revoking the app stops it at once;
+      - each app declares the ESI scopes it needs; adding the app grants them
+        automatically, and an admin can narrow or widen the list later (see
+        [Scopes follow features](#scopes-follow-features-added-2026-12-08));
+      - the pilot sees the app's scopes once, on its consent screen; a category the pilot
+        doesn't share yet is asked for through the usual share flow. An app only gets
+        scopes of categories the pilot shares; switching a category off or revoking the
+        app stops it at once;
       - only short-lived access tokens are lent, never refresh tokens;
       - each loan is rate-limited and written to the audit log, and the pilot sees which
         apps borrowed what.
 - Later, Wormies may become an installable add-on (build order step 5).
+
+### Scopes follow features (added 2026-12-08)
+Too much about scopes is set by hand today. The rule from now on: what's installed decides the
+scopes, and an admin only adjusts.
+- [ ] **Apps declare their scopes.** An OIDC client (and later an add-on) carries the ESI
+      scopes it needs. Adding it grants them; no ticking per scope.
+- [ ] **Modules declare their categories.** Turning a module on (structures, doctrines,
+      buyback, Wormies) sets the categories it needs to Requested; turning it off sets them
+      back, unless an admin chose a level by hand.
+- [ ] **Manual override stays.** Admin → Organisation and the app's page show what was set
+      automatically and why, and any level or scope can be changed there. A hand-set value
+      isn't overwritten by automation.
 
 ### IT wiki (install, troubleshoot, get help)
 Documentation for the people who run Sovrel, linked from the Discord help section.

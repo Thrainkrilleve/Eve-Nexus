@@ -81,6 +81,7 @@ permission model for apps as well as for pilots, and come later. Token introspec
 
 ESI access tokens for apps (decided 2026-12-08, not built). An app will be able to borrow a
 pilot's short-lived ESI access token through this API, so it doesn't need an EVE application
-of its own. Only scopes an admin allows for that app, of categories the pilot shares and
-agreed to for that app; never a refresh token; every loan audited. See the
+of its own. The app declares the scopes it needs and gets them when it's added; an admin can
+adjust the list. It only gets scopes of categories the pilot shares, after the pilot agreed
+to that app; never a refresh token; every loan audited. See the
 [roadmap](../ROADMAP.md).
