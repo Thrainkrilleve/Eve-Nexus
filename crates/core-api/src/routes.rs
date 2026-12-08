@@ -167,6 +167,30 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "led_unit(",
     },
     GuardedRoute {
+        file: "structures.rs",
+        path: "/leadership/units/{id}/structures",
+        handler: "view",
+        guard: "led_unit(",
+    },
+    GuardedRoute {
+        file: "structures.rs",
+        path: "/leadership/units/{id}/structures",
+        handler: "disconnect",
+        guard: "led_unit(",
+    },
+    GuardedRoute {
+        file: "structures.rs",
+        path: "/leadership/units/{id}/structures/webhook",
+        handler: "set_webhook",
+        guard: "connected_corp(",
+    },
+    GuardedRoute {
+        file: "structures.rs",
+        path: "/leadership/units/{id}/structures/webhook/test",
+        handler: "test_webhook",
+        guard: "connected_corp(",
+    },
+    GuardedRoute {
         file: "users.rs",
         path: "/admin/users",
         handler: "directory",
@@ -399,6 +423,7 @@ mod tests {
         "org.rs",
         "reporter/api.rs",
         "corp_wallet.rs",
+        "structures.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -411,6 +436,7 @@ mod tests {
             "org.rs" => include_str!("org.rs"),
             "reporter/api.rs" => include_str!("reporter/api.rs"),
             "corp_wallet.rs" => include_str!("corp_wallet.rs"),
+            "structures.rs" => include_str!("structures.rs"),
             other => panic!("no source for {other}"),
         }
     }

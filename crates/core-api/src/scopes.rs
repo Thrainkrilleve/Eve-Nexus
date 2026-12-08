@@ -533,9 +533,11 @@ async fn admin_get(
         .map(|c| (c.key, level_of(&choice, c.key)))
         .collect();
     let mut all = scopes_of(&categories_for(&choice));
-    // Leaders connecting a corporation wallet ask for one more.
+    // Leaders connecting a corporation wallet or structures ask for more.
     all.push(crate::corp_wallet::SCOPE.to_string());
+    all.extend(crate::structures::SCOPES.iter().map(|s| s.to_string()));
     all.sort();
+    all.dedup();
     Ok(Json(AdminScopes {
         categories: CATEGORIES.iter().map(CategoryView::from).collect(),
         enabled: CATEGORIES

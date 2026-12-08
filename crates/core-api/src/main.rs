@@ -28,6 +28,7 @@ mod scopes;
 mod session;
 mod sso;
 mod state_engine;
+mod structures;
 mod telemetry;
 mod throttle;
 mod tokens;
@@ -301,6 +302,7 @@ async fn async_main(
         .merge(account::router())
         .merge(account_activity::router())
         .merge(corp_wallet::router())
+        .merge(structures::router())
         .merge(audit::router())
         .merge(reporter::api::router())
         .merge(tunnel::router())

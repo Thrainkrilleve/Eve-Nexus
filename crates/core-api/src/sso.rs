@@ -87,6 +87,10 @@ pub struct StartForm {
     /// Corporation page whose wallet this character should read (`corp_wallet`). Asks for the
     /// corporation wallet scope too; needs a signed-in leader of that page.
     pub corp_wallet: Option<Uuid>,
+    /// Corporation page whose structures this character should read (`structures`). Asks for
+    /// the structure and notification scopes too; needs a signed-in leader of that page.
+    #[serde(default)]
+    pub corp_structures: Option<Uuid>,
     /// `1`: an HR application. Asks for every category. Ordinary sign-in does not set this.
     #[serde(default)]
     pub hr: Option<String>,
@@ -124,6 +128,9 @@ struct PkceStatePayload {
     /// Set by "Connect corp wallet": the corporation page to connect at callback time.
     #[serde(default)]
     corp_wallet_unit: Option<Uuid>,
+    /// Set by "Connect structures": the corporation page to connect at callback time.
+    #[serde(default)]
+    corp_structures_unit: Option<Uuid>,
     /// Set by a grant: the token must come back for this character.
     #[serde(default)]
     grant: Option<GrantTarget>,
@@ -281,7 +288,7 @@ async fn start_login(
             "Adding a character starts from the sign-in form, not this address".into(),
         ));
     }
-    begin_sso(&state, None, jar, &scope, None, None, None)
+    begin_sso(&state, None, jar, &scope, None, CorpUnits::default(), None)
 }
 
 /// POST /sso/start — submitted by the disclosure screen. A sign-in asks CCP for the identity
@@ -311,16 +318,24 @@ async fn start_with_disclosure(
     let mut scopes = crate::scopes::sign_in_scopes(&state.db, hr_apply)
         .await
         .map_err(start_failed())?;
-    // Connecting a corporation wallet always adds the character to the signed-in account.
-    if form.corp_wallet.is_some() && current_user.is_none() {
+    // Connecting a corporation wallet or structures always adds the character to the
+    // signed-in account.
+    let connecting = form.corp_wallet.is_some() || form.corp_structures.is_some();
+    if form.corp_wallet.is_some() && form.corp_structures.is_some() {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "Connect the wallet and the structures one at a time".into(),
+        ));
+    }
+    if connecting && current_user.is_none() {
         return Err((
             StatusCode::UNAUTHORIZED,
-            "Sign in to Sovrel first, then connect the corporation wallet".into(),
+            "Sign in to Sovrel first, then connect the corporation".into(),
         ));
     }
     let link_to = current_user
         .as_ref()
-        .filter(|_| form.corp_wallet.is_some() || is_truthy(form.link.as_deref()))
+        .filter(|_| connecting || is_truthy(form.link.as_deref()))
         .map(|u| u.account_id);
     // Keep asking for the corporation wallet scope while one of the account's characters reads
     // a corporation wallet, so signing in again doesn't take it away.
@@ -335,13 +350,30 @@ async fn start_with_disclosure(
     if form.corp_wallet.is_some() || keeps_wallet {
         scopes.push(crate::corp_wallet::SCOPE.to_string());
     }
+    // The same for structures: the feature brings its scopes.
+    let keeps_structures = match &current_user {
+        Some(u) if form.corp_structures.is_none() => {
+            crate::structures::account_has_source(&state.db, u.account_id)
+                .await
+                .map_err(start_failed())?
+        }
+        _ => false,
+    };
+    if form.corp_structures.is_some() || keeps_structures {
+        scopes.extend(crate::structures::SCOPES.iter().map(|s| s.to_string()));
+    }
+    scopes.sort();
+    scopes.dedup();
     begin_sso(
         &state,
         link_to,
         jar,
         &scopes.join(" "),
         Some(form.policy_version),
-        form.corp_wallet,
+        CorpUnits {
+            wallet: form.corp_wallet,
+            structures: form.corp_structures,
+        },
         None,
     )
 }
@@ -362,7 +394,8 @@ async fn start_grant(
             "Sign in to Sovrel first, then share this".into(),
         ));
     };
-    if form.corp_wallet.is_some() || is_truthy(form.hr.as_deref()) {
+    if form.corp_wallet.is_some() || form.corp_structures.is_some() || is_truthy(form.hr.as_deref())
+    {
         return Err((
             StatusCode::BAD_REQUEST,
             "A grant can't be combined with another sign-in".into(),
@@ -406,7 +439,7 @@ async fn start_grant(
         jar,
         &scopes.join(" "),
         Some(form.policy_version.clone()),
-        None,
+        CorpUnits::default(),
         Some(GrantTarget {
             character_id,
             category: key.to_string(),
@@ -491,13 +524,20 @@ fn hr_apply_mac(vault: &crate::vault::TokenVault, exp: i64) -> String {
     )))
 }
 
+/// The corporation page a sign-in connects, if any (at most one of the two).
+#[derive(Default)]
+struct CorpUnits {
+    wallet: Option<Uuid>,
+    structures: Option<Uuid>,
+}
+
 fn begin_sso(
     state: &AppState,
     link_to_account_id: Option<Uuid>,
     jar: PrivateCookieJar,
     scope: &str,
     consent_policy_version: Option<String>,
-    corp_wallet_unit: Option<Uuid>,
+    corp: CorpUnits,
     grant: Option<GrantTarget>,
 ) -> Result<(PrivateCookieJar, Redirect), ApiError> {
     let csrf_state = random_url_safe(24);
@@ -511,7 +551,8 @@ fn begin_sso(
         code_verifier,
         link_to_account_id,
         consent_policy_version,
-        corp_wallet_unit,
+        corp_wallet_unit: corp.wallet,
+        corp_structures_unit: corp.structures,
         grant,
     })
     .map_err(fail(
@@ -771,6 +812,23 @@ async fn handle_callback(
 
     // 9. "Connect corp wallet": make this character the corporation's wallet source.
     let (pkce_jar, to) = match pkce.corp_wallet_unit {
+        None if pkce.corp_structures_unit.is_some() => {
+            let unit = pkce.corp_structures_unit.expect("checked above");
+            let outcome = crate::structures::connect(
+                &state,
+                account_id,
+                unit,
+                character_id,
+                &granted_scopes,
+                client_ip,
+            )
+            .await;
+            let to = match outcome {
+                Ok(()) => format!("/ops/structures?unit={unit}&connected=1"),
+                Err(code) => format!("/ops/structures?unit={unit}&structures_error={code}"),
+            };
+            (pkce_jar, to)
+        }
         Some(unit) => {
             let outcome = crate::corp_wallet::connect(
                 &state,

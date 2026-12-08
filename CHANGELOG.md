@@ -3,6 +3,17 @@
 
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Structures** (Operations → Structures). Leaders connect a corporation with a Station
+  Manager or Director character; Sovrel lists its Upwell structures with state, reinforcement
+  timers, fuel and services, and keeps 90 days of structure notifications. With a Discord
+  webhook set, attacks, reinforcements and fuel under 7, 3 and 1 days are posted there.
+  Migration 0034 adds the tables. **Add `esi-corporations.read_structures.v1` to your EVE
+  application** before connecting. See [Operations](docs/wiki/Operations.md#structures).
+
 ## v0.2.1 (2026-12-08)
 
 ### Upgrading from v0.2.0
