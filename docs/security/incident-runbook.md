@@ -79,8 +79,8 @@ purpose, so a dropped request cannot leave the tokens in the database.
 Reset or rotate the EVE application secret at <https://developers.eveonline.com>. Do this
 even when every row succeeded, during a real incident. Update `EVE_CLIENT_ID` and
 `EVE_CLIENT_SECRET`, and set the callback to `PUBLIC_URL/sso/callback`. Pilots sign in
-again, which creates new grants. Until an admin has saved a scope list, that sign-in asks
-only for `publicData`.
+again, which creates new grants. That sign-in asks only for identity and corporation roles;
+pilots share other categories again from the pages that need them.
 
 While maintenance is on, only a superadmin or someone with `admin.emergency.revoke` can
 finish signing in. Everyone else's callback is refused and stores no token and no session.

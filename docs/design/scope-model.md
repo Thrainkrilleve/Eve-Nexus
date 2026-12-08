@@ -53,9 +53,15 @@ then replaces the token. So:
 ## Data and states
 
 - `system_config` key `org.scope_categories` becomes a map of category → `off | optional |
-  requested`. Today's saved list reads as `requested` for each listed category and `off` for the
-  rest, so existing installs keep asking for what they asked for. The required identity
-  category is always on.
+  requested`. A category missing from the map, or an install that never saved anything, is
+  `optional`. The old saved list reads as `requested` for each listed category and `optional`
+  for the rest: before this change an HR application already asked for those. The required
+  identity category is always on.
+- A later plain sign-in mustn't narrow what a character shares. If the stored token still has
+  more scopes than the new sign-in, Sovrel refreshes it on the spot: if CCP still honours it
+  with more scopes, it is kept and the new token is dropped. CCP's documentation doesn't say
+  whether an older refresh token survives a narrower authorisation, so this checks instead of
+  assuming.
 - New table `scope_answers(character_id, category, answer, answered_at)` with `answer` in
   `declined`. A grant isn't stored here: the token's scopes are the truth. Switching a category
   off keeps using `scope_restrictions`.
@@ -88,11 +94,10 @@ Today switching a category off deletes that category's stored data at once
 
 ## Build slices
 
-1. **Per-section grant:** org setting as a map (read the old list), sign-in asks for the
-   identity category only, section card with Grant (union of scopes, wrong-character check),
-   decline. Tests: authorize URL scope lists, wrong character, unticked scopes.
-2. **Requested categories:** reminder on Home and Characters, the Admin → Organisation level
-   picker, the Members & Compliance column.
+1. **Per-section grant:** org setting as a map (read the old list) with the level picker on
+   Admin → Organisation, sign-in asks for the identity category only, section card with Share
+   (union of scopes, wrong-character check), Not now, and keeping a wider stored token.
+2. **Requested categories:** reminder on Home and Characters, the Members & Compliance column.
 3. **HR record and snapshot:** minimal application record, freeze instead of delete, leader
    label, retention purge, privacy policy and consent text, `CONSENT_POLICY_VERSION` bump.
 

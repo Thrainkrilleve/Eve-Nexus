@@ -6,7 +6,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { AlertTriangle, Loader2, Lock, RefreshCw } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { evePortrait, typeRender } from "../lib/eveImages";
-import type { ScopeCategory } from "../components/Disclosure";
+import { Disclosure, type GrantTarget, type ScopeCategory } from "../components/Disclosure";
 import { StructureHint } from "../components/StructureHint";
 
 /** Mirrors `Profile` in crates/core-api/src/pilot.rs. */
@@ -21,7 +21,7 @@ interface CharacterRow {
 interface SectionView {
   key: string;
   category: ScopeCategory | null;
-  state: "on" | "off" | "no_token" | "not_granted" | "not_requested";
+  state: "on" | "off" | "no_token" | "not_granted" | "declined" | "not_requested";
   fetched_at: string | null;
   error: string | null;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -100,6 +100,7 @@ export function PilotView({ id }: { id: number }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [grant, setGrant] = useState<GrantTarget | null>(null);
 
   const load = useCallback(() => {
     apiGet<Profile>(`/api/v1/characters/${id}/profile`)
@@ -201,9 +202,17 @@ export function PilotView({ id }: { id: number }) {
           {profile.sections
             .filter((s) => s.key !== "public")
             .map((s) => (
-              <SectionCard key={s.key} s={s} profile={profile} own={profile.own} />
+              <SectionCard
+                key={s.key}
+                s={s}
+                profile={profile}
+                own={profile.own}
+                onShare={(category) => setGrant({ characterId: profile.character.character_id, characterName: profile.character.character_name, category })}
+                onChanged={load}
+              />
             ))}
         </div>
+        {grant && <Disclosure link={false} grant={grant} onClose={() => setGrant(null)} />}
 
         <aside className="space-y-4">
           {pub && (
@@ -230,7 +239,19 @@ export function PilotView({ id }: { id: number }) {
   );
 }
 
-function SectionCard({ s, profile, own }: { s: SectionView; profile: Profile; own: boolean }) {
+function SectionCard({
+  s,
+  profile,
+  own,
+  onShare,
+  onChanged,
+}: {
+  s: SectionView;
+  profile: Profile;
+  own: boolean;
+  onShare: (category: string) => void;
+  onChanged: () => void;
+}) {
   const title = TITLES[s.key] ?? s.key;
   const body = useMemo(() => (s.state === "on" && s.data ? <SectionBody s={s} profile={profile} /> : null), [s, profile]);
 
@@ -249,9 +270,13 @@ function SectionCard({ s, profile, own }: { s: SectionView; profile: Profile; ow
           <AlertTriangle className="h-3.5 w-3.5" /> {own ? "Sovrel lost access to this character. Sign in again on Characters." : "Sovrel lost access to this character; nothing is being read."}
         </p>
       ) : s.state === "not_requested" ? (
-        <p className="text-xs text-slate-500">This organisation doesn't ask for it.</p>
+        <p className="text-xs text-slate-500">This organisation has it turned off.</p>
+      ) : (s.state === "not_granted" || s.state === "declined") && own && s.category ? (
+        <ShareCard s={s} characterId={profile.character.character_id} onShare={onShare} onChanged={onChanged} />
       ) : s.state === "not_granted" ? (
-        <p className="text-xs text-slate-400">{own ? "Not granted. Sign in again with this character on Characters to share it." : "Not shared: the pilot hasn't signed in with this scope."}</p>
+        <p className="text-xs text-slate-400">Not shared yet.</p>
+      ) : s.state === "declined" ? (
+        <p className="text-xs text-slate-400">The pilot chose not to share this.</p>
       ) : !s.data ? (
         <p className="text-xs text-slate-500">{s.error ? `Couldn't read it: ${s.error}` : "Not read yet. It appears within a few minutes."}</p>
       ) : (
@@ -263,6 +288,55 @@ function SectionCard({ s, profile, own }: { s: SectionView; profile: Profile; ow
         {s.state === "on" && s.data && s.error && <span className="text-amber-300/80"> Last try failed: {s.error}</span>}
       </footer>
     </section>
+  );
+}
+
+/** What a section would read, with Share and Not now (docs/design/scope-model.md). */
+function ShareCard({
+  s,
+  characterId,
+  onShare,
+  onChanged,
+}: {
+  s: SectionView;
+  characterId: number;
+  onShare: (category: string) => void;
+  onChanged: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const cat = s.category!;
+  const answer = async (declined: boolean) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiSend("POST", `/api/v1/characters/${characterId}/categories/${cat.key}/decline`, { declined });
+      onChanged();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="space-y-2">
+      <p className="text-xs text-slate-300">{cat.description}</p>
+      {s.state === "declined" && <p className="text-xs text-slate-500">You chose not to share this. You can still share it.</p>}
+      <div className="flex items-center gap-3">
+        <button
+          onClick={() => onShare(cat.key)}
+          className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-canvas hover:brightness-110"
+        >
+          Share {cat.label}
+        </button>
+        {s.state === "not_granted" && (
+          <button onClick={() => void answer(true)} disabled={busy} className="text-xs text-slate-400 hover:text-slate-100 disabled:opacity-50">
+            Not now
+          </button>
+        )}
+      </div>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+    </div>
   );
 }
 
