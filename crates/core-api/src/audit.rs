@@ -158,7 +158,9 @@ async fn label(db: &sqlx::PgPool, rows: &mut [Entry]) -> Result<(), AdminError> 
     accounts.dedup();
 
     let mains: HashMap<Uuid, String> = sqlx::query_as::<_, (Uuid, String)>(
-        "SELECT account_id, character_name FROM characters WHERE is_main AND account_id = ANY($1)",
+        "SELECT account_id, character_name FROM characters WHERE is_main AND account_id = ANY($1)
+         UNION ALL
+         SELECT account_id, username || ' (local admin)' FROM local_admins WHERE account_id = ANY($1)",
     )
     .bind(&accounts)
     .fetch_all(db)

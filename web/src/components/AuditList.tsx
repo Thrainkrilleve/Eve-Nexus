@@ -36,6 +36,15 @@ const ACTION_TEXT: Record<string, string> = {
   "account.signed_out": "Signed out everywhere",
   "account.superadmin_granted": "Made superadmin",
   "account.superadmin_removed": "Superadmin removed",
+  "local_admin.created": "Local admin account created",
+  "local_admin.enabled": "Local admin account enabled",
+  "local_admin.disabled": "Local admin account disabled",
+  "local_admin.login": "Local admin signed in",
+  "local_admin.recovery_used": "Local admin signed in with a recovery code",
+  "local_admin.locked": "Local admin sign-in locked",
+  "local_admin.password_changed": "Local admin password changed",
+  "local_admin.mfa_reset": "Local admin factors reset",
+  "local_admin.recovery_codes": "Local admin recovery codes replaced",
   "group.member_added": "Added to group",
   "group.member_removed": "Removed from group",
   "group.joined": "Joined group",
@@ -86,10 +95,10 @@ function Row({ e, onAccount }: { e: AuditEntry; onAccount?: (id: string) => void
   const actor = e.actor_account_id ? (
     onAccount ? (
       <button onClick={() => onAccount(e.actor_account_id!)} className="text-slate-200 hover:text-accent">
-        {e.actor_name ?? "an account"}
+        {e.actor_name ?? (e.metadata?.via === "cli" ? "the server command line" : "an account")}
       </button>
     ) : (
-      <span className="text-slate-200">{e.actor_name ?? "an account"}</span>
+      <span className="text-slate-200">{e.actor_name ?? (e.metadata?.via === "cli" ? "the server command line" : "an account")}</span>
     )
   ) : (
     <span className="text-slate-500">Sovrel</span>

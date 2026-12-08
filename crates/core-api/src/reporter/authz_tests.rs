@@ -42,6 +42,8 @@ fn viewer(id: Uuid, superadmin: bool, perms: &[&str]) -> CurrentAccount {
         session_id: Uuid::nil(),
         mfa_at: None,
         mfa_method: None,
+        local: false,
+        recovery: false,
     }
 }
 

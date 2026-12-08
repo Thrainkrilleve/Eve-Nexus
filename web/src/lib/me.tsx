@@ -12,6 +12,12 @@ export interface Me {
   characters: CharacterInfo[];
   token_health: { total_characters: number; valid_tokens: number; attention_needed: number };
   consent_policy_version: string;
+  /** The local admin account: no characters, admin pages only. */
+  local: boolean;
+  /** Signed in with a recovery code: must add a passkey or authenticator first. */
+  recovery: boolean;
+  /** The local account's username; null for EVE accounts. */
+  username: string | null;
 }
 
 export interface CharacterInfo {
@@ -75,6 +81,11 @@ export function useMe(): MeContextValue {
   const ctx = useContext(MeContext);
   if (!ctx) throw new Error("useMe must be used inside <MeProvider>");
   return ctx;
+}
+
+/** Pages the local admin account can use: it has no characters, so only admin pages and Security. */
+export function localAllowed(path: string): boolean {
+  return path === "/security" || path.startsWith("/admin/") || path === "/hr/queue";
 }
 
 /** Superadmins bypass every permission check (matches CurrentAccount::has_permission). */

@@ -1478,6 +1478,8 @@ mod tests {
             session_id: Uuid::nil(),
             mfa_at: None,
             mfa_method: None,
+            local: false,
+            recovery: false,
         };
         assert!(must_hold(&account, &["hr.audit.view".into()]).is_ok());
         assert!(must_hold(&account, &["blacklist.manage".into()]).is_err());

@@ -6,7 +6,7 @@ import { NavLink, Outlet } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Clock, LogOut, Search } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { LIVE_NAV_SECTIONS } from "../nav";
-import { hasPermission, useMe } from "../lib/me";
+import { hasPermission, localAllowed, useMe } from "../lib/me";
 import { useAllianceAccent } from "../lib/palette";
 import { SignInShowcase } from "./SignInShowcase";
 import { apiSend } from "../lib/api";
@@ -42,7 +42,7 @@ export function AppShell() {
 
   const sections = LIVE_NAV_SECTIONS.map((s) => ({
     ...s,
-    items: s.items.filter((i) => hasPermission(me, i.permission)),
+    items: s.items.filter((i) => hasPermission(me, i.permission) && (!me?.local || localAllowed(i.to))),
   })).filter((s) => s.items.length > 0);
 
   if (state.status === "signed_out") {
@@ -94,14 +94,19 @@ export function AppShell() {
             {compact ? "Compact" : "Comfortable"}
           </button>
 
-          {me && <TokenHealthPill valid={me.token_health.valid_tokens} total={me.token_health.total_characters} />}
+          {me?.local && (
+            <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-200">
+              {me.username} (local admin)
+            </span>
+          )}
+          {me && !me.local && <TokenHealthPill valid={me.token_health.valid_tokens} total={me.token_health.total_characters} />}
 
           <div className="font-mono-tabular flex items-center gap-1.5 text-xs text-slate-400">
             <Clock className="h-3.5 w-3.5 text-slate-500" />
             {utcTime} UTC
           </div>
 
-          {me && (
+          {me && !me.local && (
             <button
               type="button"
               className="rounded px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-slate-100"
@@ -111,7 +116,20 @@ export function AppShell() {
               Other devices
             </button>
           )}
-          {me && (
+          {me?.local && (
+            <button
+              type="button"
+              className="rounded p-1.5 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
+              title="Sign out"
+              aria-label="Sign out"
+              onClick={() =>
+                void apiSend("POST", "/api/v1/local-admin/logout").finally(() => window.location.assign("/admin-login"))
+              }
+            >
+              <LogOut className="h-4 w-4" />
+            </button>
+          )}
+          {me && !me.local && (
             <form method="post" action="/sso/logout">
               <button
                 type="submit"

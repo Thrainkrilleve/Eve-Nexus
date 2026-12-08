@@ -32,6 +32,10 @@ pub struct CurrentAccount {
     /// When this session last proved a second factor, and which kind (`webauthn`, `totp`).
     pub mfa_at: Option<chrono::DateTime<Utc>>,
     pub mfa_method: Option<String>,
+    /// The local install account (`local_admin.rs`), not an EVE account. Always a superadmin.
+    pub local: bool,
+    /// A local session opened with a recovery code: it can add a factor but not step up.
+    pub recovery: bool,
 }
 
 impl CurrentAccount {
@@ -180,7 +184,14 @@ pub async fn record_scope_consent(
 async fn resolve_session(
     db: &PgPool,
     jar: &CookieJar,
+    is_https: bool,
 ) -> Result<Option<CurrentAccount>, StatusCode> {
+    // The local install account has its own cookie; it wins when both are present.
+    if let Some(cookie) = jar.get(crate::local_admin::cookie_name(is_https))
+        && let Some(local) = crate::local_admin::resolve(db, cookie.value()).await?
+    {
+        return Ok(Some(local));
+    }
     let Some(cookie) = jar.get(SESSION_COOKIE_NAME) else {
         return Ok(None);
     };
@@ -205,7 +216,7 @@ async fn resolve_session(
                 s.id AS session_id, s.mfa_at, s.mfa_method
          FROM sessions s
          JOIN accounts a ON a.id = s.account_id
-         WHERE s.token_hash = $1 AND s.expires_at > NOW()
+         WHERE s.token_hash = $1 AND s.kind = 'eve' AND s.expires_at > NOW()
            AND s.last_seen_at > NOW() - INTERVAL '12 hours'",
     )
     .bind(&token_hash)
@@ -268,6 +279,8 @@ async fn resolve_session(
         session_id,
         mfa_at,
         mfa_method,
+        local: false,
+        recovery: false,
     }))
 }
 
@@ -283,7 +296,7 @@ impl FromRequestParts<AppState> for CurrentAccount {
             .await
             .map_err(|_: Infallible| (StatusCode::INTERNAL_SERVER_ERROR, "Cookie error"))?;
 
-        match resolve_session(&state.db, &jar).await {
+        match resolve_session(&state.db, &jar, state.config.is_https()).await {
             Ok(Some(account)) => Ok(account),
             Ok(None) => Err((StatusCode::UNAUTHORIZED, "Authentication required")),
             Err(code) => Err((code, "Session validation failed")),
@@ -304,7 +317,7 @@ impl OptionalFromRequestParts<AppState> for CurrentAccount {
             .await
             .map_err(|_: Infallible| (StatusCode::INTERNAL_SERVER_ERROR, "Cookie error"))?;
 
-        resolve_session(&state.db, &jar)
+        resolve_session(&state.db, &jar, state.config.is_https())
             .await
             .map_err(|code| (code, "Session validation failed"))
     }

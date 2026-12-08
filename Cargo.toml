@@ -51,3 +51,5 @@ uuid = { version = "1", features = ["v4", "serde"] }
 webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation"] }
 zeroize = "1"
 dotenvy = "0.15"
+# Reads the local admin password on a terminal without echo (core-api admin init).
+rpassword = "7"
