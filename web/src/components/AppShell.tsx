@@ -55,9 +55,9 @@ export function AppShell() {
       <header className="flex h-[54px] shrink-0 items-center justify-between border-b border-line bg-rail px-4">
         <div className="flex items-center gap-3">
           <div className="grid h-7 w-7 place-items-center rounded-md bg-accent text-xs font-extrabold text-canvas">
-            N
+            S
           </div>
-          <span className="text-sm font-bold tracking-wider text-slate-100">EVE SOVREL</span>
+          <span className="text-sm font-bold tracking-wider text-slate-100">SOVREL</span>
           <button
             onClick={() => setCollapsed((c) => !c)}
             className="ml-2 rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"

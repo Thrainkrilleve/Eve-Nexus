@@ -1,0 +1,27 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+/* Use more of wide screens: Material's default caps the page at about 1220px. */
+.md-grid {
+  max-width: 1600px;
+}
+
+/* Tables fill the content column instead of shrinking to their text. */
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+}
+
+/* A little more room between lines and table cells. */
+.md-typeset {
+  line-height: 1.7;
+}
+.md-typeset table:not([class]) td,
+.md-typeset table:not([class]) th {
+  padding: 0.75em 1.1em;
+}
+
+/* Keep setting names like EVE_CLIENT_SECRET on one line. */
+.md-typeset table:not([class]) td:first-child code {
+  white-space: nowrap;
+}

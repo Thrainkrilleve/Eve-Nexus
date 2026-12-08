@@ -3,7 +3,7 @@
 ## Before you ask
 
 1. Search [Troubleshooting](Troubleshooting.md) for the exact error text.
-2. Search the Discord help forum. Someone may have solved it already.
+2. Search the Discord help forum and [GitHub issues](https://github.com/Thrainkrilleve/Sovrel/issues?q=is%3Aissue). Someone may have solved it already.
 3. Check <https://status.eveonline.com>. If CCP's SSO or ESI is down, Sovrel can't fix it.
 
 ## Ask on Discord
@@ -34,6 +34,15 @@ Post in the **#sovrel-help** forum, **one post per problem**, using this templat
 
 Pick the tag that fits (see [the forum tags](#discord-help-section-setup)). When it's fixed, reply
 with what solved it and add the **solved** tag, so the next person finds the answer.
+
+## Open a GitHub issue
+
+For a bug or a feature request, open an issue on
+[GitHub](https://github.com/Thrainkrilleve/Sovrel/issues/new/choose). Fill in the same details as the
+Discord template above. Issues are public, so the "Never share" list below applies.
+
+Found a security hole? Don't open an issue. Report it privately as described in the
+[security policy](https://github.com/Thrainkrilleve/Sovrel/security/policy).
 
 ## Never share
 

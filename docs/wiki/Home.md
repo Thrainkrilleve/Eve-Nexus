@@ -12,7 +12,7 @@ any of this; they just sign in with EVE Online.
 | Look up a setting | [Configuration](Configuration.md) |
 | Upgrade, back up, rotate keys, read logs | [Operations](Operations.md) |
 | Fix something that's broken | [Troubleshooting](Troubleshooting.md) |
-| Ask for help on Discord | [Getting Help](Getting-Help.md) |
+| Ask for help on Discord or GitHub | [Getting Help](Getting-Help.md) |
 | See how the pieces fit together | [Architecture](Architecture.md) |
 | Build Sovrel or work on its code | [Development](Development.md) |
 | See what the optional usage report sends | [Telemetry](Telemetry.md) |

@@ -73,8 +73,8 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
       <div className="absolute inset-0 -z-10 bg-[radial-gradient(ellipse_at_70%_50%,transparent_40%,#05070A_85%)]" />
 
       <header className="flex items-center gap-3 p-8">
-        <div className="grid h-8 w-8 place-items-center rounded-md bg-white text-sm font-black text-black">N</div>
-        <span className="text-sm font-bold tracking-[0.35em]">EVE SOVREL</span>
+        <div className="grid h-8 w-8 place-items-center rounded-md bg-white text-sm font-black text-black">S</div>
+        <span className="text-sm font-bold tracking-[0.35em]">SOVREL</span>
       </header>
 
       <main className="flex flex-1 items-center px-8 sm:px-16">

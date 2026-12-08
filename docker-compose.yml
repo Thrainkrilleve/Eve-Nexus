@@ -3,7 +3,7 @@
 
 # Sovrel with Docker Compose. See docs/wiki/Installation.md ("Docker").
 #
-#   cp .env.example .env        # fill in POSTGRES_PASSWORD, VAULT_MASTER_KEYS, EVE_CLIENT_ID, PUBLIC_URL
+#   cp .env.example .env        # fill in POSTGRES_PASSWORD, VAULT_MASTER_KEYS, EVE_CLIENT_ID, EVE_CLIENT_SECRET, PUBLIC_URL
 #   docker compose up -d                        # Sovrel + Postgres, on http://localhost:8080 only
 #   docker compose --profile caddy up -d        # + Caddy with automatic HTTPS for SOVREL_DOMAIN
 #
@@ -50,8 +50,8 @@ services:
       DATABASE_MIGRATE_URL: postgres://sovrel_owner:${POSTGRES_PASSWORD}@postgres:5432/sovrel
       VAULT_MASTER_KEYS: ${VAULT_MASTER_KEYS:?Set VAULT_MASTER_KEYS in .env (see .env.example) and back it up}
       EVE_CLIENT_ID: ${EVE_CLIENT_ID:?Set EVE_CLIENT_ID in .env (developers.eveonline.com)}
-      EVE_CLIENT_SECRET: ${EVE_CLIENT_SECRET:-}
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      EVE_CLIENT_SECRET: ${EVE_CLIENT_SECRET:?Set EVE_CLIENT_SECRET in .env (developers.eveonline.com)}
+      PUBLIC_URL: ${PUBLIC_URL:?Set PUBLIC_URL in .env (the address pilots use)}
       SOURCE_URL: ${SOURCE_URL:-https://github.com/Thrainkrilleve/Sovrel}
       BIND_ADDR: 0.0.0.0:8080
       # Caddy (.10) and the cloudflared connector (.11) may set forwarding headers. Not the

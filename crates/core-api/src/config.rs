@@ -159,9 +159,17 @@ fn per_minute(name: &str, default: u32) -> Result<u32, String> {
 impl AppConfig {
     pub fn from_env() -> Result<Self, String> {
         let public_url = env::var("PUBLIC_URL")
-            .unwrap_or_else(|_| "http://localhost:8080".to_string())
+            .unwrap_or_default()
+            .trim()
             .trim_end_matches('/')
             .to_string();
+        if public_url.is_empty() {
+            return Err(
+                "PUBLIC_URL is required: the exact address pilots use, for example \
+                 https://auth.example.com (http://localhost:8080 for local testing)"
+                    .into(),
+            );
+        }
 
         let database_url = env::var("DATABASE_URL")
             .map_err(|_| "DATABASE_URL environment variable is required".to_string())?;
@@ -188,6 +196,13 @@ impl AppConfig {
             .ok()
             .map(|s| s.trim().to_string())
             .filter(|s| !s.is_empty());
+        if eve_client_secret.is_none() {
+            return Err(
+                "EVE_CLIENT_SECRET is required: the Secret Key of your EVE application \
+                 (developers.eveonline.com)"
+                    .into(),
+            );
+        }
 
         let vault_master_keys = env::var("VAULT_MASTER_KEYS")
             .map_err(|_| "VAULT_MASTER_KEYS environment variable is required".to_string())?;
