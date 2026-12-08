@@ -141,9 +141,8 @@ Corporations often keep a holding corp outside the alliance for structures, asse
       counts and searches leave it out, and their leaders can't open it.
 - [ ] **No access from being in it.** Membership in a holding corp gives no State or group;
       its pilots get access from their main as today.
-- To settle in the design: who may approve adding one (the corporation's leaders alone, or
-  an admin as well), and whether superadmins see holding corps (they can open everything
-  today).
+- Decided 2026-12-08: the corporation's leaders add holding corps on their own, with no admin
+  approval (written to the audit log). Superadmins can see them, as they can see everything.
 
 ### IT wiki (install, troubleshoot, get help)
 Documentation for the people who run Sovrel, linked from the Discord help section.
