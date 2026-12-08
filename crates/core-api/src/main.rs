@@ -17,6 +17,8 @@ mod groups;
 mod home;
 mod jobs;
 mod leadership;
+mod local_admin;
+mod local_admin_cli;
 mod mfa;
 mod oidc;
 mod org;
@@ -162,6 +164,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("--health") {
         std::process::exit(container_health());
     }
+    if std::env::args().nth(1).as_deref() == Some("admin") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(tokio::runtime::Runtime::new()?.block_on(local_admin_cli::run(&args)));
+    }
     if std::env::args().nth(1).as_deref() == Some("mfa-reset") {
         // Character names can hold spaces; quoting is optional.
         let name = std::env::args().skip(2).collect::<Vec<_>>().join(" ");
@@ -306,6 +312,7 @@ async fn async_main(
         .merge(tunnel::router())
         .merge(emergency::router())
         .merge(mfa::router())
+        .merge(local_admin::router())
         .merge(telemetry::router())
         .merge(discord::api_router())
         .merge(oidc::api_router());

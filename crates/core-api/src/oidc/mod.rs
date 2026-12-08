@@ -205,6 +205,8 @@ async fn authorize(
     ClientIp(ip): ClientIp,
     Query(q): Query<AuthQuery>,
 ) -> Response {
+    // Outside apps sign pilots in; the local admin account is not a pilot.
+    let account = account.filter(|a| !a.local);
     if !state.oidc_authorize_throttle.allow(throttle::bucket_ip(ip)) {
         return throttle::too_many();
     }

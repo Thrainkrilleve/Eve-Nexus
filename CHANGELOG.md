@@ -3,6 +3,19 @@
 
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Local admin account.** An optional superadmin that signs in without EVE, for when EVE
+  sign-in is down or no EVE superadmin can sign in. Make it with
+  `docker compose exec sovrel core-api admin init`: username, password, authenticator app and
+  ten recovery codes. Sign in at `/admin-login`. It has no characters, sees only admin pages and
+  Security, and always needs a second factor for dangerous actions. `core-api admin` also has
+  `status`, `disable`, `enable`, `password`, `reset-mfa` and `recovery-codes`. Migration 0033
+  adds its tables at start. See
+  [Operations](docs/wiki/Operations.md#local-admin-account).
+
 ## v0.2.1 (2026-12-08)
 
 ### Upgrading from v0.2.0

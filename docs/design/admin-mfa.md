@@ -2,8 +2,9 @@
 
 Status: part 1 built (December 2026): passkeys, security keys and an authenticator app on EVE
 accounts, step-up on the list below, and the `admin_mfa_required` switch (`crates/core-api/src/mfa.rs`,
-migration 0031). Part 2, the local install account with its password, recovery codes and
-`core-api admin init`, is still planned. A security review found that admin and superadmin
+migration 0031). Part 2 built (December 2026): the local install account with its password,
+authenticator app, recovery codes and `core-api admin init` (`crates/core-api/src/local_admin.rs`,
+`local_admin_cli.rs`, migration 0033). A security review found that admin and superadmin
 actions rested on a single EVE login; this is the fix.
 
 Part 1 differs from the text below in small ways:
@@ -26,6 +27,25 @@ Part 1 differs from the text below in small ways:
   are no EVE recovery codes.
 - A key whose sign count goes backwards is refused and logged with its credential id; it is not
   disabled automatically.
+
+Part 2 differs from the text below:
+- The local account **is** a row in `accounts`, with `kind = 'local'`, and its login details are
+  in `local_admins`. Keeping it in `accounts` lets passkeys, the authenticator app, step-up,
+  sessions and the audit log work unchanged: every table that records who did something points
+  at `accounts`. What the separate table was meant to guarantee is enforced in the database
+  instead: a check keeps a local account a superadmin with no Discord link, State, override or
+  blacklist, and triggers refuse characters, group memberships and scope consents for it (so no
+  ESI token or EVE sign-in can attach). Sessions carry a `kind` that must match the account, and
+  the local account has its own cookie (`__Host-sovrel_admin` on https), so neither cookie can
+  carry the other kind. EVE sign-in, OIDC sign-in for outside apps and Discord linking treat a
+  local session as signed out.
+- So there is no `actor_kind` column: audit rows use the account id, and the audit viewer names
+  the actor by username. Rows written by the server command have no actor and `"via": "cli"`.
+- Sign-in is username, password and an authenticator code (or a recovery code). Passkeys can be
+  added under Security and work for step-up; signing *in* with a passkey is a follow-up.
+- Signing in with an authenticator code counts as a fresh step-up, like a passkey assertion
+  would. A session opened with a recovery code can't step up at all until it adds a new factor.
+- Lockout is counted from the failure rows (`local_admin_failures`), not a `locked_until` column.
 
 EVE SSO remains how pilots sign in. This document adds two things beside it:
 
