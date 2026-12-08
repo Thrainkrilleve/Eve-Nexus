@@ -87,6 +87,8 @@ pub struct AdminHealthResponse {
     edge_diagnostics: EdgeDiagnostics,
     /// This version and the latest release on GitHub (UPDATE_CHECK).
     update: crate::update_check::UpdateStatus,
+    /// The last database backup, as the `backup` service reported it.
+    backup: crate::backup_status::BackupStatus,
 }
 
 #[derive(Serialize)]
@@ -148,6 +150,18 @@ pub async fn admin_health(
         );
     }
 
+    let backup = crate::backup_status::load(&state.db).await;
+    match backup.state {
+        "failed" => warnings.push(format!(
+            "The last database backup failed ({}). Check the backup service's log: docker compose logs backup.",
+            backup.reason.as_deref().unwrap_or("no reason given")
+        )),
+        "stale" => warnings.push(
+            "No good database backup in the last 36 hours. Check that the backup service is running: docker compose ps backup.".into(),
+        ),
+        _ => {}
+    }
+
     Ok(Json(AdminHealthResponse {
         status: if db_ok { "ok" } else { "degraded" },
         database: if db_ok { "connected" } else { "unreachable" },
@@ -165,6 +179,7 @@ pub async fn admin_health(
             warnings,
         },
         update: crate::update_check::status(state.config.update_check),
+        backup,
     }))
 }
 

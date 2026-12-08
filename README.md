@@ -1,6 +1,12 @@
 # Sovrel
 
+[![CI](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/ci.yml?branch=main&label=CI&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/ci.yml)
+[![Images](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/release.yml?label=images&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/release.yml)
+[![Release](https://img.shields.io/github/v/release/Thrainkrilleve/Sovrel?label=release&color=0a7bbb)](https://github.com/Thrainkrilleve/Sovrel/releases/latest)
+[![Docs](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/docs.yml?branch=main&label=docs&logo=readthedocs&logoColor=white)](https://sovrel.readthedocs.io/)
+[![License](https://img.shields.io/github/license/Thrainkrilleve/Sovrel?color=green)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597/badge)](https://www.bestpractices.dev/projects/17597)
+[![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/SpJGhxCha2)
 
 **One place to run your EVE Online corporation, alliance or coalition.**
 
@@ -15,8 +21,9 @@ who gets in and what each person can do, and the Discord roles follow along by t
 - **Setting it up?** The [documentation site](https://sovrel.readthedocs.io/) (also in
   [docs/wiki](docs/wiki/Home.md)) walks you through installing and running it.
 - **What's done and what's coming:** the [roadmap](docs/ROADMAP.md).
-- **Latest release:** [v0.1.0](https://github.com/Thrainkrilleve/Sovrel/releases/latest), a
+- **Latest release:** [on GitHub](https://github.com/Thrainkrilleve/Sovrel/releases/latest), a
   signed container image for Docker.
+- **Questions and help:** the [Sovrel Discord](https://discord.gg/SpJGhxCha2).
 
 ---
 

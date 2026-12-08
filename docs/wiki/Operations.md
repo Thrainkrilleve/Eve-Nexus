@@ -61,9 +61,28 @@ Two things must be backed up, and **separately**:
 | `VAULT_MASTER_KEYS` (and the rest of `.env`) | Once, then whenever it changes | Password manager |
 
 A database backup without the vault key can't decrypt stored tokens. Keeping them apart means a
-stolen backup alone is useless to an attacker.
+stolen backup alone is useless to an attacker. A backup still holds what pilots share (wallets,
+contacts, mail headers), so keep the copies private.
 
-**Back up (Docker Compose):**
+**Automatic backups (Docker Compose).** The `backup` service backs the database up every day
+at 03:00 UTC into `./backups` on the server, and once at start when no backup is newer than a
+day. Each backup is checked by reading it back before it counts. Backups older than 14 days
+are deleted after a good run, but the newest three always stay, so a run of failures never
+removes the last good copies. A failed backup is tried again every hour. Change the folder,
+hour and days with `BACKUP_DIR`, `BACKUP_HOUR` and `BACKUP_KEEP_DAYS` in `.env`.
+
+- **System Health** shows the last good backup, and warns when the last run failed or there
+  has been no good backup for 36 hours. The service's log has the details:
+  `docker compose logs backup`.
+- **The backups are on the same server as the database.** Copy the folder somewhere else as
+  well, for example with a nightly `rsync` or `rclone` after 03:00. The files are readable by
+  root only.
+- **Before an upgrade,** take one by hand: `docker compose exec backup backup.sh now`.
+
+Upgrading an existing install: `docker compose up -d` starts the new service; the first
+backup runs within a minute.
+
+**Back up by hand** (any setup):
 
 ```bash
 docker compose exec -T postgres pg_dump -U sovrel_owner -Fc sovrel > sovrel-$(date +%F).dump
@@ -77,6 +96,9 @@ docker compose exec -T postgres pg_restore -U sovrel_owner -d sovrel --clean --i
 
 With a standalone container from [Installation step 2](Installation.md#2-set-up-postgresql),
 replace `docker compose exec -T postgres` with `docker exec -i sovrel-pg`.
+
+Restoring one of the automatic backups works the same way:
+`< backups/sovrel-2026-12-03T030000Z.dump` (as root, since the files are root's).
 
 Test a restore at least once, on a spare database.
 

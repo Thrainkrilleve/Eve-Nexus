@@ -29,6 +29,16 @@ interface AdminHealth {
     latest: { version: string; url: string; checked_at: string } | null;
     update_available: boolean;
   };
+  backup: {
+    state: "none" | "ok" | "stale" | "failed";
+    last_run_at: string | null;
+    reason: string | null;
+    last_ok_at: string | null;
+    last_ok_file: string | null;
+    last_ok_bytes: number | null;
+    keep_days: number | null;
+    hour_utc: number | null;
+  };
 }
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: AdminHealth };
@@ -115,6 +125,14 @@ function HealthView({ data }: { data: AdminHealth }) {
         <Row label="Leaving the corp removes access" value={`within ${data.affiliation_worst_case_minutes} min at most (CCP caches for 1 h)`} />
       </Section>
 
+      <Section title="Database backups">
+        <Row label="Last good backup" value={lastBackupText(data.backup)} good={data.backup.state === "none" ? undefined : data.backup.state === "ok"} />
+        {data.backup.state === "failed" && (
+          <Row label="Last run" value={`failed ${when(data.backup.last_run_at)}: ${data.backup.reason ?? "no reason given"}`} good={false} />
+        )}
+        <Row label="Schedule" value={scheduleText(data.backup)} />
+      </Section>
+
       <Section title="Network edge (this request)">
         <Row label="Connecting peer" value={edge.peer_ip ?? "unknown"} />
         <Row label="Resolved client IP" value={edge.resolved_client_ip ?? "unknown"} />
@@ -131,6 +149,22 @@ function latestText(update: AdminHealth["update"]): string {
   if (!update.latest) return "not checked yet";
   const checked = new Date(update.latest.checked_at).toLocaleString();
   return `${update.latest.version}${update.update_available ? " (update available)" : " (up to date)"}, checked ${checked}`;
+}
+
+function when(iso: string | null): string {
+  return iso ? new Date(iso).toLocaleString() : "never";
+}
+
+function lastBackupText(b: AdminHealth["backup"]): string {
+  if (b.state === "none") return "no backups reported (is the backup service running?)";
+  if (!b.last_ok_at) return "none yet";
+  const size = b.last_ok_bytes === null ? "" : `, ${(b.last_ok_bytes / 1048576).toFixed(1)} MB`;
+  return `${when(b.last_ok_at)} (${b.last_ok_file ?? "?"}${size})`;
+}
+
+function scheduleText(b: AdminHealth["backup"]): string {
+  if (b.hour_utc === null || b.keep_days === null) return "daily (backup service in docker-compose.yml)";
+  return `daily at ${String(b.hour_utc).padStart(2, "0")}:00 UTC, kept ${b.keep_days} days (BACKUP_HOUR, BACKUP_KEEP_DAYS)`;
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

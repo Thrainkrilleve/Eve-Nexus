@@ -7,6 +7,10 @@
 
 ### New
 
+- **Automatic database backups.** A `backup` service in Docker Compose backs the database up
+  daily (03:00 UTC, kept 14 days, into `./backups`), checks each backup and never deletes the
+  last good ones. System Health shows the last good backup and warns when backups fail or
+  stop. Copy the folder off the server. See [Operations → Backups](docs/wiki/Operations.md#backups).
 - **Local admin account.** An optional superadmin that signs in without EVE, for when EVE
   sign-in is down or no EVE superadmin can sign in. Make it with
   `docker compose exec sovrel core-api admin init`: username, password, authenticator app and
