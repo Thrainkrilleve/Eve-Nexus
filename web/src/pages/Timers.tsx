@@ -23,7 +23,7 @@ interface Timer {
   owner: string | null;
   notes: string;
   ends_at: string;
-  source: "manual" | "structures";
+  source: "manual" | "structures" | "notifications";
   created_by_name: string | null;
   created_at: string;
   reminded_at: string | null;
@@ -38,6 +38,11 @@ interface Unit {
   name: string;
   parent_id: string | null;
   webhook_set: boolean;
+  /** The webhook's settings, for leaders only. */
+  ping: string | null;
+  ping_new: boolean | null;
+  announce_new: boolean | null;
+  remind_minutes: number[] | null;
   can_post: boolean;
   leads: boolean;
 }
@@ -56,6 +61,7 @@ interface SystemHit {
 const KINDS: [string, string][] = [
   ["armor", "Armor"],
   ["hull", "Hull"],
+  ["reinforced", "Reinforced"],
   ["anchoring", "Anchoring"],
   ["unanchoring", "Unanchoring"],
   ["sov", "Sovereignty"],
@@ -63,6 +69,21 @@ const KINDS: [string, string][] = [
   ["other", "Other"],
 ];
 const kindLabel = (k: string) => KINDS.find(([v]) => v === k)?.[1] ?? k;
+/** Mirrors timers::STEPS. */
+const STEPS: [number, string][] = [
+  [1440, "24 h"],
+  [360, "6 h"],
+  [180, "3 h"],
+  [60, "1 h"],
+  [30, "30 min"],
+  [15, "15 min"],
+  [5, "5 min"],
+];
+const SOURCE: Record<Timer["source"], string> = {
+  manual: "",
+  structures: "from Structures",
+  notifications: "from EVE notifications",
+};
 const SIDES: { value: Side; label: string; tone: string }[] = [
   { value: "friendly", label: "Ours: defend", tone: "border-amber-500/40 bg-amber-500/10 text-amber-200" },
   { value: "hostile", label: "Theirs: attack", tone: "border-red-500/40 bg-red-500/10 text-red-200" },
@@ -263,7 +284,7 @@ export function Timers() {
                           </td>
                           <td className={td}>
                             <div className="flex items-center gap-1.5 text-slate-200">
-                              {t.source === "structures" && <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label="From the structure list" />}
+                              {t.source !== "manual" && <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-500" aria-label={SOURCE[t.source]} />}
                               {t.structure_name ?? t.structure_type ?? "—"}
                             </div>
                             {t.structure_name && t.structure_type && <div className="text-[11px] text-slate-500">{t.structure_type}</div>}
@@ -271,7 +292,7 @@ export function Timers() {
                           <td className={`${td} text-slate-300`}>{t.owner ?? "—"}</td>
                           <td className={`${td} text-slate-400`}>
                             {t.unit_name}
-                            <div className="text-[11px] text-slate-500">{t.source === "structures" ? "from Structures" : t.created_by_name ? `by ${t.created_by_name}` : ""}</div>
+                            <div className="text-[11px] text-slate-500">{t.source !== "manual" ? SOURCE[t.source] : t.created_by_name ? `by ${t.created_by_name}` : ""}</div>
                           </td>
                           <td className={`${td} max-w-xs text-slate-300`}>
                             <span className="line-clamp-2 whitespace-pre-line" title={t.notes}>
@@ -282,9 +303,9 @@ export function Timers() {
                             {t.reminded_at && (
                               <Bell
                                 className={`mr-1 inline h-3.5 w-3.5 ${t.remind_error ? "text-red-300" : "text-emerald-300"}`}
-                                aria-label={t.remind_error ? `Reminder failed: ${t.remind_error}` : "Reminder handled"}
+                                aria-label={t.remind_error ? `Discord post failed: ${t.remind_error}` : "Reminder sent"}
                               >
-                                <title>{t.remind_error ? `Reminder failed: ${t.remind_error}` : "Reminder handled"}</title>
+                                <title>{t.remind_error ? `Discord post failed: ${t.remind_error}` : "Reminder sent"}</title>
                               </Bell>
                             )}
                             {t.can_edit && tab === "upcoming" && (
@@ -317,8 +338,8 @@ export function Timers() {
             <section className={card}>
               <h2 className="text-sm font-semibold text-slate-100">Discord reminders</h2>
               <p className="mb-3 mt-1 text-xs text-slate-400">
-                An hour before a timer comes out, Sovrel posts it to the webhook of the page it was posted for. A channel only gets that page's timers, never ones meant for a
-                narrower group.
+                Each page's channel gets its new timers as they're added and reminders at the times you pick, with the ping you pick. A channel only gets that page's
+                timers, never ones meant for a narrower group.
               </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {led.map((u) => (
@@ -432,6 +453,90 @@ function WebhookCard({ unit: u, onChanged }: { unit: Unit; onChanged: () => void
           {message && <p className={`text-[11px] ${message.ok ? "text-emerald-300" : "text-red-300"}`}>{message.text}</p>}
         </div>
       )}
+      {u.webhook_set && <WebhookSettings unit={u} onChanged={onChanged} />}
+    </div>
+  );
+}
+
+function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => void }) {
+  const initialPing = u.ping ?? "none";
+  const [steps, setSteps] = useState<number[]>(u.remind_minutes ?? [60]);
+  const [announce, setAnnounce] = useState(u.announce_new ?? true);
+  const [pingKind, setPingKind] = useState(initialPing.startsWith("role:") ? "role" : initialPing);
+  const [role, setRole] = useState(initialPing.startsWith("role:") ? initialPing.slice(5) : "");
+  const [pingNew, setPingNew] = useState(u.ping_new ?? false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  const toggle = (m: number) => setSteps((s) => (s.includes(m) ? s.filter((x) => x !== m) : [...s, m]));
+  const save = async () => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      await apiSend("PUT", `/api/v1/timers/webhooks/${u.id}/settings`, {
+        ping: pingKind === "role" ? `role:${role.trim()}` : pingKind,
+        ping_new: pingNew,
+        announce_new: announce,
+        remind_minutes: steps,
+      });
+      setMessage({ ok: true, text: "Saved." });
+      onChanged();
+    } catch (e) {
+      setMessage({ ok: false, text: errorMessage(e) });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3 space-y-2.5 border-t border-line pt-3 text-xs text-slate-300">
+      <label className="flex items-center gap-2">
+        <input type="checkbox" checked={announce} onChange={(e) => setAnnounce(e.target.checked)} />
+        Post new timers as they're added
+      </label>
+      <div>
+        <div className="mb-1 text-[11px] text-slate-500">Reminders before the timer</div>
+        <div className="flex flex-wrap gap-1.5">
+          {STEPS.map(([m, label]) => (
+            <button
+              key={m}
+              type="button"
+              onClick={() => toggle(m)}
+              aria-pressed={steps.includes(m)}
+              className={`rounded-full border px-2 py-0.5 text-[11px] ${steps.includes(m) ? "border-accent/60 bg-accent/15 text-slate-100" : "border-line text-slate-500 hover:text-slate-300"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-[11px] text-slate-500">Ping</span>
+        <select className={input} value={pingKind} onChange={(e) => setPingKind(e.target.value)} aria-label="Ping">
+          <option value="none">No ping</option>
+          <option value="here">@here</option>
+          <option value="everyone">@everyone</option>
+          <option value="role">A role</option>
+        </select>
+        {pingKind === "role" && (
+          <input className={`${input} w-44`} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role ID" inputMode="numeric" spellCheck={false} aria-label="Discord role ID" />
+        )}
+      </div>
+      {pingKind === "role" && <p className="text-[11px] text-slate-500">In Discord, turn on Developer Mode, then right-click the role and Copy Role ID.</p>}
+      {pingKind !== "none" && (
+        <label className="flex items-center gap-2">
+          <input type="checkbox" checked={pingNew} onChange={(e) => setPingNew(e.target.checked)} />
+          Ping on new timers too, not only reminders
+        </label>
+      )}
+      <div className="flex items-center gap-2">
+        <button
+          disabled={busy || steps.length === 0}
+          onClick={() => void save()}
+          className="rounded-full border border-line px-3 py-1 text-xs text-slate-200 hover:text-slate-50 disabled:opacity-40"
+        >
+          Save settings
+        </button>
+        {message && <span className={`text-[11px] ${message.ok ? "text-emerald-300" : "text-red-300"}`}>{message.text}</span>}
+      </div>
     </div>
   );
 }
@@ -500,7 +605,7 @@ function SystemPicker({ value, onPick }: { value: { id: number; name: string } |
 }
 
 function TimerDialog({ timer, units, onClose, onSaved }: { timer: Timer | null; units: Unit[]; onClose: () => void; onSaved: () => void }) {
-  const fromStructures = timer?.source === "structures";
+  const fromStructures = timer != null && timer.source !== "manual";
   const [unitId, setUnitId] = useState(timer?.unit_id ?? units.find((u) => u.kind === "alliance")?.id ?? units[0]?.id ?? "");
   const [side, setSide] = useState<Side>(timer?.side ?? "hostile");
   const [kind, setKind] = useState(timer?.kind ?? "armor");
@@ -570,7 +675,7 @@ function TimerDialog({ timer, units, onClose, onSaved }: { timer: Timer | null; 
         <div className="grid gap-4 px-6 py-5 sm:grid-cols-2">
           {fromStructures && (
             <p className="text-xs text-slate-400 sm:col-span-2">
-              This timer comes from the structure list, so its time and place follow the game. You can change who it's posted for and add notes.
+              This timer comes from the game ({SOURCE[timer!.source].replace("from ", "")}), so its time and place follow EVE. You can change who it's posted for and add notes.
             </p>
           )}
           <label className="sm:col-span-2">

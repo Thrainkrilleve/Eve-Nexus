@@ -243,6 +243,9 @@ static TIME_LEFT: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*timeLeft:\s*(\d+)").unwrap());
 static DECLOAK: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"(?m)^\s*decloakTime:\s*(\d+)").unwrap());
+/// Customs offices: when the reinforcement ends, as a Windows FILETIME.
+static REINFORCE_EXIT: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"(?m)^\s*reinforceExitTime:\s*(\d+)").unwrap());
 static TEXT_FIELD: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?m)^\s*(corpName|allianceName|charID|shieldPercentage|armorPercentage|hullPercentage|campaignEventType):\s*(.+?)\s*$").unwrap()
 });
@@ -267,6 +270,7 @@ fn parse(text: &str, at: DateTime<Utc>) -> Parsed {
         .map(|ticks| at + Duration::seconds(ticks / 10_000_000))
         .or_else(|| {
             field(text, &DECLOAK)
+                .or_else(|| field(text, &REINFORCE_EXIT))
                 .and_then(|v| v.parse::<i64>().ok())
                 .and_then(filetime)
         });
@@ -1495,6 +1499,14 @@ mod tests {
             "campaignEventType: 2\ndecloakTime: 134432352000000000\nsolarSystemID: 30000142\n";
         let p = parse(text, Utc::now());
         assert_eq!(p.system_id, Some(30_000_142));
+        assert_eq!(p.timer_ends, DateTime::from_timestamp(1_798_761_600, 0));
+    }
+
+    #[test]
+    fn reads_a_customs_office_exit_time() {
+        let text = "aggressorAllianceID: 99000002\nplanetID: 40009077\nreinforceExitTime: 134432352000000000\nsolarSystemID: 30000142\ntypeID: 2233\n";
+        let p = parse(text, Utc::now());
+        assert_eq!(p.type_id, Some(2_233));
         assert_eq!(p.timer_ends, DateTime::from_timestamp(1_798_761_600, 0));
     }
 
