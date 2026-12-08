@@ -32,6 +32,9 @@ Restart Sovrel after any change.
 | `OIDC_JWKS_PER_MINUTE` | no | `60` | How many `/oauth/jwks` requests one client IP may make in a minute. |
 | `TELEMETRY_URL` | no | the project's receiver | Where the opt-in daily usage report goes. `off` disables it for this install, whatever the switch on System Health says. Any other value must be an `https://` URL with no username or password, or Sovrel won't start. Nothing is sent until a superadmin turns the report on. See [Telemetry](Telemetry.md). |
 | `UPDATE_CHECK` | no | `on` | Once a day Sovrel asks GitHub for the latest Sovrel release, and System Health says when a newer one is out. Nothing about this install is sent. `off` stops it. See [Telemetry → Update check](Telemetry.md#update-check). |
+| `BACKUP_DIR` | no | `./backups` | Docker Compose: the folder the `backup` service writes daily database backups to. Copy it off the server. See [Operations → Backups](Operations.md#backups). |
+| `BACKUP_HOUR` | no | `3` | Docker Compose: the hour (UTC, 0 to 23) of the daily backup. |
+| `BACKUP_KEEP_DAYS` | no | `14` | Docker Compose: backups older than this many days are deleted; the newest three always stay. |
 | `RUST_LOG` | no | `core_api=debug,esi_engine=info,tower_http=info,sqlx=warn` | Log detail. See [Operations → Logs](Operations.md#logs). |
 
 ## Common setups

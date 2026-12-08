@@ -10,6 +10,9 @@
 .env.*
 !.env.example
 
+# Database backups (docker-compose.yml backup service)
+/backups/
+
 # Self-hosted runner caches (bind-mounted; may be large)
 /docker/ci-runner/data/
 
