@@ -18,7 +18,8 @@ Working roadmap for the repository.
 - **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
   next are reminders for Requested categories with the Members & Compliance column, then the HR
   snapshot.
-- **Next in the build order:** Phase 4 operations.
+- **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
+  [timer board](design/timers.md) are built; fleets and PAPs are next.
 
 ## Releases and project health
 
@@ -198,7 +199,8 @@ What comes after the OIDC provider, in this order:
    2026-12-08; slice 1 (identity-only sign-in, per-category sharing, levels) is in v0.2.1.
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
    See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
-   ([design](design/structures.md)); the timer board builds on its timers next.
+   ([design](design/structures.md)), then the timer board on its timers
+   ([design](design/timers.md)). Fleets and PAPs come next.
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -231,6 +233,9 @@ What comes after the OIDC provider, in this order:
   and marks it matched, wrong or late.
 - **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
   Built ([design](design/structures.md)).
+- **Timer board:** timers posted per page (corporation, alliance or coalition), our reinforced
+  structures added on their own, Discord reminders an hour ahead. Built
+  ([design](design/timers.md)).
 
 ## Phase 2: Access, Discord, OIDC (in progress)
 
@@ -257,7 +262,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 |---|---|---|---|
 | Personal | Connected Services (Discord, and OIDC apps the pilot can revoke) | `/services` | done |
 | Personal | My SRP Submissions | `/srp` | 4 |
-| Operations | Timer Board | `/ops/timers` | 4 |
+| Operations | Timer Board: per-page reach, our structures' timers, Discord reminders ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAP Analytics | `/ops/fleets` | 4 |
 | Operations | Doctrines & Fittings | `/ops/doctrines` | 4 |

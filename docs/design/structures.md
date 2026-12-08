@@ -11,7 +11,7 @@ Status: built (December 2026), the first Phase 4 module. Code: `crates/core-api/
 
 Leaders see their corporations' Upwell structures (fuel, state, timers, services) in one
 place, and hear about attacks and low fuel in Discord without anyone watching the game. The
-timer board comes next and builds on the timers stored here.
+[timer board](timers.md) builds on the timers stored here.
 
 ## Shape
 
@@ -57,4 +57,4 @@ aren't seen. Structure events are stored per corporation, not per character.
 - Starbases (control towers) and customs offices have their own ESI lists; only their
   notifications are handled.
 - Alert routing per kind or per channel, and pings: one webhook per corporation for now.
-- A shared timer board across corporations and alliances: next.
+- A shared timer board across corporations and alliances: built, see [Timer board](timers.md).

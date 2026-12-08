@@ -478,6 +478,38 @@ players' text and are escaped.
 - Skyhooks and sovereignty hubs aren't in EVE's structure list, so they only show up through
   their notifications.
 
+### Timer board
+
+**Timer Board** (under Operations) is open to every pilot. It lists the structure and
+sovereignty timers posted for their corporation, alliance and coalition, with the time in EVE
+time and a countdown, and keeps past timers for 48 hours.
+
+**Reach.** Every timer is posted for one page. Members of that page and of the pages under it
+see it, and so do leaders above it. A timer posted for a corporation stays inside it.
+
+**Adding timers.** Give FCs the `ops.timers.manage` permission through a group or State (Admin →
+Access control). They add timers for their own corporation, alliance or coalition; leaders add
+them for the pages they lead. **Add timer** takes the page, whose structure it is (ours,
+theirs, third party), the kind, the system, the structure, the owner, notes and when it comes
+out: either the time left as EVE shows it (`1d 4h 30m`) or the EVE time (`2026.12.10 14:30`).
+The same people edit and delete them.
+
+**Our structures** connected under [Structures](#structures) add their own timers: when one is
+armor or hull reinforced, anchoring or unanchoring, its timer appears on the board for the
+corporation's alliance within about 5 minutes of the hourly structure read. A repair removes it.
+Leaders can move these to another page and add notes, but not delete them.
+
+**Discord reminders.** Leaders see **Discord reminders** at the bottom of the board: one webhook
+per page they lead, with **Send a test**. An hour before a timer comes out it is posted to the
+webhook of the page it was posted for, and only that one, so an alliance channel never gets a
+corporation-only timer. The webhook is stored encrypted with the vault key; notes and names are
+escaped and mentions are off.
+
+- Audit log: `timers.created`, `timers.updated`, `timers.deleted`, `timers.webhook_set`,
+  `timers.webhook_removed`.
+- Skyhooks, sovereignty hubs, customs offices and control towers aren't in EVE's structure list;
+  add their timers by hand.
+
 ### Home pages
 
 **Home Pages** shows each pilot their corporation, alliance and coalition as tabs. Each page has
