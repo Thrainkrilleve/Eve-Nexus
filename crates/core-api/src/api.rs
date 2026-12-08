@@ -207,7 +207,7 @@ struct CharacterInfo {
     /// valid | missing_scopes | revoked | owner_changed | null (no token)
     token_status: Option<String>,
     granted_scopes: Vec<String>,
-    /// Enabled organisation-category scopes CCP has not granted. Not a token-status flag.
+    /// Identity-category scopes CCP has not granted. Not a token-status flag.
     missing_scopes: Vec<String>,
     /// What CCP granted (Sovrel uses `granted_scopes`: this minus restricted categories).
     ccp_scopes: Vec<String>,
@@ -226,9 +226,9 @@ pub async fn me(
             .await
             .map_err(db_error)?;
 
-    let required = crate::scopes::enabled_scopes(&state.db)
-        .await
-        .map_err(db_error)?;
+    // Only the identity category is expected of every token; other categories are granted
+    // per section (docs/design/scope-model.md), so their absence isn't "missing".
+    let required = crate::scopes::identity_scopes();
     let mut characters: Vec<CharacterInfo> = sqlx::query_as(
         "SELECT c.character_id, c.character_name, c.is_main, c.corporation_id, c.alliance_id, c.faction_id,
                 t.status::text AS token_status,

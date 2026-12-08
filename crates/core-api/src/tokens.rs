@@ -186,6 +186,28 @@ async fn refresh(
     character_id: i64,
     use_cache: bool,
 ) -> Result<AccessToken, RefreshError> {
+    refresh_with_scopes(state, character_id, use_cache)
+        .await
+        .map(|(token, _)| token)
+}
+
+/// Refreshes the stored token at CCP now and returns the scopes its new access token carries:
+/// what the stored grant really allows today. Used at sign-in to decide whether a wider stored
+/// token is still worth keeping.
+pub(crate) async fn refresh_live_scopes(
+    state: &AppState,
+    character_id: i64,
+) -> Result<Vec<String>, RefreshError> {
+    refresh_with_scopes(state, character_id, false)
+        .await
+        .map(|(_, scopes)| scopes)
+}
+
+async fn refresh_with_scopes(
+    state: &AppState,
+    character_id: i64,
+    use_cache: bool,
+) -> Result<(AccessToken, Vec<String>), RefreshError> {
     let db = |e: sqlx::Error| RefreshError::Transient(format!("database: {e}"));
     let mut tx = state.db.begin().await.map_err(db)?;
 
@@ -222,7 +244,7 @@ async fn refresh(
         _ => {}
     }
     if use_cache && let Some(cached) = state.token_cache.get(character_id) {
-        return Ok(cached);
+        return Ok((cached, Vec::new()));
     }
     // Whatever happens next, an older cached token is no longer the one to hand out.
     state.token_cache.forget(character_id);
@@ -328,9 +350,10 @@ async fn refresh(
     .map_err(db)?;
     tx.commit().await.map_err(db)?;
 
+    let scopes = claims.scp.map(sso::OneOrMany::into_vec).unwrap_or_default();
     let token = Zeroizing::new(tokens.access_token);
     state.token_cache.put(character_id, &token, claims.exp);
-    Ok(AccessToken { token })
+    Ok((AccessToken { token }, scopes))
 }
 
 #[derive(Debug, Default)]

@@ -183,10 +183,18 @@ come from the proxy's address and they share one allowance.
 
 ## Consent and pilot data
 
-- **What sign-in asks for.** Every sign-in first shows one screen listing the categories the
-  org asks for (Admin → Organisation → **What Sovrel asks pilots for**), what each reads and who
-  sees it. **I agree** records the agreement (scopes, policy version, time, IP in
-  `scope_consents`) and asks EVE for all of them. Scopes are not set per State.
+- **What sign-in asks for.** Signing in asks EVE only for *Identity & corporation roles*,
+  after one screen that explains it. Every other category is shared per character, from the
+  section that needs it (or from Characters): a short screen for that one category, then EVE's
+  page, where the pilot must pick that same character (any other is ignored). The request keeps
+  what the character already shares. **I agree** records the agreement (scopes, policy version,
+  time, IP in `scope_consents`). An HR application asks for every category at once.
+- **Levels.** On Admin → Organisation → **What Sovrel asks pilots for**, each category is
+  **Off** (never asked for, sections hidden), **Optional** (the default: pilots can share it) or
+  **Requested** (reminders come in a later release). Scopes are not set per State. A pilot can
+  answer **Not now** on a section; leaders see "chose not to share".
+- **A later sign-in keeps what was shared.** If a character's stored token still works and
+  carries more than the new sign-in, Sovrel keeps it (it checks with EVE first).
 - **Restricting afterwards.** On **Characters**, each character has a switch per category
   (Identity & corporation roles is always on). Switching one off writes a `scope_restrictions`
   row (time, IP) and `consent.category_restricted` to the audit log; Sovrel stops using those
@@ -196,8 +204,8 @@ come from the proxy's address and they share one allowance.
   though EVE's own grant still lists the scope (`esi_tokens.ccp_scopes`). Switching back on
   restores it straight away if EVE still grants it; otherwise the pilot signs in once more.
   Leaders see each member's switched-off categories in the member list of their home page.
-  Switching a category off does not mark the token invalid. Characters lists organisation
-  scopes EVE has not granted, which need another sign-in. Pilots can
+  Switching a category off does not mark the token invalid. Characters lists sign-in scopes
+  EVE has not granted, which need another sign-in. Pilots can
   remove Sovrel entirely on CCP's third-party applications page.
 - **What is kept.** The character page stores summaries, not copies: totals, counts and the
   latest few items (for mail: the 5 newest subjects and senders, never bodies; for assets:
@@ -462,8 +470,8 @@ new token.
 ## Access control
 
 States, their rules and permissions, and Groups are managed on
-**Admin → Access Control** (needs `admin.states.manage`). Which ESI scopes sign-in asks for
-is set on **Admin → Organisation** (the category list), not on a State. Rule targets are found by their exact
+**Admin → Access Control** (needs `admin.states.manage`). Which ESI categories pilots are asked
+for is set on **Admin → Organisation** (each category's level), not on a State. Rule targets are found by their exact
 in-game name (for example `Example Alliance.`, with the dot). Every change is written to the audit log
 with who made it and from which IP, and pilots move to their new State within seconds.
 

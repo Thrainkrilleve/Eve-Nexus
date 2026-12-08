@@ -1613,12 +1613,16 @@ pub(crate) struct CharacterRow {
     pub granted_scopes: Vec<String>,
     #[serde(skip)]
     pub restricted: Vec<String>,
+    /// Categories the pilot declined to share for this character.
+    #[serde(skip)]
+    pub declined: Vec<String>,
 }
 
 pub(crate) use details::KEEP_DAYS;
 
 /// Whether a section can be shown for a character: `on`, `off` (switched off by the pilot),
-/// `no_token`, `not_granted` or `not_requested` (the org doesn't ask for it).
+/// `no_token`, `not_granted`, `declined` (the pilot said not now) or `not_requested` (the
+/// org has the category off).
 pub(crate) fn section_state(key: &str, character: &CharacterRow, enabled: &[&str]) -> &'static str {
     let cat = SECTIONS
         .iter()
@@ -1645,6 +1649,7 @@ pub(crate) fn section_state(key: &str, character: &CharacterRow, enabled: &[&str
             "on"
         }
         Some(c) if !enabled.contains(&c.key) => "not_requested",
+        Some(c) if character.declined.iter().any(|d| d == c.key) => "declined",
         Some(_) => "not_granted",
     }
 }
@@ -1654,7 +1659,7 @@ struct SectionView {
     key: &'static str,
     /// The category's label, what it reads and who sees it (`None` for public data).
     category: Option<scopes::CategoryView>,
-    /// on | off (switched off by the pilot) | no_token | not_granted | not_requested (the org doesn't ask)
+    /// on | off (switched off by the pilot) | no_token | not_granted | declined | not_requested (the org has it off)
     state: &'static str,
     fetched_at: Option<DateTime<Utc>>,
     error: Option<String>,
@@ -1696,7 +1701,9 @@ struct Stored {
 pub(crate) const CHARACTER_COLS: &str = "c.character_id, c.character_name, c.is_main, c.corporation_id, c.alliance_id,
        c.account_id, t.status::text AS token_status,
        COALESCE(t.granted_scopes, '{}') AS granted_scopes,
-       ARRAY(SELECT r.category FROM scope_restrictions r WHERE r.character_id = c.character_id) AS restricted";
+       ARRAY(SELECT r.category FROM scope_restrictions r WHERE r.character_id = c.character_id) AS restricted,
+       ARRAY(SELECT a.category FROM scope_answers a
+             WHERE a.character_id = c.character_id AND a.answer = 'declined') AS declined";
 
 async fn profile(
     State(state): State<AppState>,
@@ -2021,6 +2028,7 @@ mod tests {
                 "esi-clones.read_implants.v1".into(),
             ],
             restricted: vec![],
+            declined: vec![],
         };
         assert_eq!(section_state("skills", &character, &["skills"]), "on");
     }

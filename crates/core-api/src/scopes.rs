@@ -4,10 +4,13 @@
 //! Automatic tokens: ESI scopes grouped into plain-language categories (migration 0011,
 //! docs/design/coalition-structure.md → Tokens).
 //!
-//! - **The org decides what to ask for.** Leadership picks the categories on Admin →
-//!   Organisation (`system_config` key `org.scope_categories`). A sign-in asks CCP for those
-//!   scopes, after one disclosure screen (`POST /sso/start`). Until a list is saved, sign-in
-//!   asks for `publicData` only. An HR application (`hr=1`) asks for every category.
+//! - **Sign-in asks for the minimum** (`docs/design/scope-model.md`): the required identity
+//!   category only, after one disclosure screen (`POST /sso/start`).
+//! - **Each category is asked for when it's needed.** A pilot grants one category for one
+//!   character from its section (`POST /sso/start` with `grant`). Leadership sets each category's
+//!   level on Admin → Organisation (`system_config` key `org.scope_categories`): `off` (never
+//!   asked), `optional` (the default) or `requested`. An HR application (`hr=1`) asks for every
+//!   category that isn't off.
 //! - **Pilots restrict afterwards.** On Characters each category has a switch per character.
 //!   Off: a `scope_restrictions` row is written, the category's scopes leave the token's
 //!   `granted_scopes` at once (Sovrel and leadership stop using them), and later sign-ins strip
@@ -29,7 +32,7 @@ use axum::{
 };
 use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const CONFIG_KEY: &str = "org.scope_categories";
 
@@ -183,23 +186,39 @@ pub fn category(key: &str) -> Option<&'static Category> {
     CATEGORIES.iter().find(|c| c.key == key)
 }
 
+/// How much the organisation wants a category.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Level {
+    /// Never asked for, not even by an HR application. Its sections are hidden.
+    Off,
+    /// A pilot can grant it from its section. The default.
+    Optional,
+    /// Optional, and pilots are reminded until they grant or decline it.
+    Requested,
+}
+
 /// What is stored under `org.scope_categories`.
 #[derive(Debug, PartialEq)]
 pub enum ScopeChoice {
-    /// No row, or a value that is not a list. Fail closed: do not ask for every category.
+    /// No row, or a value that can't be read: every category is optional.
     Unset,
-    /// An admin saved a list, which may be empty.
-    Saved(Vec<String>),
+    /// Levels an admin saved. A category missing from the map is optional.
+    Saved(BTreeMap<String, Level>),
 }
 
-/// A missing or unreadable list is unset. A saved list, including `[]`, is saved.
+/// Reads the stored value. A map of category → level is the current format. A list of keys is
+/// the format before levels: each listed category is requested, the rest optional.
 pub fn parse_scope_choice(value: Option<&serde_json::Value>) -> ScopeChoice {
-    match value {
-        None => ScopeChoice::Unset,
-        Some(v) => match serde_json::from_value::<Vec<String>>(v.clone()) {
-            Ok(keys) => ScopeChoice::Saved(keys),
-            Err(_) => ScopeChoice::Unset,
-        },
+    let Some(v) = value else {
+        return ScopeChoice::Unset;
+    };
+    if let Ok(levels) = serde_json::from_value::<BTreeMap<String, Level>>(v.clone()) {
+        return ScopeChoice::Saved(levels);
+    }
+    match serde_json::from_value::<Vec<String>>(v.clone()) {
+        Ok(keys) => ScopeChoice::Saved(keys.into_iter().map(|k| (k, Level::Requested)).collect()),
+        Err(_) => ScopeChoice::Unset,
     }
 }
 
@@ -212,21 +231,33 @@ pub async fn scope_choice(db: &PgPool) -> Result<ScopeChoice, sqlx::Error> {
     Ok(parse_scope_choice(stored.as_ref()))
 }
 
-/// Categories the org has turned on. Required categories are included only after an admin
-/// has saved a list. Until then the list is empty: sign-in asks for `publicData` alone.
+/// The level of one category. Required categories are always requested.
+pub fn level_of(choice: &ScopeChoice, key: &str) -> Level {
+    if category(key).is_some_and(|c| c.required) {
+        return Level::Requested;
+    }
+    match choice {
+        ScopeChoice::Unset => Level::Optional,
+        ScopeChoice::Saved(levels) => levels.get(key).copied().unwrap_or(Level::Optional),
+    }
+}
+
+/// Categories that aren't off: what sections show and pilots may grant.
 pub async fn enabled_categories(db: &PgPool) -> Result<Vec<&'static str>, sqlx::Error> {
     Ok(categories_for(&scope_choice(db).await?))
 }
 
 fn categories_for(choice: &ScopeChoice) -> Vec<&'static str> {
-    match choice {
-        ScopeChoice::Unset => Vec::new(),
-        ScopeChoice::Saved(keys) => CATEGORIES
-            .iter()
-            .filter(|c| c.required || keys.iter().any(|k| k == c.key))
-            .map(|c| c.key)
-            .collect(),
-    }
+    CATEGORIES
+        .iter()
+        .filter(|c| level_of(choice, c.key) != Level::Off)
+        .map(|c| c.key)
+        .collect()
+}
+
+/// Whether a pilot may grant this category from its section.
+pub fn grantable(choice: &ScopeChoice, key: &str) -> bool {
+    category(key).is_some_and(|c| !c.required) && level_of(choice, key) != Level::Off
 }
 
 fn scopes_of(keys: &[&str]) -> Vec<String> {
@@ -244,45 +275,48 @@ fn scopes_of(keys: &[&str]) -> Vec<String> {
     out.into_iter().collect()
 }
 
-/// Every scope in the catalogue, for an HR application. Sorted.
+/// Every scope in the catalogue. Sorted.
+#[cfg(test)]
 pub fn all_scopes() -> Vec<String> {
-    let mut out = BTreeSet::new();
-    for c in CATEGORIES {
-        out.extend(c.scopes.iter().map(|s| (*s).to_string()));
-    }
-    out.insert(STRUCTURE_NAMES_SCOPE.to_string());
-    out.into_iter().collect()
+    let keys: Vec<&str> = CATEGORIES.iter().map(|c| c.key).collect();
+    scopes_of(&keys)
 }
 
-/// Scopes of the categories an admin has saved, including the required ones.
-/// An unset list contributes nothing here; sign-in adds `publicData` itself.
-pub async fn enabled_scopes(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
-    let keys = categories_for(&scope_choice(db).await?);
-    Ok(scopes_of(&keys))
+/// The required identity category's scopes: what every sign-in asks for.
+pub fn identity_scopes() -> Vec<String> {
+    let keys: Vec<&str> = CATEGORIES
+        .iter()
+        .filter(|c| c.required)
+        .map(|c| c.key)
+        .collect();
+    scopes_of(&keys)
 }
 
-/// What a sign-in asks CCP for.
-///
-/// - No saved list: `publicData` only.
-/// - A saved list: the required category plus the categories in the list.
-/// - `hr_apply`: every category. Applying through HR is the one path that asks for all of them.
+/// What a sign-in asks CCP for: the identity category. `hr_apply` asks for every category that
+/// isn't off; applying through HR is the one path that asks for all of them at once.
 pub fn sign_in_scope_list(choice: &ScopeChoice, hr_apply: bool) -> Vec<String> {
     if hr_apply {
-        return all_scopes();
+        return scopes_of(&categories_for(choice));
     }
-    match choice {
-        ScopeChoice::Unset => vec!["publicData".to_string()],
-        ScopeChoice::Saved(_) => scopes_of(&categories_for(choice)),
-    }
+    identity_scopes()
 }
 
 pub async fn sign_in_scopes(db: &PgPool, hr_apply: bool) -> Result<Vec<String>, sqlx::Error> {
     Ok(sign_in_scope_list(&scope_choice(db).await?, hr_apply))
 }
 
-/// What an ordinary sign-in asks CCP for (not an HR application).
-pub async fn requested_scopes(db: &PgPool) -> Result<Vec<String>, sqlx::Error> {
-    sign_in_scopes(db, false).await
+/// What a grant asks CCP for: the scopes the character may use now plus the category's. CCP
+/// replaces the whole token, so asking for the category alone would drop the others.
+pub fn grant_scope_list(usable_now: &[String], key: &str) -> Vec<String> {
+    let mut out: BTreeSet<String> = usable_now.iter().cloned().collect();
+    out.extend(identity_scopes());
+    out.extend(scopes_of(&[key]));
+    out.into_iter().collect()
+}
+
+/// Whether every scope of the category is in the grant.
+pub fn category_granted(key: &str, scopes: &[String]) -> bool {
+    category(key).is_some_and(|c| c.scopes.iter().all(|s| scopes.iter().any(|g| g == s)))
 }
 
 /// The scopes Sovrel may use: CCP's grant minus the scopes of restricted categories.
@@ -323,6 +357,10 @@ pub fn router() -> Router<AppState> {
         .route("/sign-in/disclosure", get(disclosure))
         .route("/admin/org/scopes", get(admin_get).put(admin_put))
         .route("/characters/{id}/categories/{key}", post(set_category))
+        .route(
+            "/characters/{id}/categories/{key}/decline",
+            post(decline_category),
+        )
 }
 
 // ---------------------------------------------------------------------------
@@ -372,16 +410,22 @@ struct Disclosure {
     /// The coalition / alliance / corp this Sovrel serves, if set up.
     org_name: Option<String>,
     policy_version: String,
-    /// Categories every sign-in asks for. Empty until an admin saves a list: the request
-    /// is then `publicData` only.
+    /// What this request asks CCP for: the identity category for a sign-in, one category for
+    /// a grant, every category that isn't off for an HR application.
     categories: Vec<CategoryView>,
-    /// True when no list is saved. The screen must not imply that mail, wallet, or the
-    /// other categories are being requested.
-    requests_only_public_data: bool,
+    /// Every category that isn't off, with its level: what a pilot may grant later.
+    available: Vec<AvailableCategory>,
     /// Not an ESI scope: what the background checks do with data the pilot shares.
     vetting: VettingNotice,
     /// How long background-check findings are kept after they were last seen (Thresholds).
     report_retention_days: i64,
+}
+
+#[derive(Serialize)]
+struct AvailableCategory {
+    #[serde(flatten)]
+    category: CategoryView,
+    level: Level,
 }
 
 #[derive(Deserialize)]
@@ -389,6 +433,8 @@ struct DisclosureQuery {
     /// `hr` is the application flow. It shows every category and sets a short-lived cookie
     /// that `POST /sso/start` requires before it will ask CCP for all of them.
     flow: Option<String>,
+    /// A grant: the one category the pilot is about to share.
+    category: Option<String>,
 }
 
 async fn disclosure(
@@ -398,15 +444,37 @@ async fn disclosure(
     let hr = q.flow.as_deref() == Some("hr");
     let db = &state.db;
     let choice = scope_choice(db).await.map_err(db_error)?;
-    let enabled = if hr {
-        CATEGORIES.iter().map(|c| c.key).collect()
-    } else {
-        categories_for(&choice)
+    let asked: Vec<&'static str> = match (&q.category, hr) {
+        (Some(key), false) => {
+            if !grantable(&choice, key) {
+                return Err(bad("That category can't be granted here"));
+            }
+            CATEGORIES
+                .iter()
+                .filter(|c| c.key == key)
+                .map(|c| c.key)
+                .collect()
+        }
+        (None, true) => categories_for(&choice),
+        (None, false) => CATEGORIES
+            .iter()
+            .filter(|c| c.required)
+            .map(|c| c.key)
+            .collect(),
+        (Some(_), true) => return Err(bad("Choose either an HR application or a category")),
     };
-    let categories: Vec<CategoryView> = enabled
+    let categories: Vec<CategoryView> = asked
         .iter()
         .filter_map(|k| category(k))
         .map(CategoryView::from)
+        .collect();
+    let available = categories_for(&choice)
+        .iter()
+        .filter_map(|k| category(k))
+        .map(|c| AvailableCategory {
+            category: CategoryView::from(c),
+            level: level_of(&choice, c.key),
+        })
         .collect();
     let org_name: Option<String> =
         sqlx::query_scalar("SELECT name FROM org_units WHERE parent_id IS NULL")
@@ -430,7 +498,7 @@ async fn disclosure(
             org_name,
             policy_version: state.config.consent_policy_version.clone(),
             categories,
-            requests_only_public_data: !hr && matches!(choice, ScopeChoice::Unset),
+            available,
             vetting: VETTING,
             report_retention_days,
         }),
@@ -438,15 +506,17 @@ async fn disclosure(
 }
 
 // ---------------------------------------------------------------------------
-// Admin: which categories the org asks for
+// Admin: each category's level
 // ---------------------------------------------------------------------------
 
 #[derive(Serialize)]
 struct AdminScopes {
     categories: Vec<CategoryView>,
+    /// Requested categories, including the required ones.
     enabled: Vec<&'static str>,
-    /// Every scope sign-ins ask for now, plus the corporation wallet one; the EVE application
-    /// must allow all of them.
+    levels: BTreeMap<&'static str, Level>,
+    /// Every scope Sovrel may ask for (each category that isn't off), plus the corporation
+    /// wallet one; the EVE application must allow all of them.
     requested_scopes: Vec<String>,
 }
 
@@ -457,33 +527,55 @@ async fn admin_get(
     account
         .require(crate::org::PERMISSION)
         .map_err(|(s, m)| (s, m.to_string()))?;
+    let choice = scope_choice(&state.db).await.map_err(db_error)?;
+    let levels: BTreeMap<&'static str, Level> = CATEGORIES
+        .iter()
+        .map(|c| (c.key, level_of(&choice, c.key)))
+        .collect();
+    let mut all = scopes_of(&categories_for(&choice));
+    // Leaders connecting a corporation wallet ask for one more.
+    all.push(crate::corp_wallet::SCOPE.to_string());
+    all.sort();
     Ok(Json(AdminScopes {
         categories: CATEGORIES.iter().map(CategoryView::from).collect(),
-        enabled: enabled_categories(&state.db).await.map_err(db_error)?,
-        requested_scopes: {
-            // Leaders connecting a corporation wallet ask for one more.
-            let mut all = requested_scopes(&state.db).await.map_err(db_error)?;
-            all.push(crate::corp_wallet::SCOPE.to_string());
-            all.sort();
-            all
-        },
+        enabled: CATEGORIES
+            .iter()
+            .filter(|c| levels.get(c.key) == Some(&Level::Requested))
+            .map(|c| c.key)
+            .collect(),
+        levels,
+        requested_scopes: all,
     }))
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct ScopesInput {
-    enabled: Vec<String>,
+    /// Requested categories; every other one becomes optional.
+    #[serde(default)]
+    enabled: Option<Vec<String>>,
+    /// Each category's level. Categories left out are optional.
+    #[serde(default)]
+    levels: Option<BTreeMap<String, Level>>,
 }
 
-/// Known, non-required keys in catalogue order.
-fn clean_selection(keys: &[String]) -> Result<Vec<&'static str>, AdminError> {
-    if let Some(unknown) = keys.iter().find(|k| category(k).is_none()) {
+/// Known, non-required keys with their level, in catalogue order. Optional ones are left out.
+fn clean_levels(input: &ScopesInput) -> Result<BTreeMap<&'static str, Level>, AdminError> {
+    let levels: BTreeMap<String, Level> = match (&input.levels, &input.enabled) {
+        (Some(levels), None) => levels.clone(),
+        (None, Some(keys)) => keys.iter().map(|k| (k.clone(), Level::Requested)).collect(),
+        _ => return Err(bad("Send either levels or enabled")),
+    };
+    if let Some(unknown) = levels.keys().find(|k| category(k).is_none()) {
         return Err(bad(format!("Unknown category '{unknown}'")));
     }
     Ok(CATEGORIES
         .iter()
-        .filter(|c| !c.required && keys.iter().any(|k| k == c.key))
-        .map(|c| c.key)
+        .filter(|c| !c.required)
+        .filter_map(|c| match levels.get(c.key) {
+            Some(Level::Optional) | None => None,
+            Some(level) => Some((c.key, *level)),
+        })
         .collect())
 }
 
@@ -505,8 +597,16 @@ async fn admin_put(
         "org.scopes_change",
     )
     .await?;
-    let chosen = clean_selection(&input.enabled)?;
-    let before = enabled_categories(&state.db).await.map_err(db_error)?;
+    let chosen = clean_levels(&input)?;
+    let before: BTreeMap<&'static str, Level> = {
+        let choice = scope_choice(&state.db).await.map_err(db_error)?;
+        CATEGORIES
+            .iter()
+            .filter(|c| !c.required)
+            .map(|c| (c.key, level_of(&choice, c.key)))
+            .filter(|(_, l)| *l != Level::Optional)
+            .collect()
+    };
     let mut tx = state.db.begin().await.map_err(db_error)?;
     sqlx::query(
         "INSERT INTO system_config (key, value, updated_at) VALUES ($1, $2, NOW())
@@ -529,6 +629,91 @@ async fn admin_put(
     .await?;
     tx.commit().await.map_err(db_error)?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/v1/characters/{id}/categories/{key}/decline — "not now" on a section card
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeclineInput {
+    /// False withdraws an earlier decline.
+    declined: bool,
+}
+
+/// Records that the pilot declined a category for a character. The decline stands until the
+/// pilot changes it, or grants the category.
+async fn decline_category(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Path((character_id, key)): Path<(i64, String)>,
+    Json(input): Json<DeclineInput>,
+) -> Result<StatusCode, AdminError> {
+    session::require_same_origin(&headers, &state.config.public_origin())?;
+    let Some(cat) = category(&key).filter(|c| !c.required) else {
+        return Err(bad("Unknown category"));
+    };
+    let mut tx = state.db.begin().await.map_err(db_error)?;
+    let owned: Option<i64> = sqlx::query_scalar(
+        "SELECT character_id FROM characters WHERE character_id = $1 AND account_id = $2",
+    )
+    .bind(character_id)
+    .bind(account.account_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(db_error)?;
+    if owned.is_none() {
+        return Err(bad("That character isn't on your account"));
+    }
+    if input.declined {
+        sqlx::query(
+            "INSERT INTO scope_answers (character_id, category, answer)
+             VALUES ($1, $2, 'declined')
+             ON CONFLICT (character_id, category) DO NOTHING",
+        )
+        .bind(character_id)
+        .bind(cat.key)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_error)?;
+    } else {
+        clear_answer(&mut *tx, character_id, cat.key)
+            .await
+            .map_err(db_error)?;
+    }
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        if input.declined {
+            "consent.category_declined"
+        } else {
+            "consent.category_decline_withdrawn"
+        },
+        "character",
+        character_id,
+        serde_json::json!({ "category": cat.key }),
+    )
+    .await?;
+    tx.commit().await.map_err(db_error)?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
+/// Drops a decline (a grant, or the pilot changing their mind).
+pub async fn clear_answer<'e, E: sqlx::PgExecutor<'e>>(
+    db: E,
+    character_id: i64,
+    key: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::query("DELETE FROM scope_answers WHERE character_id = $1 AND category = $2")
+        .bind(character_id)
+        .bind(key)
+        .execute(db)
+        .await?;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -703,82 +888,118 @@ mod tests {
         );
     }
 
-    #[test]
-    fn unset_or_unreadable_list_asks_only_for_public_data() {
-        let url = |scopes: &[String]| {
-            crate::sso::eve_authorize_url(
-                "client",
-                "http://localhost/sso/callback",
-                &scopes.join(" "),
-                "chal",
-                "st",
-            )
-        };
-        let scope_of = |url: &str| {
-            url::Url::parse(url)
-                .unwrap()
-                .query_pairs()
-                .find(|(k, _)| k == "scope")
-                .unwrap()
-                .1
-                .into_owned()
-        };
+    fn scope_param(scopes: &[String]) -> String {
+        let url = crate::sso::eve_authorize_url(
+            "client",
+            "http://localhost/sso/callback",
+            &scopes.join(" "),
+            "chal",
+            "st",
+        );
+        url::Url::parse(&url)
+            .unwrap()
+            .query_pairs()
+            .find(|(k, _)| k == "scope")
+            .unwrap()
+            .1
+            .into_owned()
+    }
 
-        let fresh = sign_in_scope_list(&ScopeChoice::Unset, false);
-        assert_eq!(scope_of(&url(&fresh)), "publicData");
-        assert!(!scope_of(&url(&fresh)).contains("esi-"));
+    #[test]
+    fn sign_in_asks_only_for_the_identity_category() {
+        let identity = "esi-characters.read_corporation_roles.v1 publicData";
+        for choice in [
+            ScopeChoice::Unset,
+            parse_scope_choice(Some(&serde_json::json!(["mail", "skills", "wallet"]))),
+            parse_scope_choice(Some(&serde_json::json!({"mail": "requested"}))),
+        ] {
+            assert_eq!(scope_param(&sign_in_scope_list(&choice, false)), identity);
+        }
+    }
+
+    #[test]
+    fn levels_read_both_formats() {
+        let unset = ScopeChoice::Unset;
+        assert_eq!(level_of(&unset, "mail"), Level::Optional);
+        assert_eq!(level_of(&unset, "core"), Level::Requested);
+
+        // The format before levels: listed categories are requested, the rest optional.
+        let old = parse_scope_choice(Some(&serde_json::json!(["mail"])));
+        assert_eq!(level_of(&old, "mail"), Level::Requested);
+        assert_eq!(level_of(&old, "wallet"), Level::Optional);
+
+        let new = parse_scope_choice(Some(
+            &serde_json::json!({"mail": "off", "wallet": "requested"}),
+        ));
+        assert_eq!(level_of(&new, "mail"), Level::Off);
+        assert_eq!(level_of(&new, "wallet"), Level::Requested);
+        assert_eq!(level_of(&new, "skills"), Level::Optional);
+        // The required category can't be turned off.
+        let core_off = parse_scope_choice(Some(&serde_json::json!({"core": "off"})));
+        assert_eq!(level_of(&core_off, "core"), Level::Requested);
 
         let garbage = parse_scope_choice(Some(&serde_json::json!({"all": true})));
         assert_eq!(garbage, ScopeChoice::Unset);
-        assert_eq!(
-            scope_of(&url(&sign_in_scope_list(&garbage, false))),
-            "publicData"
-        );
+    }
 
-        let saved = ScopeChoice::Saved(vec!["mail".into(), "skills".into()]);
-        let saved_scopes = sign_in_scope_list(&saved, false);
-        let saved_param = scope_of(&url(&saved_scopes));
+    #[test]
+    fn hr_asks_for_every_category_that_isnt_off() {
+        assert_eq!(sign_in_scope_list(&ScopeChoice::Unset, true), all_scopes());
+        let mail_off = parse_scope_choice(Some(&serde_json::json!({"mail": "off"})));
+        let hr = scope_param(&sign_in_scope_list(&mail_off, true));
+        assert!(!hr.contains("esi-mail"), "{hr}");
         for scope in [
             "publicData",
-            "esi-characters.read_corporation_roles.v1",
-            "esi-mail.read_mail.v1",
-            "esi-skills.read_skills.v1",
-        ] {
-            assert!(
-                saved_param.split_whitespace().any(|s| s == scope),
-                "{saved_param}"
-            );
-        }
-        assert!(!saved_param.contains("esi-wallet"));
-        assert!(!saved_param.contains("esi-location"));
-        assert!(
-            saved_param
-                .split_whitespace()
-                .any(|s| s == STRUCTURE_NAMES_SCOPE),
-            "{saved_param}"
-        );
-        let mail_only = sign_in_scope_list(&ScopeChoice::Saved(vec!["mail".into()]), false);
-        assert!(!mail_only.iter().any(|s| s == STRUCTURE_NAMES_SCOPE));
-
-        let hr = sign_in_scope_list(&ScopeChoice::Unset, true);
-        let hr_param = scope_of(&url(&hr));
-        for scope in [
-            "publicData",
-            "esi-mail.read_mail.v1",
             "esi-wallet.read_character_wallet.v1",
             "esi-assets.read_assets.v1",
-            "esi-location.read_location.v1",
+            STRUCTURE_NAMES_SCOPE,
         ] {
-            assert!(
-                hr_param.split_whitespace().any(|s| s == scope),
-                "{hr_param}"
-            );
+            assert!(hr.split_whitespace().any(|s| s == scope), "{hr}");
         }
-        assert_eq!(hr, all_scopes());
+    }
+
+    #[test]
+    fn a_grant_keeps_what_the_character_has_and_adds_the_category() {
+        let now: Vec<String> = [
+            "publicData",
+            "esi-characters.read_corporation_roles.v1",
+            "esi-wallet.read_character_wallet.v1",
+            crate::corp_wallet::SCOPE,
+        ]
+        .map(String::from)
+        .to_vec();
+        let asked = grant_scope_list(&now, "skills");
+        for scope in now.iter().map(String::as_str).chain([
+            "esi-skills.read_skills.v1",
+            "esi-clones.read_implants.v1",
+            STRUCTURE_NAMES_SCOPE,
+        ]) {
+            assert!(asked.iter().any(|s| s == scope), "{scope}");
+        }
+        assert!(!asked.iter().any(|s| s.contains("esi-mail")));
+        // A character with no working token still asks for the identity category.
+        let fresh = grant_scope_list(&[], "mail");
+        assert!(fresh.iter().any(|s| s == "publicData"));
+        assert!(fresh.iter().any(|s| s == "esi-mail.read_mail.v1"));
+
+        assert!(category_granted("skills", &asked));
+        assert!(!category_granted("mail", &asked));
+    }
+
+    #[test]
+    fn only_optional_or_requested_categories_can_be_granted() {
+        let choice = parse_scope_choice(Some(
+            &serde_json::json!({"mail": "off", "wallet": "requested"}),
+        ));
+        assert!(!grantable(&choice, "mail"));
+        assert!(grantable(&choice, "wallet"));
+        assert!(grantable(&choice, "skills"));
+        assert!(!grantable(&choice, "core"));
+        assert!(!grantable(&choice, "bogus"));
     }
 
     #[tokio::test]
-    async fn fresh_database_authorize_url_is_public_data_until_a_list_is_saved() {
+    async fn sign_in_asks_for_identity_whatever_is_saved() {
         let url = match std::env::var("DATABASE_URL") {
             Ok(url) => url,
             Err(_) => {
@@ -804,39 +1025,25 @@ mod tests {
             .await
             .unwrap();
 
+        let identity = "esi-characters.read_corporation_roles.v1 publicData";
         let fresh = sign_in_scopes(&db, false).await.unwrap();
-        let fresh_url = crate::sso::eve_authorize_url(
-            "client",
-            "http://localhost/sso/callback",
-            &fresh.join(" "),
-            "chal",
-            "st",
-        );
-        let fresh_scope = url::Url::parse(&fresh_url)
-            .unwrap()
-            .query_pairs()
-            .find(|(k, _)| k == "scope")
-            .unwrap()
-            .1
-            .into_owned();
-        assert_eq!(fresh_scope, "publicData");
+        assert_eq!(scope_param(&fresh), identity);
 
         sqlx::query("INSERT INTO system_config (key, value) VALUES ($1, $2)")
             .bind(CONFIG_KEY)
-            .bind(serde_json::json!(["mail", "skills"]))
+            .bind(serde_json::json!({"mail": "requested", "wallet": "off"}))
             .execute(&db)
             .await
             .unwrap();
         let saved = sign_in_scopes(&db, false).await.unwrap();
-        assert!(saved.iter().any(|s| s == "esi-mail.read_mail.v1"));
-        assert!(saved.iter().any(|s| s == "publicData"));
-        assert!(!saved.iter().any(|s| s.contains("wallet")));
+        assert_eq!(scope_param(&saved), identity);
 
         let hr = sign_in_scopes(&db, true).await.unwrap();
-        assert!(hr.iter().any(|s| s.contains("wallet")));
+        assert!(!hr.iter().any(|s| s.contains("wallet")));
         assert!(hr.iter().any(|s| s.contains("esi-mail")));
         assert!(hr.iter().any(|s| s.contains("esi-assets")));
-        assert_eq!(hr, all_scopes());
+        assert!(enabled_categories(&db).await.unwrap().contains(&"mail"));
+        assert!(!enabled_categories(&db).await.unwrap().contains(&"wallet"));
 
         match previous {
             None => {
@@ -861,11 +1068,45 @@ mod tests {
     }
 
     #[test]
-    fn admins_pick_known_optional_categories() {
+    fn admins_set_levels_for_known_optional_categories() {
+        let from_list = clean_levels(&ScopesInput {
+            enabled: Some(vec!["mail".into(), "core".into(), "skills".into()]),
+            levels: None,
+        })
+        .unwrap();
         assert_eq!(
-            clean_selection(&["mail".into(), "core".into(), "skills".into()]).unwrap(),
-            vec!["skills", "mail"]
+            from_list.into_iter().collect::<Vec<_>>(),
+            vec![("mail", Level::Requested), ("skills", Level::Requested)]
         );
-        assert!(clean_selection(&["bogus".into()]).is_err());
+        let from_map = clean_levels(&ScopesInput {
+            enabled: None,
+            levels: Some(
+                [
+                    ("wallet".to_string(), Level::Off),
+                    ("mail".to_string(), Level::Optional),
+                    ("core".to_string(), Level::Off),
+                ]
+                .into(),
+            ),
+        })
+        .unwrap();
+        assert_eq!(
+            from_map.into_iter().collect::<Vec<_>>(),
+            vec![("wallet", Level::Off)]
+        );
+        assert!(
+            clean_levels(&ScopesInput {
+                enabled: Some(vec!["bogus".into()]),
+                levels: None
+            })
+            .is_err()
+        );
+        assert!(
+            clean_levels(&ScopesInput {
+                enabled: None,
+                levels: None
+            })
+            .is_err()
+        );
     }
 }

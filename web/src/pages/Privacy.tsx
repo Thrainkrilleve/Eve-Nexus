@@ -41,18 +41,18 @@ export function Privacy() {
         </Section>
 
         <Section title="What Sovrel reads">
-          {info?.requests_only_public_data ? (
-            <p>Only your public character information: name, corporation and alliance.</p>
-          ) : (
-            <ul className="space-y-2">
-              {info?.categories.map((c) => (
-                <li key={c.key}>
-                  <strong className="text-slate-100">{c.label}.</strong> {c.description}{" "}
-                  <span className="text-slate-500">Who sees it: {c.who}.</span>
-                </li>
-              ))}
-            </ul>
-          )}
+          <p>
+            Signing in reads only your identity and corporation roles. Everything else is read only after you share it, per character, from the page that
+            needs it. An HR application asks for all of it at once.
+          </p>
+          <ul className="space-y-2">
+            {info?.available.map((c) => (
+              <li key={c.key}>
+                <strong className="text-slate-100">{c.label}.</strong> {c.description}{" "}
+                <span className="text-slate-500">Who sees it: {c.who}.</span>
+              </li>
+            ))}
+          </ul>
           <p>
             Sovrel keeps summaries, not copies: totals, counts and the latest few items. For mail it keeps the newest few subjects
             and senders, never the message text.

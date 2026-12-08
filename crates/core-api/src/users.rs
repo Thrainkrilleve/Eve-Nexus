@@ -395,7 +395,9 @@ async fn detail(
         return Err(not_found("Account"));
     };
 
-    let required = crate::scopes::enabled_scopes(db).await.map_err(db_error)?;
+    // Only the identity category is expected of every token; other categories are granted
+    // per section (docs/design/scope-model.md), so their absence isn't "missing".
+    let required = crate::scopes::identity_scopes();
     let characters: Vec<CharacterInfo> = sqlx::query_as(
         "SELECT c.character_id, c.character_name, c.is_main, c.corporation_id, c.alliance_id,
                 c.security_status, c.created_at, c.last_synced_at,

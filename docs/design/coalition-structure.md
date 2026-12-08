@@ -21,7 +21,7 @@ Status: **agreed direction, 2026-12-03.** Replaces [decision 0001](../decisions/
 | How alliances and corps get in | Coalition leaders add member alliances by name. Corps of those alliances appear automatically as their pilots sign in. |
 | Who leads each level | Read from the game, plus Sovrel groups. Corp CEO and directors are corp leaders. Leaders of the alliance's executor corp are alliance leaders. Each level can add more people through its leadership group. |
 | What members see | Their own corp, their alliance and the coalition home. Never sibling alliances or corps. Leaders see everything below their level. |
-| Tokens | The first sign-in asks for every scope the org needs, after one plain-language disclosure screen. Pilots switch categories off later, and leadership sees who restricted what. |
+| Tokens | Sign-in asks for identity and roles only; each other category is asked for when it's needed ([scope model](scope-model.md)). Pilots switch categories off later, and leadership sees who restricted what. |
 
 ## Model
 

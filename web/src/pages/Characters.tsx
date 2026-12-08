@@ -2,12 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Fragment, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { ChevronRight, Loader2, Lock } from "lucide-react";
 import { useMe, type CharacterInfo } from "../lib/me";
 import { evePortrait } from "../lib/eveImages";
 import { apiSend, errorMessage } from "../lib/api";
-import { Disclosure, useDisclosure, type ScopeCategory } from "../components/Disclosure";
+import { Disclosure, useDisclosure, type GrantTarget, type ScopeCategory } from "../components/Disclosure";
 
 /** Mirrors `Switched` in crates/core-api/src/scopes.rs. */
 interface Switched {
@@ -37,8 +37,20 @@ export function Characters() {
   const [open, setOpen] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busyMain, setBusyMain] = useState<number | null>(null);
+  const [grant, setGrant] = useState<GrantTarget | null>(null);
+  const [params, setParams] = useSearchParams();
   if (state.status !== "ready") return null;
   const { me } = state;
+  const categories = info?.available ?? [];
+  const nameOf = (id: string | null) => me.characters.find((c) => String(c.character_id) === id)?.character_name ?? "that character";
+  const labelOf = (key: string | null) => categories.find((c) => c.key === key)?.label ?? "it";
+  const result = params.get("granted")
+    ? { ok: true, text: `${nameOf(params.get("character"))} now shares ${labelOf(params.get("granted"))}.` }
+    : params.get("grant_error") === "wrong_character"
+      ? { ok: false, text: `EVE signed in a different character. Nothing changed. Try again and pick ${nameOf(params.get("character"))} on EVE's page.` }
+      : params.get("grant_error") === "not_granted"
+        ? { ok: false, text: `EVE didn't grant everything ${labelOf(params.get("category"))} needs. Try again and leave every box ticked.` }
+        : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -55,6 +67,14 @@ export function Characters() {
       </div>
 
       {error && <p className="text-xs text-red-300">{error}</p>}
+      {result && (
+        <p className={`flex items-center justify-between gap-3 rounded-xl border p-3 text-xs ${result.ok ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300" : "border-amber-500/40 bg-amber-500/10 text-amber-200"}`}>
+          {result.text}
+          <button onClick={() => setParams({}, { replace: true })} className="text-slate-400 hover:text-slate-100" aria-label="Dismiss">
+            ×
+          </button>
+        </p>
+      )}
 
       <div className="rounded-xl border border-line bg-surface p-4">
         <table className="w-full text-left text-sm">
@@ -114,11 +134,11 @@ export function Characters() {
                   <td className="py-2.5 pr-3 text-xs text-slate-400">
                     <button onClick={() => setOpen(expanded ? null : c.character_id)} className="inline-flex items-center gap-1 hover:text-slate-100">
                       <ChevronRight className={`h-3.5 w-3.5 transition ${expanded ? "rotate-90" : ""}`} />
-                      {summary(c, info?.categories ?? [])}
+                      {summary(c, categories)}
                     </button>
                     {c.missing_scopes.length > 0 && (
                       <div className="mt-0.5 text-amber-300/90">
-                        Organisation asks for {c.missing_scopes.length} more scope{c.missing_scopes.length === 1 ? "" : "s"}. Sign in with this character again.
+                        {c.missing_scopes.length} sign-in scope{c.missing_scopes.length === 1 ? " is" : "s are"} missing. Sign in with this character again.
                       </div>
                     )}
                   </td>
@@ -155,10 +175,10 @@ export function Characters() {
                     <td colSpan={5} className="pb-4">
                       <Switches
                         character={c}
-                        categories={info?.categories ?? []}
+                        categories={categories}
                         onChanged={reload}
                         onError={setError}
-                        onNeedSignIn={() => setDisclose(c.character_name)}
+                        onShare={(cat) => setGrant({ characterId: c.character_id, characterName: c.character_name, category: cat.key })}
                       />
                     </td>
                   </tr>
@@ -171,11 +191,13 @@ export function Characters() {
       </div>
 
       <p className="text-xs text-slate-500">
-        Switching a category off stops Sovrel using it for that character straight away, and leaders can no longer see that data. It stays off when you sign in
-        again. To remove Sovrel from your EVE account entirely, use CCP's third-party applications page.
+        Signing in shares only your identity and corporation roles. Share anything else per character, here or from the page that needs it. Switching a
+        category off stops Sovrel using it for that character straight away, and leaders can no longer see that data. It stays off when you sign in again. To
+        remove Sovrel from your EVE account entirely, use CCP's third-party applications page.
       </p>
 
       {disclose !== null && <Disclosure link characterName={disclose || undefined} onClose={() => setDisclose(null)} />}
+      {grant && <Disclosure link={false} grant={grant} onClose={() => setGrant(null)} />}
     </div>
   );
 }
@@ -199,13 +221,14 @@ function Switches({
   categories,
   onChanged,
   onError,
-  onNeedSignIn,
+  onShare,
 }: {
   character: CharacterInfo;
   categories: ScopeCategory[];
   onChanged: () => void;
   onError: (e: string | null) => void;
-  onNeedSignIn: () => void;
+  /** Opens the screen that shares this category for this character. */
+  onShare: (cat: ScopeCategory) => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
 
@@ -216,7 +239,7 @@ function Switches({
     try {
       const res = await apiSend<Switched>("POST", `/api/v1/characters/${character.character_id}/categories/${cat.key}`, { enabled });
       onChanged();
-      if (res?.needs_sign_in) onNeedSignIn();
+      if (res?.needs_sign_in) onShare(cat);
     } catch (e) {
       onError(errorMessage(e));
     } finally {
@@ -239,8 +262,8 @@ function Switches({
               <p className="text-xs text-slate-400">{cat.description}</p>
               <p className="text-[11px] text-slate-500">Who sees it: {cat.who}</p>
               {st === "missing" && (
-                <button onClick={onNeedSignIn} className="mt-1 text-xs font-semibold text-accent hover:brightness-125">
-                  Not granted yet: sign in again with this character
+                <button onClick={() => onShare(cat)} className="mt-1 text-xs font-semibold text-accent hover:brightness-125">
+                  Not shared yet: share it
                 </button>
               )}
             </div>
@@ -254,13 +277,13 @@ function Switches({
                 aria-checked={on}
                 aria-label={`${cat.label} for ${character.character_name}`}
                 disabled={busy !== null}
-                onClick={() => void set(cat, st === "off")}
-                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${st === "off" ? "bg-slate-700" : on ? "bg-accent" : "bg-accent/40"} disabled:opacity-50`}
+                onClick={() => (st === "missing" ? onShare(cat) : void set(cat, st === "off"))}
+                className={`relative mt-0.5 h-5 w-9 shrink-0 rounded-full transition ${on ? "bg-accent" : "bg-slate-700"} disabled:opacity-50`}
               >
                 {busy === cat.key ? (
                   <Loader2 className="absolute top-0.5 left-2.5 h-4 w-4 animate-spin text-white" />
                 ) : (
-                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${st === "off" ? "left-0.5" : "left-4.5"}`} />
+                  <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? "left-4.5" : "left-0.5"}`} />
                 )}
               </button>
             )}

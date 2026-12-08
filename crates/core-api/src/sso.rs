@@ -90,6 +90,18 @@ pub struct StartForm {
     /// `1`: an HR application. Asks for every category. Ordinary sign-in does not set this.
     #[serde(default)]
     pub hr: Option<String>,
+    /// A grant: the category to add for `character`, one of the signed-in account's characters.
+    #[serde(default)]
+    pub grant: Option<String>,
+    #[serde(default)]
+    pub character: Option<i64>,
+}
+
+/// The character and category a grant is for, carried through CCP in the PKCE cookie.
+#[derive(Serialize, Deserialize)]
+struct GrantTarget {
+    character_id: i64,
+    category: String,
 }
 
 #[derive(Deserialize)]
@@ -112,6 +124,9 @@ struct PkceStatePayload {
     /// Set by "Connect corp wallet": the corporation page to connect at callback time.
     #[serde(default)]
     corp_wallet_unit: Option<Uuid>,
+    /// Set by a grant: the token must come back for this character.
+    #[serde(default)]
+    grant: Option<GrantTarget>,
 }
 
 #[derive(Deserialize)]
@@ -266,12 +281,12 @@ async fn start_login(
             "Adding a character starts from the sign-in form, not this address".into(),
         ));
     }
-    begin_sso(&state, None, jar, &scope, None, None)
+    begin_sso(&state, None, jar, &scope, None, None, None)
 }
 
-/// POST /sso/start — submitted by the disclosure screen. Asks CCP for the scopes the org
-/// has saved, or for `publicData` alone until an admin saves a list. `hr=1` is the HR
-/// application and asks for every category.
+/// POST /sso/start — submitted by the disclosure screen. A sign-in asks CCP for the identity
+/// category. `grant` + `character` adds one category for one of the account's characters.
+/// `hr=1` is the HR application and asks for every category that isn't off.
 async fn start_with_disclosure(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -287,6 +302,9 @@ async fn start_with_disclosure(
         ));
     }
     let start_failed = || fail(StatusCode::INTERNAL_SERVER_ERROR, "Could not start sign-in");
+    if let Some(key) = form.grant.as_deref() {
+        return start_grant(&state, current_user.as_ref(), jar, &form, key).await;
+    }
     // `hr=1` is honored only when this browser just loaded the HR disclosure, which is
     // what set the cookie. A forged field on the ordinary form does not widen the request.
     let hr_apply = is_truthy(form.hr.as_deref()) && hr_apply_cookie_ok(&state.vault, &headers);
@@ -324,6 +342,75 @@ async fn start_with_disclosure(
         &scopes.join(" "),
         Some(form.policy_version),
         form.corp_wallet,
+        None,
+    )
+}
+
+/// A grant: asks CCP for the scopes the character may use now plus the category's, and
+/// remembers which character must come back.
+async fn start_grant(
+    state: &AppState,
+    current_user: Option<&CurrentAccount>,
+    jar: PrivateCookieJar,
+    form: &StartForm,
+    key: &str,
+) -> Result<(PrivateCookieJar, Redirect), ApiError> {
+    let start_failed = || fail(StatusCode::INTERNAL_SERVER_ERROR, "Could not start sign-in");
+    let Some(user) = current_user else {
+        return Err((
+            StatusCode::UNAUTHORIZED,
+            "Sign in to Sovrel first, then share this".into(),
+        ));
+    };
+    if form.corp_wallet.is_some() || is_truthy(form.hr.as_deref()) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "A grant can't be combined with another sign-in".into(),
+        ));
+    }
+    let Some(character_id) = form.character else {
+        return Err((StatusCode::BAD_REQUEST, "Choose a character".into()));
+    };
+    let choice = crate::scopes::scope_choice(&state.db)
+        .await
+        .map_err(start_failed())?;
+    if !crate::scopes::grantable(&choice, key) {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "That category can't be shared here".into(),
+        ));
+    }
+    // The scopes Sovrel may use now, from a working token only.
+    let usable_now: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT CASE WHEN t.status IN ('valid', 'missing_scopes') THEN t.granted_scopes
+                     ELSE '{}'::text[] END
+         FROM characters c LEFT JOIN esi_tokens t USING (character_id)
+         WHERE c.character_id = $1 AND c.account_id = $2",
+    )
+    .bind(character_id)
+    .bind(user.account_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(start_failed())?
+    .map(|s: Option<Vec<String>>| s.unwrap_or_default());
+    let Some(usable_now) = usable_now else {
+        return Err((
+            StatusCode::BAD_REQUEST,
+            "That character isn't on your account".into(),
+        ));
+    };
+    let scopes = crate::scopes::grant_scope_list(&usable_now, key);
+    begin_sso(
+        state,
+        Some(user.account_id),
+        jar,
+        &scopes.join(" "),
+        Some(form.policy_version.clone()),
+        None,
+        Some(GrantTarget {
+            character_id,
+            category: key.to_string(),
+        }),
     )
 }
 
@@ -411,6 +498,7 @@ fn begin_sso(
     scope: &str,
     consent_policy_version: Option<String>,
     corp_wallet_unit: Option<Uuid>,
+    grant: Option<GrantTarget>,
 ) -> Result<(PrivateCookieJar, Redirect), ApiError> {
     let csrf_state = random_url_safe(24);
     let code_verifier = random_url_safe(48);
@@ -424,6 +512,7 @@ fn begin_sso(
         link_to_account_id,
         consent_policy_version,
         corp_wallet_unit,
+        grant,
     })
     .map_err(fail(
         StatusCode::INTERNAL_SERVER_ERROR,
@@ -554,6 +643,59 @@ async fn handle_callback(
 
     let granted_scopes = claims.scp.map(OneOrMany::into_vec).unwrap_or_default();
 
+    // A grant must come back for the character it was started for. Anything else is dropped
+    // before it is stored: this flow never links or replaces another character.
+    if let Some(grant) = &pkce.grant
+        && grant.character_id != character_id
+    {
+        return Ok((
+            pkce_jar,
+            session_jar,
+            Redirect::to(&format!(
+                "/characters?grant_error=wrong_character&character={}&category={}",
+                grant.character_id, grant.category
+            )),
+        ));
+    }
+
+    // A plain sign-in asks only for the identity category. If this character already has a
+    // token CCP still honours with more scopes, keep that one instead of narrowing the grant.
+    let keep_stored =
+        keep_wider_stored_token(&state, character_id, &claims.owner, &granted_scopes).await;
+    // What CCP grants for this character after this sign-in, whichever token is kept.
+    let effective_scopes = keep_stored
+        .clone()
+        .unwrap_or_else(|| granted_scopes.clone());
+
+    if let Some(grant) = &pkce.grant {
+        // Granting a category switches it back on and answers the request.
+        let mut tx = state.db.begin().await.map_err(fail(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not save character",
+        ))?;
+        sqlx::query("DELETE FROM scope_restrictions WHERE character_id = $1 AND category = $2")
+            .bind(character_id)
+            .bind(&grant.category)
+            .execute(&mut *tx)
+            .await
+            .map_err(fail(
+                StatusCode::INTERNAL_SERVER_ERROR,
+                "Could not save character",
+            ))?;
+        if crate::scopes::category_granted(&grant.category, &effective_scopes) {
+            crate::scopes::clear_answer(&mut *tx, character_id, &grant.category)
+                .await
+                .map_err(fail(
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    "Could not save character",
+                ))?;
+        }
+        tx.commit().await.map_err(fail(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "Could not save character",
+        ))?;
+    }
+
     // 4. Upsert account, character (alt-linking + owner-hash transfer check), and token.
     let upsert = upsert_character_and_token(
         &state,
@@ -562,6 +704,7 @@ async fn handle_callback(
         &claims.owner,
         &tokens.refresh_token,
         &granted_scopes,
+        keep_stored.as_deref(),
         link_to_account_id,
         client_ip,
     )
@@ -641,6 +784,21 @@ async fn handle_callback(
             let to = match outcome {
                 Ok(()) => format!("/leadership/wallets?unit={unit}&connected=1"),
                 Err(code) => format!("/leadership/wallets?unit={unit}&wallet_error={code}"),
+            };
+            (pkce_jar, to)
+        }
+        None if pkce.grant.is_some() => {
+            let grant = pkce.grant.as_ref().expect("checked above");
+            let to = if crate::scopes::category_granted(&grant.category, &effective_scopes) {
+                format!(
+                    "/characters?granted={}&character={character_id}",
+                    grant.category
+                )
+            } else {
+                format!(
+                    "/characters?grant_error=not_granted&character={character_id}&category={}",
+                    grant.category
+                )
             };
             (pkce_jar, to)
         }
@@ -830,6 +988,7 @@ async fn upsert_character_and_token(
     owner_hash: &str,
     refresh_token: &str,
     granted_scopes: &[String],
+    keep_stored: Option<&[String]>,
     link_to_account_id: Option<Uuid>,
     client_ip: Option<IpAddr>,
 ) -> Result<UpsertOutcome, ApiError> {
@@ -966,6 +1125,31 @@ async fn upsert_character_and_token(
     // The token being replaced is not revoked at CCP: revoking any refresh token ends the
     // character's whole grant for this application, which would kill the new token too.
 
+    // Keep the stored token: it was just refreshed and still carries more than this grant.
+    // Only its scope lists are brought up to date.
+    if let Some(live) = keep_stored {
+        let restricted = crate::scopes::restricted_categories(&mut *tx, character_id)
+            .await
+            .map_err(db_err())?;
+        let usable_scopes = crate::scopes::usable(live, &restricted);
+        sqlx::query(
+            "UPDATE esi_tokens SET ccp_scopes = $2, granted_scopes = $3, updated_at = NOW()
+             WHERE character_id = $1",
+        )
+        .bind(character_id)
+        .bind(live)
+        .bind(&usable_scopes)
+        .execute(&mut *tx)
+        .await
+        .map_err(db_err())?;
+        tx.commit().await.map_err(db_err())?;
+        state.token_cache.forget(character_id);
+        return Ok(UpsertOutcome {
+            account_id,
+            previous_account_id,
+        });
+    }
+
     // Always encrypt and overwrite refresh_token (handles CCP refresh token rotation).
     let encrypted = state
         .vault
@@ -1022,6 +1206,40 @@ async fn upsert_character_and_token(
     })
 }
 
+/// The stored token's live scopes, when it should be kept instead of the token from this
+/// sign-in: same owner, a working token, and CCP still grants it everything this sign-in got
+/// plus more. Refreshing it here also proves CCP still honours it. Anything else (or any error)
+/// stores the new token.
+async fn keep_wider_stored_token(
+    state: &AppState,
+    character_id: i64,
+    owner_hash: &str,
+    new_scopes: &[String],
+) -> Option<Vec<String>> {
+    let stored: Option<(Vec<String>, String)> = sqlx::query_as(
+        "SELECT t.ccp_scopes, c.owner_hash FROM esi_tokens t JOIN characters c USING (character_id)
+         WHERE t.character_id = $1 AND t.status IN ('valid', 'missing_scopes')",
+    )
+    .bind(character_id)
+    .fetch_optional(&state.db)
+    .await
+    .ok()
+    .flatten();
+    let (stored_scopes, stored_owner) = stored?;
+    if stored_owner != owner_hash || !is_strict_superset(&stored_scopes, new_scopes) {
+        return None;
+    }
+    let live = crate::tokens::refresh_live_scopes(state, character_id)
+        .await
+        .ok()?;
+    is_strict_superset(&live, new_scopes).then_some(live)
+}
+
+/// Whether `wider` holds every scope in `narrower` and at least one more.
+fn is_strict_superset(wider: &[String], narrower: &[String]) -> bool {
+    narrower.iter().all(|s| wider.contains(s)) && wider.iter().any(|s| !narrower.contains(s))
+}
+
 async fn create_account(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
 ) -> Result<Uuid, sqlx::Error> {
@@ -1034,6 +1252,23 @@ async fn create_account(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_wider_stored_grant_is_a_strict_superset() {
+        let v = |xs: &[&str]| xs.iter().map(|x| x.to_string()).collect::<Vec<_>>();
+        let identity = v(&["publicData", "esi-characters.read_corporation_roles.v1"]);
+        let wider = v(&[
+            "publicData",
+            "esi-characters.read_corporation_roles.v1",
+            "esi-mail.read_mail.v1",
+        ]);
+        assert!(is_strict_superset(&wider, &identity));
+        assert!(!is_strict_superset(&identity, &identity));
+        assert!(!is_strict_superset(&identity, &wider));
+        // A grant that added something the stored token lacks is never "narrower".
+        let other = v(&["publicData", "esi-wallet.read_character_wallet.v1"]);
+        assert!(!is_strict_superset(&wider, &other));
+    }
 
     #[test]
     fn eve_sso_pkce_s256_matches_rfc7636() {

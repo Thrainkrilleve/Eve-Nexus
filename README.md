@@ -206,8 +206,6 @@ The full details are in the [threat model](docs/security/threat-model.md) and th
 
 Coming up, in this order:
 
-- **A smaller first sign-in.** Pilots start by sharing only the basics, and each section asks
-  for what it needs the first time they use it.
 - **Operations:** timer board, structures, fleets and PAPs, doctrines and fittings, and SRP.
 - **Moving from Alliance Auth:** bring your existing install's data across.
 - **Add-ons** that anyone can write and admins can install, running safely walled off from the

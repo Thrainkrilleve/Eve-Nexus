@@ -21,6 +21,18 @@
   release notes. Nothing about the install is sent; `UPDATE_CHECK=off` stops the check. See
   [Telemetry → Update check](docs/wiki/Telemetry.md#update-check).
 
+### New
+
+- **A smaller sign-in.** Signing in asks EVE only for identity and corporation roles. Every
+  other category is shared per character from the section that needs it (or from Characters),
+  after a short screen for that one category. EVE's page must be answered with that same
+  character. A later sign-in keeps what a character already shares. Pilots can answer
+  **Not now**. HR applications still ask for everything. See
+  [Scope model](docs/design/scope-model.md).
+- **Category levels.** Admin → Organisation sets each category to Off, Optional or Requested,
+  instead of a sign-in list. A saved list carries over: listed categories become Requested,
+  the rest Optional.
+
 ### Changed
 
 - `EVE_CLIENT_SECRET` and `PUBLIC_URL` are now required. Sovrel and Docker Compose stop at

@@ -17,7 +17,7 @@ import { StructureHint } from "../components/StructureHint";
 /* Types: mirror crates/core-api/src/account.rs                             */
 /* ------------------------------------------------------------------------ */
 
-type SectionState = "on" | "off" | "no_token" | "not_granted" | "not_requested";
+type SectionState = "on" | "off" | "no_token" | "not_granted" | "declined" | "not_requested";
 interface OverviewCharacter {
   character_id: number;
   character_name: string;
@@ -94,7 +94,8 @@ const STATE_TEXT: Record<SectionState, string> = {
   off: "Switched off by the pilot",
   no_token: "Sovrel lost access to this character",
   not_granted: "Not shared",
-  not_requested: "The organisation doesn't ask for it",
+  declined: "The pilot chose not to share this",
+  not_requested: "The organisation has this turned off",
 };
 
 const TABS = [

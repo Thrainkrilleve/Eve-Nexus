@@ -324,13 +324,22 @@ function CorpRow({ unit }: { unit: Unit }) {
 interface AdminScopes {
   categories: ScopeCategory[];
   enabled: string[];
+  levels: Record<string, Level>;
   requested_scopes: string[];
 }
 
-/** Which scope categories every sign-in asks for. */
+type Level = "off" | "optional" | "requested";
+
+const LEVELS: { value: Level; label: string; hint: string }[] = [
+  { value: "off", label: "Off", hint: "Never asked for; its sections are hidden" },
+  { value: "optional", label: "Optional", hint: "Pilots can share it from its section" },
+  { value: "requested", label: "Requested", hint: "Pilots are also asked to share or decline it" },
+];
+
+/** How much the organisation wants each scope category (docs/design/scope-model.md). */
 function ScopeSettings() {
   const [data, setData] = useState<AdminScopes | null>(null);
-  const [picked, setPicked] = useState<Set<string>>(new Set());
+  const [levels, setLevels] = useState<Record<string, Level>>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showScopes, setShowScopes] = useState(false);
@@ -340,20 +349,21 @@ function ScopeSettings() {
     apiGet<AdminScopes>("/api/v1/admin/org/scopes")
       .then((d) => {
         setData(d);
-        setPicked(new Set(d.enabled));
+        setLevels(d.levels);
       })
       .catch((e) => setError(errorMessage(e)));
   }, []);
   useEffect(load, [load]);
 
   if (!data) return error ? <p className="text-xs text-red-300">{error}</p> : null;
-  const dirty = data.enabled.length !== picked.size || data.enabled.some((k) => !picked.has(k));
+  const dirty = data.categories.some((c) => data.levels[c.key] !== levels[c.key]);
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      await apiSend("PUT", "/api/v1/admin/org/scopes", { enabled: [...picked] });
+      const chosen = Object.fromEntries(data.categories.filter((c) => !c.required).map((c) => [c.key, levels[c.key] ?? "optional"]));
+      await apiSend("PUT", "/api/v1/admin/org/scopes", { levels: chosen });
       setSaved(true);
       load();
     } catch (e) {
@@ -368,45 +378,50 @@ function ScopeSettings() {
       <div>
         <h2 className="font-semibold text-slate-100">What Sovrel asks pilots for</h2>
         <p className="text-xs text-slate-400">
-          Every sign-in asks EVE for these, after one screen that explains them. Pilots can switch any of them off afterwards; leaders see who did. This list is
-          the only place scopes are chosen.
+          Signing in asks EVE only for identity and corporation roles. Everything else is shared per character, from the section that needs it, after a screen
+          that explains it. An HR application asks for every category that isn&apos;t off. Pilots can switch any category off again; leaders see who did.
         </p>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
         {data.categories.map((c) => (
-          <label key={c.key} className={`flex gap-3 rounded-xl border px-3 py-2 ${c.required ? "border-line opacity-70" : "cursor-pointer border-line hover:border-slate-600"}`}>
-            <input
-              type="checkbox"
-              className="mt-1 accent-[var(--color-accent)]"
-              checked={c.required || picked.has(c.key)}
-              disabled={c.required}
-              onChange={(e) => {
-                setSaved(false);
-                setPicked((prev) => {
-                  const next = new Set(prev);
-                  if (e.target.checked) next.add(c.key);
-                  else next.delete(c.key);
-                  return next;
-                });
-              }}
-            />
-            <span>
+          <div key={c.key} className={`flex gap-3 rounded-xl border border-line px-3 py-2 ${c.required ? "opacity-70" : ""}`}>
+            <span className="min-w-0 flex-1">
               <span className="flex items-center gap-2 text-sm font-semibold text-slate-100">
                 {c.label}
                 {c.sensitive && <span className="rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Private</span>}
-                {c.required && <span className="text-[10px] text-slate-500">always</span>}
               </span>
               <span className="block text-xs text-slate-400">{c.description}</span>
             </span>
-          </label>
+            {c.required ? (
+              <span className="shrink-0 pt-0.5 text-[11px] text-slate-500">At sign-in</span>
+            ) : (
+              <select
+                aria-label={`${c.label}: level`}
+                value={levels[c.key] ?? "optional"}
+                title={LEVELS.find((l) => l.value === (levels[c.key] ?? "optional"))?.hint}
+                onChange={(e) => {
+                  setSaved(false);
+                  setLevels((prev) => ({ ...prev, [c.key]: e.target.value as Level }));
+                }}
+                className="h-7 shrink-0 rounded-md border border-line bg-canvas px-2 text-xs text-slate-200"
+              >
+                {LEVELS.map((l) => (
+                  <option key={l.value} value={l.value}>
+                    {l.label}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         ))}
       </div>
+      <p className="text-[11px] text-slate-500">{LEVELS.map((l) => `${l.label}: ${l.hint}.`).join(" ")}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <button onClick={() => setShowScopes((v) => !v)} className="text-xs text-slate-400 hover:text-slate-200">
           {showScopes ? "Hide" : "Show"} the {data.requested_scopes.length} scopes your EVE application must allow
         </button>
         <div className="flex items-center gap-2">
-          {saved && !dirty && <span className="text-xs text-ok">Saved. New sign-ins ask for this.</span>}
+          {saved && !dirty && <span className="text-xs text-ok">Saved.</span>}
           <button onClick={() => void save()} disabled={busy || !dirty} className={primaryBtn}>
             Save
           </button>

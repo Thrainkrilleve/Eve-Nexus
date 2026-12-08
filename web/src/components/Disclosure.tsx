@@ -15,44 +15,63 @@ export interface ScopeCategory {
   required: boolean;
   scopes: string[];
 }
+export interface AvailableCategory extends ScopeCategory {
+  level: "optional" | "requested";
+}
+
 export interface DisclosureInfo {
   org_name: string | null;
   policy_version: string;
+  /** What this request asks EVE for. */
   categories: ScopeCategory[];
-  requests_only_public_data: boolean;
+  /** Every category the organisation hasn't turned off: what a pilot may share later. */
+  available: AvailableCategory[];
   vetting: { label: string; description: string; who: string };
   report_retention_days: number;
 }
 
-export function useDisclosure(hrApply = false) {
+export function useDisclosure(hrApply = false, category?: string) {
   const [info, setInfo] = useState<DisclosureInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
-    apiGet<DisclosureInfo>(`/api/v1/sign-in/disclosure${hrApply ? "?flow=hr" : ""}`)
+    const query = hrApply ? "?flow=hr" : category ? `?category=${encodeURIComponent(category)}` : "";
+    apiGet<DisclosureInfo>(`/api/v1/sign-in/disclosure${query}`)
       .then(setInfo)
       .catch((e) => setError(errorMessage(e)));
-  }, [hrApply]);
+  }, [hrApply, category]);
   return { info, error };
 }
 
+/** Sharing one category for one character (docs/design/scope-model.md). */
+export interface GrantTarget {
+  characterId: number;
+  characterName: string;
+  category: string;
+}
+
 /**
- * The one screen pilots see before EVE's sign-in: what Sovrel will read and who can see it.
- * "Continue" posts a real form to /sso/start, which checks the Origin and the policy version and
- * asks CCP for the org's scopes. Pilots switch categories off afterwards on Characters.
+ * The screen pilots see before EVE's sign-in: what Sovrel will read and who can see it.
+ * "Continue" posts a real form to /sso/start, which checks the Origin and the policy version.
+ * A sign-in asks EVE for identity and roles; a grant adds one category for one character;
+ * an HR application asks for every category. Pilots switch categories off on Characters.
  */
 export function Disclosure({
   link,
   onClose,
   characterName,
   hrApply = false,
+  grant,
 }: {
   link: boolean;
   onClose: () => void;
   characterName?: string;
   /** HR application: the disclosure lists every category, and the form sends hr=1. */
   hrApply?: boolean;
+  /** Share one category for one of the account's characters. */
+  grant?: GrantTarget;
 }) {
-  const { info, error } = useDisclosure(hrApply);
+  const { info, error } = useDisclosure(hrApply, grant?.category);
+  const grantLabel = grant ? (info?.categories[0]?.label ?? "this") : null;
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-slate-950/80 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="disclosure-title">
@@ -63,10 +82,26 @@ export function Disclosure({
           </span>
           <div className="flex-1">
             <h2 id="disclosure-title" className="text-base font-bold text-slate-100">
-              {characterName ? `Sign in again with ${characterName}` : link ? "Add a character" : "Before you sign in"}
+              {grant
+                ? `Share ${grantLabel} for ${grant.characterName}`
+                : characterName
+                  ? `Sign in again with ${characterName}`
+                  : link
+                    ? "Add a character"
+                    : "Before you sign in"}
             </h2>
             <p className="mt-0.5 text-xs text-slate-400">
-              {info?.org_name ? `${info.org_name} uses Sovrel` : "Sovrel"} to check membership and run its pages. Signing in lets it read the following for the character you pick.
+              {grant ? (
+                <>
+                  EVE will ask you to confirm. On EVE&apos;s page, pick <strong className="text-slate-200">{grant.characterName}</strong>; Sovrel ignores any
+                  other character. What {grant.characterName} already shares stays as it is.
+                </>
+              ) : (
+                <>
+                  {info?.org_name ? `${info.org_name} uses Sovrel` : "Sovrel"} to check membership and run its pages. Signing in lets it read the following for
+                  the character you pick.
+                </>
+              )}
             </p>
           </div>
           <button type="button" onClick={onClose} className="rounded-md p-1 text-slate-500 hover:text-slate-200" aria-label="Close">
@@ -77,14 +112,6 @@ export function Disclosure({
         <div className="max-h-[55vh] space-y-2 overflow-y-auto px-6 py-4">
           {error && <p className="text-xs text-red-300">{error}</p>}
           {!info && !error && <p className="text-xs text-slate-500">Loading…</p>}
-          {info?.requests_only_public_data && (
-            <div className="rounded-xl border border-line px-3.5 py-2.5">
-              <span className="text-sm font-semibold text-slate-100">Public character information</span>
-              <p className="text-xs text-slate-300">
-                Sign-in asks EVE only for <code>publicData</code>: your name, corporation and alliance. Nothing else is requested until an administrator turns it on.
-              </p>
-            </div>
-          )}
           {info?.categories.map((c) => (
             <div key={c.key} className="rounded-xl border border-line px-3.5 py-2.5">
               <div className="flex items-center gap-2">
@@ -100,6 +127,11 @@ export function Disclosure({
               <p className="mt-0.5 text-[11px] text-slate-500">Who sees it: {c.who}</p>
             </div>
           ))}
+          {info && !grant && !hrApply && info.available.some((c) => !c.required) && (
+            <p className="px-1 text-xs text-slate-400">
+              Nothing else is read until you share it. Pages that need more, such as skills or wallet, ask first, per character.
+            </p>
+          )}
           {info?.vetting && (
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 px-3.5 py-2.5">
               <span className="text-sm font-semibold text-slate-100">{info.vetting.label}</span>
@@ -121,6 +153,12 @@ export function Disclosure({
           {info && <input type="hidden" name="policy_version" value={info.policy_version} />}
           {link && <input type="hidden" name="link" value="1" />}
           {hrApply && <input type="hidden" name="hr" value="1" />}
+          {grant && (
+            <>
+              <input type="hidden" name="grant" value={grant.category} />
+              <input type="hidden" name="character" value={grant.characterId} />
+            </>
+          )}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-md px-3 py-2 text-xs text-slate-300 hover:text-slate-100">
               Cancel
