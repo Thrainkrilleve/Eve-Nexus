@@ -130,6 +130,21 @@ scopes, and an admin only adjusts.
       automatically and why, and any level or scope can be changed there. A hand-set value
       isn't overwritten by automation.
 
+### Holding corporations (added 2026-12-08)
+Corporations often keep a holding corp outside the alliance for structures, assets or ISK.
+- [ ] **A corporation adds its own holding corps.** A leader of the corporation page adds a
+      corporation that isn't in the alliance as its holding corp. It hangs under that
+      corporation's page only.
+- [ ] **Only the corporation that added it sees it.** Its leaders see the holding corp on
+      their pages (Members, Corp Wallets, Structures) and can connect its wallet and
+      structures. Alliance and coalition pages never include it: their roll-ups, member
+      counts and searches leave it out, and their leaders can't open it.
+- [ ] **No access from being in it.** Membership in a holding corp gives no State or group;
+      its pilots get access from their main as today.
+- To settle in the design: who may approve adding one (the corporation's leaders alone, or
+  an admin as well), and whether superadmins see holding corps (they can open everything
+  today).
+
 ### IT wiki (install, troubleshoot, get help)
 Documentation for the people who run Sovrel, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
