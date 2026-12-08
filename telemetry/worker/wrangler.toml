@@ -4,7 +4,11 @@
 name = "sovrel-telemetry"
 main = "src/index.ts"
 compatibility_date = "2026-12-01"
-workers_dev = true
+# Serve only on a custom domain. The workers.dev address contains the Cloudflare account
+# name, and a deploy with workers_dev = true turns it back on.
+workers_dev = false
+# Set your own domain; a deploy replaces routes that are only set in the dashboard.
+# routes = [{ pattern = "telemetry.example.com", custom_domain = true }]
 
 # Request logs would hold IP addresses. Keep them off.
 [observability]
