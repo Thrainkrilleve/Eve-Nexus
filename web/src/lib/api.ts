@@ -1,6 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
+import { translate } from "../i18n";
+
 /** Error with the server's message (Sovrel returns plain-text reasons for 4xx). */
 export class ApiError extends Error {
   constructor(
@@ -13,8 +15,8 @@ export class ApiError extends Error {
 
 async function failure(res: Response): Promise<ApiError> {
   const text = (await res.text().catch(() => "")).trim();
-  if (text.startsWith("step_up_required:")) return new ApiError(res.status, "Confirm it's you with a passkey or code, then try again.");
-  return new ApiError(res.status, text && text.length < 300 ? text : `Server returned ${res.status}`);
+  if (text.startsWith("step_up_required:")) return new ApiError(res.status, translate("error.stepUpNeeded"));
+  return new ApiError(res.status, text && text.length < 300 ? text : translate("error.server", { status: res.status }));
 }
 
 export async function apiGet<T>(url: string): Promise<T> {
@@ -49,7 +51,7 @@ export async function apiSend<T = unknown>(method: "POST" | "PUT" | "DELETE", ur
   if (res.status === 401 && stepUpHandler) {
     const m = STEP_UP.exec((await res.clone().text().catch(() => "")).trim());
     if (m) {
-      if (!(await stepUpHandler(m[1] as StepUpLevel, m[2]))) throw new ApiError(401, "Not confirmed, so nothing was changed.");
+      if (!(await stepUpHandler(m[1] as StepUpLevel, m[2]))) throw new ApiError(401, translate("error.notConfirmed"));
       res = await send();
     }
   }
@@ -58,4 +60,4 @@ export async function apiSend<T = unknown>(method: "POST" | "PUT" | "DELETE", ur
   return text ? (JSON.parse(text) as T) : null;
 }
 
-export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Network error");
+export const errorMessage = (e: unknown) => (e instanceof Error ? e.message : translate("error.network"));

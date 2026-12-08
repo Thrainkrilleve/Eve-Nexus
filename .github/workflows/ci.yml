@@ -118,6 +118,10 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: npm audit --audit-level=high
 
+      - name: Check translations against English
+        if: steps.scope.outputs.run == 'true'
+        run: npm run i18n:check
+
       - name: Type-check and build
         if: steps.scope.outputs.run == 'true'
         run: npm run build

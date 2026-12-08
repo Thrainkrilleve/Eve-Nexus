@@ -4,7 +4,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
-import { NAV_ITEMS } from "../nav";
+import { NAV_ITEMS, titleKey } from "../nav";
+import { useT } from "../i18n";
 import { hasPermission, localAllowed, useMe } from "../lib/me";
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -12,6 +13,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
   const [active, setActive] = useState(0);
   const navigate = useNavigate();
   const listRef = useRef<HTMLDivElement>(null);
+  const { t } = useT();
   const { state } = useMe();
   const me = state.status === "ready" ? state.me : null;
 
@@ -24,14 +26,16 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return NAV_ITEMS.filter((c) => hasPermission(me, c.permission) && (!me?.local || localAllowed(c.to))).filter(
-      (c) =>
-        !q ||
-        c.title.toLowerCase().includes(q) ||
-        c.label.toLowerCase().includes(q) ||
-        c.section.toLowerCase().includes(q)
-    );
-  }, [query, me]);
+    return NAV_ITEMS.filter((c) => hasPermission(me, c.permission) && (!me?.local || localAllowed(c.to)))
+      .map((c) => ({ ...c, title: t(titleKey(c)), name: t(c.label), sectionName: t(c.section) }))
+      .filter(
+        (c) =>
+          !q ||
+          c.title.toLowerCase().includes(q) ||
+          c.name.toLowerCase().includes(q) ||
+          c.sectionName.toLowerCase().includes(q)
+      );
+  }, [query, me, t]);
 
   // Keep the highlighted row valid and visible as the list changes.
   useEffect(() => setActive(0), [query]);
@@ -69,7 +73,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
       onClick={onClose}
       role="dialog"
       aria-modal="true"
-      aria-label="Command palette"
+      aria-label={t("palette.label")}
     >
       <div
         className="w-full max-w-lg overflow-hidden rounded-xl border border-line bg-surface shadow-2xl"
@@ -82,7 +86,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
             autoFocus
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Jump to a page…"
+            placeholder={t("shell.jump")}
             role="combobox"
             aria-expanded="true"
             aria-controls="cmd-results"
@@ -94,7 +98,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
         <div ref={listRef} id="cmd-results" role="listbox" className="max-h-72 overflow-y-auto p-2">
           {filtered.length === 0 ? (
-            <div className="px-3 py-6 text-center text-xs text-slate-500">No matching pages.</div>
+            <div className="px-3 py-6 text-center text-xs text-slate-500">{t("palette.empty")}</div>
           ) : (
             filtered.map((item, i) => (
               <button
@@ -113,7 +117,7 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
                   <item.icon className="h-4 w-4 shrink-0 opacity-70" />
                   {item.title}
                 </span>
-                <span className="font-mono-tabular text-[11px] text-slate-500">{item.section}</span>
+                <span className="font-mono-tabular text-[11px] text-slate-500">{item.sectionName}</span>
               </button>
             ))
           )}

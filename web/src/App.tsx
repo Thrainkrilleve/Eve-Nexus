@@ -31,18 +31,21 @@ import { AdminLogin } from "./pages/AdminLogin";
 import { StepUpProvider } from "./components/StepUp";
 import { NAV_ITEMS, type NavItem } from "./nav";
 import { MeProvider, hasPermission, localAllowed, useMe } from "./lib/me";
+import { useT } from "./i18n";
 
 function NotFound() {
+  const { t } = useT();
   return (
     <div className="rounded-xl border border-line bg-surface p-6">
-      <h1 className="text-lg font-bold text-slate-100">Page not found</h1>
-      <p className="mt-1 text-xs text-slate-400">There is no page at this address.</p>
+      <h1 className="text-lg font-bold text-slate-100">{t("error.notFound.title")}</h1>
+      <p className="mt-1 text-xs text-slate-400">{t("error.notFound.body")}</p>
     </div>
   );
 }
 
 /** Server-side checks are authoritative; this just avoids rendering pages the user can't use. */
 function Guarded({ item, children }: { item: NavItem; children: React.ReactNode }) {
+  const { t, rich } = useT();
   const { state } = useMe();
   const me = state.status === "ready" ? state.me : null;
   // A recovery sign-in must add a new factor first; the local account has no pilot pages.
@@ -51,17 +54,13 @@ function Guarded({ item, children }: { item: NavItem; children: React.ReactNode 
   if (!hasPermission(me, item.permission)) {
     return (
       <div className="rounded-xl border border-red-500/30 bg-surface p-6">
-        <h1 className="text-lg font-bold text-slate-100">Access denied</h1>
+        <h1 className="text-lg font-bold text-slate-100">{t("error.denied.title")}</h1>
         <p className="mt-1 text-xs text-slate-400">
-          {item.permission === "org.lead" ? (
-            "Only leaders of a corporation, alliance or coalition page can open this."
-          ) : item.permission === "superadmin" ? (
-            "Only superadmins can open this."
-          ) : (
-            <>
-              This page requires the <code className="text-red-300">{item.permission}</code> permission.
-            </>
-          )}
+          {item.permission === "org.lead"
+            ? t("error.denied.leaders")
+            : item.permission === "superadmin"
+              ? t("error.denied.superadmin")
+              : rich("error.denied.permission", { permission: <code className="text-red-300">{item.permission}</code> })}
         </p>
       </div>
     );

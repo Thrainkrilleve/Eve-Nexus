@@ -8,6 +8,8 @@ import { typeRender } from "../lib/eveImages";
 import { prefersReducedMotion } from "../lib/motion";
 import { Disclosure } from "./Disclosure";
 import { SourceLink } from "./SourceLink";
+import { LanguagePicker } from "./LanguagePicker";
+import { useT } from "../i18n";
 
 interface ShowcaseShip {
   type_id: number;
@@ -22,6 +24,7 @@ const ROTATE_MS = 6500;
  * Ships come from GET /api/v1/showcase (names from the SDE); with no SDE imported yet it shows no ships.
  */
 export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
+  const { t } = useT();
   const [params] = useSearchParams();
   const hrApply = params.get("apply") === "hr";
   const [disclosing, setDisclosing] = useState(false);
@@ -75,25 +78,24 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
       <header className="flex items-center gap-3 p-8">
         <div className="grid h-8 w-8 place-items-center rounded-md bg-white text-sm font-black text-black">S</div>
         <span className="text-sm font-bold tracking-[0.35em]">SOVREL</span>
+        <LanguagePicker className="ml-auto" />
       </header>
 
       <main className="flex flex-1 items-center px-8 sm:px-16">
         <div className="nx-reveal max-w-md">
           <h1 className="nx-rise text-5xl leading-[0.95] font-black tracking-tight sm:text-7xl" style={{ "--i": 0 } as React.CSSProperties}>
-            Fly together.
+            {t("signIn.headline")}
           </h1>
           <p className="nx-rise mt-5 text-base text-slate-400" style={{ "--i": 1 } as React.CSSProperties}>
-            {continuing
-              ? "An app asked Sovrel to sign you in. Continue with EVE Online, then you'll be asked if that app may see your account."
-              : "Sign in with any of your characters through EVE Online. Link your alts once you're in."}
+            {continuing ? t("signIn.introOidc") : t("signIn.intro")}
           </p>
-          {ssoCancelled && <p className="mt-4 text-sm text-amber-300">EVE SSO sign-in was cancelled.</p>}
+          {ssoCancelled && <p className="mt-4 text-sm text-amber-300">{t("signIn.cancelled")}</p>}
           <button
             onClick={() => setDisclosing(true)}
             className="nx-rise mt-8 inline-flex items-center gap-2.5 rounded-full bg-white px-6 py-3 text-sm font-bold text-black transition-transform hover:scale-[1.03] active:scale-[0.98]"
             style={{ "--i": 2 } as React.CSSProperties}
           >
-            <LogIn className="h-4 w-4" /> Sign in with EVE Online
+            <LogIn className="h-4 w-4" /> {t("signIn.button")}
           </button>
           {disclosing && <Disclosure link={false} hrApply={hrApply} onClose={() => setDisclosing(false)} />}
         </div>
@@ -101,11 +103,7 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
 
       <footer className="flex items-end justify-between gap-6 p-8 text-xs text-slate-500">
         <div className="max-w-lg space-y-2 leading-relaxed">
-          <p>
-            © 2014 CCP hf. All rights reserved. &ldquo;EVE&rdquo;, &ldquo;EVE Online&rdquo;, &ldquo;CCP&rdquo;, and all
-            related logos and images are trademarks or registered trademarks of CCP hf. This material is used with
-            limited permission of CCP hf. Sovrel is not endorsed by CCP.
-          </p>
+          <p>{t("signIn.ccp")}</p>
           <SourceLink className="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200" />
         </div>
         {current && (
