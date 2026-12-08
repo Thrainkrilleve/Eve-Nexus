@@ -34,6 +34,7 @@ mod state_engine;
 mod structures;
 mod telemetry;
 mod throttle;
+mod timers;
 mod tokens;
 mod tunnel;
 mod update_check;
@@ -310,6 +311,7 @@ async fn async_main(
         .merge(account_activity::router())
         .merge(corp_wallet::router())
         .merge(structures::router())
+        .merge(timers::router())
         .merge(audit::router())
         .merge(reporter::api::router())
         .merge(tunnel::router())

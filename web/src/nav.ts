@@ -65,7 +65,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "Operations",
     items: [
-      { label: "Timer Board", title: "Sovereignty & Structure Timer Board", to: "/ops/timers", icon: Timer },
+      { label: "Timer Board", title: "Sovereignty & Structure Timer Board", to: "/ops/timers", icon: Timer, live: true },
       // "org.lead": leaders see the corporations they lead; the server checks every request.
       { label: "Structures", title: "Structures: Fuel, Timers & Attacks", to: "/ops/structures", icon: Building2, permission: "org.lead", live: true },
       { label: "Fleets & PAPs", title: "Fleets & PAP Analytics", to: "/ops/fleets", icon: Swords },

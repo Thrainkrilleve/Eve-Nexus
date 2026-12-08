@@ -84,6 +84,7 @@ nav:
       - Scope model: design/scope-model.md
       - Admin MFA: design/admin-mfa.md
       - Structures: design/structures.md
+      - Timer board: design/timers.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
   - Decisions:

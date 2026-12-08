@@ -25,6 +25,13 @@
   webhook set, attacks, reinforcements and fuel under 7, 3 and 1 days are posted there.
   Migration 0034 adds the tables. **Add `esi-corporations.read_structures.v1` to your EVE
   application** before connecting. See [Operations](docs/wiki/Operations.md#structures).
+- **Timer board** (Operations → Timer Board). Structure and sovereignty timers for your
+  corporation, alliance and coalition, each posted for one page and seen only by that page and
+  the pages under it. Pilots with `ops.timers.manage` add timers for their own pages, leaders for
+  the pages they lead; a time can be typed as EVE shows it (`1d 4h 30m`) or as EVE time.
+  Reinforced, anchoring and unanchoring structures connected under Structures add their own
+  timers. Leaders set a Discord webhook per page for a reminder an hour before each timer.
+  Migration 0035 adds the tables. See [Operations](docs/wiki/Operations.md#timer-board).
 
 ## v0.2.1 (2026-12-08)
 
