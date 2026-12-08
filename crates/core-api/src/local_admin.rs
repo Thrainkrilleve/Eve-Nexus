@@ -102,10 +102,15 @@ fn verify_password(password: &str, phc: &str) -> bool {
         .unwrap_or(false)
 }
 
-/// Checked against an unknown username, so the time taken doesn't say whether it exists.
+/// Checked against an unknown username, so the time taken doesn't say whether it exists. The
+/// password is random per process: nothing can ever match it.
 fn dummy_hash() -> &'static str {
     static DUMMY: OnceLock<String> = OnceLock::new();
-    DUMMY.get_or_init(|| hash_password("sovrel-unknown-local-admin").expect("dummy hash"))
+    DUMMY.get_or_init(|| {
+        let mut bytes = [0u8; 32];
+        rand::rng().fill_bytes(&mut bytes);
+        hash_password(&hex::encode(bytes)).expect("dummy hash")
+    })
 }
 
 pub fn valid_username(name: &str) -> bool {
@@ -476,7 +481,12 @@ async fn logout(
             .map_err(db_error)?;
     }
     Ok((
-        jar.remove(Cookie::build(name).path("/").build()),
+        jar.remove(
+            Cookie::build(name)
+                .path("/")
+                .secure(state.config.is_https())
+                .build(),
+        ),
         StatusCode::NO_CONTENT,
     ))
 }
