@@ -26,7 +26,7 @@ use crate::{
     AppState,
     admin::{AdminError, audit, bad, db_error, not_found},
     client_ip::ClientIp,
-    org,
+    discord, org,
     reporter::alerts::{escape_alert, post_as, valid_webhook},
     session::{self, CurrentAccount},
 };
@@ -98,6 +98,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/timers", get(board).post(create))
         .route("/timers/systems", get(systems))
+        .route("/timers/discord-roles", get(discord_roles))
         .route("/timers/{id}", put(update).delete(remove))
         .route("/timers/webhooks/{unit}", put(set_webhook))
         .route("/timers/webhooks/{unit}/settings", put(set_settings))
@@ -593,6 +594,21 @@ async fn remove(
 // ---------------------------------------------------------------------------
 // Webhooks: PUT /api/v1/timers/webhooks/{unit}, POST .../test
 // ---------------------------------------------------------------------------
+
+/// The Discord server's roles, for the ping picker. Leaders only: they set the pings.
+async fn discord_roles(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+) -> Result<Json<Value>, AdminError> {
+    if reach_of(&state, &viewer).await?.led.is_empty() {
+        return Err(not_found("Page"));
+    }
+    Ok(Json(match discord::ping_roles(&state).await {
+        None => json!({ "enabled": false, "roles": [], "error": null }),
+        Some(Ok(roles)) => json!({ "enabled": true, "roles": roles, "error": null }),
+        Some(Err(e)) => json!({ "enabled": true, "roles": [], "error": e }),
+    }))
+}
 
 async fn led_unit(state: &AppState, viewer: &CurrentAccount, unit: Uuid) -> Result<(), AdminError> {
     if org::can_lead(&state.db, viewer.account_id, viewer.is_superadmin, unit)

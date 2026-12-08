@@ -57,7 +57,8 @@ before it comes out.
     once, only the nearest is posted and the rest are marked. A new-timer post counts for the
     steps already due. Setting a webhook or changing the steps marks the steps already behind
     each timer, so nothing floods the channel.
-  - **Ping**: none, `@here`, `@everyone` or one role by ID, on reminders, and on new-timer posts
+  - **Ping**: none, `@here`, `@everyone` or one role, picked from the server's roles when the
+    Discord bot is set up (`GET /timers/discord-roles`, leaders only) or typed as an ID, on reminders, and on new-timer posts
     too if chosen. `allowed_mentions` allows only that ping.
 
   Each timer is claimed before posting, so two workers never post it twice. A failed post is

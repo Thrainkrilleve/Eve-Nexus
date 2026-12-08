@@ -33,7 +33,14 @@
   timers, and so do reinforcement notifications for skyhooks, sovereignty hubs, customs offices
   and mercenary dens. Leaders set a Discord webhook per page: new timers are posted as they're
   added, with reminders at the times the page picks (24 h to 5 min before, an hour by default)
-  and an optional `@here`, `@everyone` or role ping. Migrations 0035 and 0036 add the tables. See [Operations](docs/wiki/Operations.md#timer-board).
+  and an optional `@here`, `@everyone` or role ping (picked from the Discord server's roles when
+  the Discord bot is set up). Migrations 0035 and 0036 add the tables. See [Operations](docs/wiki/Operations.md#timer-board).
+
+### Fixed
+
+- The startup warning about requests without a client IP sharing one rate-limit bucket no
+  longer shows on every start. Sovrel still warns when `TRUSTED_PROXIES` isn't set, or when a
+  request really arrives without a client IP.
 
 ### Changed
 

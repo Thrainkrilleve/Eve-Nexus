@@ -151,6 +151,9 @@ function SecStatus({ sec }: { sec: number | null }) {
   return <span className={`font-mono-tabular text-[11px] ${tone}`}>{r.toFixed(1)}</span>;
 }
 
+type PingRole = { id: string; name: string; color: number; mentionable: boolean };
+type RoleList = { enabled: boolean; roles: PingRole[]; error: string | null };
+
 export function Timers() {
   const [data, setData] = useState<Board | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -198,6 +201,19 @@ export function Timers() {
 
   const postable = data?.units.filter((u) => u.can_post) ?? [];
   const led = data?.units.filter((u) => u.leads) ?? [];
+  const leadsAny = led.length > 0;
+  // The Discord server's roles for the ping picker, read through Sovrel's bot.
+  const [roles, setRoles] = useState<RoleList | null>(null);
+  useEffect(() => {
+    if (!leadsAny) return;
+    let live = true;
+    apiGet<RoleList>("/api/v1/timers/discord-roles")
+      .then((r) => live && setRoles(r))
+      .catch((e) => live && setRoles({ enabled: true, roles: [], error: errorMessage(e) }));
+    return () => {
+      live = false;
+    };
+  }, [leadsAny]);
   const shown = tab === "upcoming" ? upcoming : past;
 
   return (
@@ -343,7 +359,7 @@ export function Timers() {
               </p>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {led.map((u) => (
-                  <WebhookCard key={u.id} unit={u} onChanged={refresh} />
+                  <WebhookCard key={u.id} unit={u} roles={roles} onChanged={refresh} />
                 ))}
               </div>
             </section>
@@ -366,7 +382,7 @@ export function Timers() {
   );
 }
 
-function WebhookCard({ unit: u, onChanged }: { unit: Unit; onChanged: () => void }) {
+function WebhookCard({ unit: u, roles, onChanged }: { unit: Unit; roles: RoleList | null; onChanged: () => void }) {
   const [open, setOpen] = useState(false);
   const [url, setUrl] = useState("");
   const [busy, setBusy] = useState(false);
@@ -453,12 +469,12 @@ function WebhookCard({ unit: u, onChanged }: { unit: Unit; onChanged: () => void
           {message && <p className={`text-[11px] ${message.ok ? "text-emerald-300" : "text-red-300"}`}>{message.text}</p>}
         </div>
       )}
-      {u.webhook_set && <WebhookSettings unit={u} onChanged={onChanged} />}
+      {u.webhook_set && <WebhookSettings unit={u} roles={roles} onChanged={onChanged} />}
     </div>
   );
 }
 
-function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => void }) {
+function WebhookSettings({ unit: u, roles, onChanged }: { unit: Unit; roles: RoleList | null; onChanged: () => void }) {
   const initialPing = u.ping ?? "none";
   const [steps, setSteps] = useState<number[]>(u.remind_minutes ?? [60]);
   const [announce, setAnnounce] = useState(u.announce_new ?? true);
@@ -467,6 +483,8 @@ function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => 
   const [pingNew, setPingNew] = useState(u.ping_new ?? false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
+  // Pick from the server's roles when the bot can read them; otherwise type the ID.
+  const picker = roles?.enabled && roles.roles.length > 0 ? roles.roles : null;
   const toggle = (m: number) => setSteps((s) => (s.includes(m) ? s.filter((x) => x !== m) : [...s, m]));
   const save = async () => {
     setBusy(true);
@@ -516,11 +534,22 @@ function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => 
           <option value="everyone">@everyone</option>
           <option value="role">A role</option>
         </select>
-        {pingKind === "role" && (
-          <input className={`${input} w-44`} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role ID" inputMode="numeric" spellCheck={false} aria-label="Discord role ID" />
-        )}
+        {pingKind === "role" &&
+          (picker ? (
+            <select className={`${input} w-44`} value={role} onChange={(e) => setRole(e.target.value)} aria-label="Discord role">
+              <option value="">Pick a role…</option>
+              {role && !picker.some((r) => r.id === role) && <option value={role}>Role no longer on the server ({role})</option>}
+              {picker.map((r) => (
+                <option key={r.id} value={r.id}>
+                  @{r.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input className={`${input} w-44`} value={role} onChange={(e) => setRole(e.target.value)} placeholder="Role ID" inputMode="numeric" spellCheck={false} aria-label="Discord role ID" />
+          ))}
       </div>
-      {pingKind === "role" && <p className="text-[11px] text-slate-500">In Discord, turn on Developer Mode, then right-click the role and Copy Role ID.</p>}
+      {pingKind === "role" && <RoleHint roles={roles} role={role} />}
       {pingKind !== "none" && (
         <label className="flex items-center gap-2">
           <input type="checkbox" checked={pingNew} onChange={(e) => setPingNew(e.target.checked)} />
@@ -529,7 +558,7 @@ function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => 
       )}
       <div className="flex items-center gap-2">
         <button
-          disabled={busy || steps.length === 0}
+          disabled={busy || steps.length === 0 || (pingKind === "role" && !role.trim())}
           onClick={() => void save()}
           className="rounded-full border border-line px-3 py-1 text-xs text-slate-200 hover:text-slate-50 disabled:opacity-40"
         >
@@ -539,6 +568,29 @@ function WebhookSettings({ unit: u, onChanged }: { unit: Unit; onChanged: () => 
       </div>
     </div>
   );
+}
+
+function RoleHint({ roles, role }: { roles: RoleList | null; role: string }) {
+  const hint = "text-[11px] text-slate-500";
+  if (!roles) return <p className={hint}>Reading the server's roles…</p>;
+  if (!roles.enabled)
+    return <p className={hint}>Discord isn't connected to Sovrel, so type the role's ID: in Discord, turn on Developer Mode, then right-click the role and Copy Role ID.</p>;
+  if (roles.error || roles.roles.length === 0)
+    return (
+      <p className={hint}>
+        Couldn't read the server's roles{roles.error ? ` (${roles.error})` : ""}. Type the role's ID instead: in Discord, turn on Developer Mode, then right-click the role and Copy
+        Role ID.
+      </p>
+    );
+  const picked = roles.roles.find((r) => r.id === role);
+  if (picked && !picked.mentionable)
+    return (
+      <p className="text-[11px] text-amber-300">
+        @{picked.name} isn't mentionable, so the ping only notifies if the channel lets webhooks mention all roles. Turn on "Allow anyone to @mention this role" in Server
+        Settings → Roles to be sure.
+      </p>
+    );
+  return null;
 }
 
 function SystemPicker({ value, onPick }: { value: { id: number; name: string } | null; onPick: (s: { id: number; name: string } | null) => void }) {
