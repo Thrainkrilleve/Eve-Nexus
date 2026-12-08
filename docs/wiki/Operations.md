@@ -442,6 +442,42 @@ scope** (see [Installation](Installation.md)), or EVE refuses the connect sign-i
 - If the character loses the role, leaves the corporation or its login stops working, the
   corporation card says so. Connect again with another character.
 
+### Structures
+
+**Structures** (under Operations) appears for anyone who leads a page, like Corp Wallets. It
+lists the connected corporations' Upwell structures with their state, reinforcement timer
+(EVE time), fuel left and services, and the last 90 days of structure notifications.
+
+**Connecting.** A leader of the corporation (or of a page above it) clicks **Connect
+structures** and signs in with EVE once, as a character in that corporation with the **Station
+Manager** or **Director** role (or the CEO). That sign-in asks for
+`esi-corporations.read_structures.v1` and `esi-characters.read_notifications.v1`. **Your EVE
+application must allow both** (see [Installation](Installation.md)). Sovrel then reads:
+
+- the structure list every hour (EVE caches it that long);
+- that character's EVE notifications every 10 minutes, keeping only structure ones: attacks,
+  shields and armor lost, destroyed, low power, fuel, services offline, anchoring and
+  unanchoring, plus skyhook, sovereignty, customs office and control tower alerts.
+
+Reading notifications is the same scope as the **Notifications** category, so the connecting
+character also shares its notifications like any pilot who shares that category. The connect
+screen says so. If the pilot switches that category off later, the card says attacks aren't
+seen.
+
+**Discord alerts.** On a connected corporation, **Add Discord alerts** takes a webhook link
+(channel settings → Integrations → Webhooks); **Send a test** checks it. Sovrel posts new
+structure notifications, and fuel under 7 days, 3 days and 1 day (once each until refuelled).
+Anything older than 6 hours isn't sent, so connecting or adding a webhook doesn't replay old
+alerts. The webhook is stored encrypted with the vault key. Attacker names in alerts are other
+players' text and are escaped.
+
+- Only leaders of the corporation and of the pages above it can see it (404 for everyone else).
+- **Disconnect** stops the reads and deletes the stored structures, notifications and webhook.
+  Audit log: `structures.connected`, `structures.disconnected`, `structures.webhook_set`,
+  `structures.webhook_removed`.
+- Skyhooks and sovereignty hubs aren't in EVE's structure list, so they only show up through
+  their notifications.
+
 ### Home pages
 
 **Home Pages** shows each pilot their corporation, alliance and coalition as tabs. Each page has

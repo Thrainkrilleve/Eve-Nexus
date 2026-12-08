@@ -12,7 +12,7 @@
 
 use crate::{
     AppState, affiliation, contacts, corp_wallet, discord, org, pilot, reporter, state_engine,
-    tokens,
+    structures, tokens,
 };
 use esi_engine::worker::{self, BackgroundJob};
 use std::time::Duration;
@@ -31,13 +31,15 @@ pub const CONTACTS_SWEEP_QUEUE: &str = "esi.contacts.sweep";
 pub const STATES_REEVALUATE_QUEUE: &str = "states.reevaluate_all";
 
 /// (queue, priority) for each periodic sweep. Affiliation decides access, so it goes first.
-const SWEEPS: [(&str, &str); 11] = [
+const SWEEPS: [(&str, &str); 12] = [
     (AFFILIATION_SWEEP_QUEUE, "standard"),
     (CONTACTS_SWEEP_QUEUE, "standard"),
     (org::SYNC_QUEUE, "background"),
     (discord::SWEEP_QUEUE, "background"),
     (pilot::SWEEP_QUEUE, "background"),
     (corp_wallet::SWEEP_QUEUE, "background"),
+    // Structure attacks should reach Discord quickly.
+    (structures::SWEEP_QUEUE, "standard"),
     (TOKEN_SWEEP_QUEUE, "background"),
     // Background checks: each job returns at once when it isn't due.
     (reporter::SHEET_QUEUE, "background"),
@@ -176,6 +178,17 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
                     failed = r.failed,
                     removed = r.removed,
                     "Corporation wallet sweep done"
+                );
+            }
+        }),
+        structures::SWEEP_QUEUE => structures::sweep(state).await.map(|r| {
+            if r.read + r.failed + r.events + r.posted > 0 {
+                tracing::info!(
+                    read = r.read,
+                    failed = r.failed,
+                    events = r.events,
+                    posted = r.posted,
+                    "Structures sweep done"
                 );
             }
         }),

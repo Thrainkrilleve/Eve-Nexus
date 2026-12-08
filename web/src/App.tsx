@@ -15,6 +15,7 @@ import { Pilot } from "./pages/Pilot";
 import { Account } from "./pages/Account";
 import { Members } from "./pages/Members";
 import { Wallets } from "./pages/Wallets";
+import { Structures } from "./pages/Structures";
 import { UserDetail, Users } from "./pages/Users";
 import { AuditLog } from "./pages/AuditLog";
 import { Tunnel } from "./pages/Tunnel";
@@ -77,6 +78,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/security": <Security />,
   "/leadership/members": <Members />,
   "/leadership/wallets": <Wallets />,
+  "/ops/structures": <Structures />,
   "/admin/org": <Organisation />,
   "/admin/users": <Users />,
   "/admin/audit": <AuditLog />,

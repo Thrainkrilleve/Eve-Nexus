@@ -92,7 +92,8 @@ moved or deleted.
    ```
 
    Also add `esi-wallet.read_corporation_wallets.v1` if leaders will connect corporation wallets
-   (Management → Corp Wallets). Only that connect sign-in asks for it.
+   (Management → Corp Wallets), and `esi-corporations.read_structures.v1` if they will connect
+   structures (Operations → Structures). Only those connect sign-ins ask for them.
 
    You can add more later; pilots get new scopes the next time they sign in.
 4. **Callback URL:** your public address followed by `/sso/callback`. It must match `PUBLIC_URL`

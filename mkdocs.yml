@@ -83,6 +83,7 @@ nav:
       - Read API: design/read-api.md
       - Scope model: design/scope-model.md
       - Admin MFA: design/admin-mfa.md
+      - Structures: design/structures.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
   - Decisions:

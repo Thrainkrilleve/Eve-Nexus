@@ -197,7 +197,8 @@ What comes after the OIDC provider, in this order:
    off again. Leaders still see switched-off categories. [Design](design/scope-model.md) agreed
    2026-12-08; slice 1 (identity-only sign-in, per-category sharing, levels) is in v0.2.1.
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
-   See [Phase 4 details](#phase-4-details-added-2026-12-08).
+   See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
+   ([design](design/structures.md)); the timer board builds on its timers next.
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -229,6 +230,7 @@ What comes after the OIDC provider, in this order:
   Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
   and marks it matched, wrong or late.
 - **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
+  Built ([design](design/structures.md)).
 
 ## Phase 2: Access, Discord, OIDC (in progress)
 
@@ -256,7 +258,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Personal | Connected Services (Discord, and OIDC apps the pilot can revoke) | `/services` | done |
 | Personal | My SRP Submissions | `/srp` | 4 |
 | Operations | Timer Board | `/ops/timers` | 4 |
-| Operations | Upwell & Equinox Structures | `/ops/structures` | 4 |
+| Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAP Analytics | `/ops/fleets` | 4 |
 | Operations | Doctrines & Fittings | `/ops/doctrines` | 4 |
 | Management | HR Recruitment Queue | `/hr/queue` | 3 |
