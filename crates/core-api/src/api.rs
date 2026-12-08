@@ -197,6 +197,12 @@ pub struct MeResponse {
     token_health: TokenHealthSummary,
     /// Policy version the consent screen must submit to POST /sso/consent.
     consent_policy_version: String,
+    /// The local admin account (docs/design/admin-mfa.md): no characters, admin pages only.
+    local: bool,
+    /// Signed in with a recovery code: must add a passkey or authenticator before anything else.
+    recovery: bool,
+    /// The local account's username; `None` for EVE accounts.
+    username: Option<String>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -289,6 +295,16 @@ pub async fn me(
         .filter(|c| c.token_status.as_deref() == Some("valid"))
         .count() as i64;
 
+    let username: Option<String> = if account.local {
+        sqlx::query_scalar("SELECT username FROM local_admins WHERE account_id = $1")
+            .bind(account.account_id)
+            .fetch_optional(&state.db)
+            .await
+            .map_err(db_error)?
+    } else {
+        None
+    };
+
     let mut permissions: Vec<String> = account.permissions.iter().cloned().collect();
     // Not a real permission: tells the web app to show the leadership pages.
     if crate::leadership::leads_anything(&state.db, account.account_id)
@@ -316,6 +332,9 @@ pub async fn me(
             attention_needed: total - valid,
         },
         consent_policy_version: state.config.consent_policy_version.clone(),
+        local: account.local,
+        recovery: account.recovery,
+        username,
     }))
 }
 

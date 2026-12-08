@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { Overview } from "./pages/Overview";
 import { Characters } from "./pages/Characters";
@@ -26,9 +26,10 @@ import { OidcConsent } from "./pages/OidcConsent";
 import { OidcLogout } from "./pages/OidcLogout";
 import { Security } from "./pages/Security";
 import { Privacy } from "./pages/Privacy";
+import { AdminLogin } from "./pages/AdminLogin";
 import { StepUpProvider } from "./components/StepUp";
 import { NAV_ITEMS, type NavItem } from "./nav";
-import { MeProvider, hasPermission, useMe } from "./lib/me";
+import { MeProvider, hasPermission, localAllowed, useMe } from "./lib/me";
 
 function NotFound() {
   return (
@@ -43,6 +44,9 @@ function NotFound() {
 function Guarded({ item, children }: { item: NavItem; children: React.ReactNode }) {
   const { state } = useMe();
   const me = state.status === "ready" ? state.me : null;
+  // A recovery sign-in must add a new factor first; the local account has no pilot pages.
+  if (me?.recovery && item.to !== "/security") return <Navigate to="/security" replace />;
+  if (me?.local && !localAllowed(item.to)) return <Navigate to="/admin/health" replace />;
   if (!hasPermission(me, item.permission)) {
     return (
       <div className="rounded-xl border border-red-500/30 bg-surface p-6">
@@ -96,6 +100,7 @@ export function App() {
           <Routes>
             {/* Public: the sign-in screen links here, so it must open without a session. */}
             <Route path="/privacy" element={<Privacy />} />
+            <Route path="/admin-login" element={<AdminLogin />} />
             <Route element={<AppShell />}>
               {NAV_ITEMS.map((item) => (
                 <Route

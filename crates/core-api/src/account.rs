@@ -1659,6 +1659,8 @@ mod tests {
             session_id: Uuid::nil(),
             mfa_at: None,
             mfa_method: None,
+            local: false,
+            recovery: false,
         };
         assert_eq!(leader_scope(&viewer, owner), None);
         assert_eq!(leader_scope(&viewer, other), Some(owner));

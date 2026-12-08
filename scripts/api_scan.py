@@ -53,6 +53,8 @@ PUBLIC = [
     r"^/api/v1/source$",
     r"^/api/v1/showcase$",
     r"^/api/v1/sign-in/disclosure$",  # shown on the sign-in page, before a session exists
+    r"^/api/v1/local-admin/login$",  # the local admin sign-in itself (docs/design/admin-mfa.md)
+    r"^/api/v1/local-admin/logout$",  # ends the local session if there is one; 204 either way
 ]
 
 METHODS = ("get", "post", "put", "patch", "delete")

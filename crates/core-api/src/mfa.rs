@@ -62,8 +62,8 @@ const FIRST_FACTOR_SIGN_IN_SECS: i64 = 600;
 const CLOCK_SKEW_SECS: i64 = 5;
 /// `system_config` key: when true, accounts without a factor are refused step-up actions.
 pub const REQUIRED_KEY: &str = "admin_mfa_required";
-const TOTP_STEP: i64 = 30;
-const ISSUER: &str = "Sovrel";
+pub(crate) const TOTP_STEP: i64 = 30;
+pub(crate) const ISSUER: &str = "Sovrel";
 
 /// What a dangerous action accepts as proof.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -160,10 +160,18 @@ pub async fn require_step_up(
     level: Level,
     action: &str,
 ) -> Result<(), AdminError> {
+    if account.recovery {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "You signed in with a recovery code. Add a new passkey or authenticator app under              Security, then confirm with it."
+                .into(),
+        ));
+    }
     let f = factors(&state.db, account.account_id)
         .await
         .map_err(db_error)?;
-    let required = required(&state.db).await.map_err(db_error)?;
+    // The local account gets no grace period: it always needs its factor.
+    let required = account.local || required(&state.db).await.map_err(db_error)?;
     match decide(
         level,
         account.mfa_at,
@@ -206,6 +214,10 @@ async fn may_add_factor(
     account: &CurrentAccount,
     f: Factors,
 ) -> Result<(), AdminError> {
+    // A recovery-code sign-in exists to add a new factor.
+    if account.recovery {
+        return Ok(());
+    }
     if f.any() {
         return require_step_up(state, account, change_level(f), "mfa.add").await;
     }
@@ -276,6 +288,29 @@ async fn mark_session(
     Ok(())
 }
 
+/// A recovery-code session can add a factor but not prove one it had.
+fn refuse_recovery(account: &CurrentAccount) -> Result<(), AdminError> {
+    if account.recovery {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "You signed in with a recovery code. Add a new passkey or authenticator app first."
+                .into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Once a recovery-code session has added a new factor, it may prove factors again (still
+/// one at a time: adding proves nothing).
+async fn end_recovery(conn: &mut PgConnection, session: Uuid) -> Result<(), AdminError> {
+    sqlx::query("UPDATE sessions SET recovery = FALSE WHERE id = $1 AND recovery")
+        .bind(session)
+        .execute(conn)
+        .await
+        .map_err(db_error)?;
+    Ok(())
+}
+
 /// After a factor is removed, no session of the account keeps a proof made with it.
 async fn forget_proofs(conn: &mut PgConnection, account: Uuid) -> Result<(), AdminError> {
     sqlx::query("UPDATE sessions SET mfa_at = NULL, mfa_method = NULL WHERE account_id = $1")
@@ -333,7 +368,7 @@ async fn failures<'e>(db: impl sqlx::PgExecutor<'e>, account: Uuid) -> Result<i6
 /// check and write of the attempt happens in the returned transaction, so parallel guesses
 /// queue behind each other and see each other's failures. A success does not clear earlier
 /// failures; they age out.
-async fn begin_attempt(
+pub(crate) async fn begin_attempt(
     state: &AppState,
     account: Uuid,
 ) -> Result<crate::admin::Tx<'static>, AdminError> {
@@ -346,7 +381,7 @@ async fn begin_attempt(
 }
 
 /// Records a failed attempt and commits it, then gives back `err` for the caller to return.
-async fn fail_attempt(
+pub(crate) async fn fail_attempt(
     mut tx: crate::admin::Tx<'_>,
     account: Uuid,
     ip: Option<IpAddr>,
@@ -552,8 +587,10 @@ async fn passkeys(db: &PgPool, account: Uuid) -> Result<Vec<(Uuid, Passkey)>, Ad
 }
 
 async fn main_name(db: &PgPool, account: Uuid) -> Result<String, AdminError> {
+    // The local account has no characters: its username.
     let name: Option<String> = sqlx::query_scalar(
-        "SELECT character_name FROM characters WHERE account_id = $1 AND is_main",
+        "SELECT character_name FROM characters WHERE account_id = $1 AND is_main
+         UNION ALL SELECT username FROM local_admins WHERE account_id = $1",
     )
     .bind(account)
     .fetch_optional(db)
@@ -691,6 +728,7 @@ async fn register_finish(
         json!({ "method": "webauthn", "credential": id, "name": saved.name }),
     )
     .await?;
+    end_recovery(&mut tx, account.session_id).await?;
     tx.commit().await.map_err(db_error)?;
     Ok(Json(json!({ "id": id })))
 }
@@ -765,6 +803,7 @@ async fn verify_start(
     headers: HeaderMap,
 ) -> Result<Json<VerifyStartView>, AdminError> {
     session::require_same_origin(&headers, &state.config.public_origin())?;
+    refuse_recovery(&account)?;
     if failures(&state.db, account.account_id).await? >= LOCKOUT_FAILURES {
         return Err(locked_error());
     }
@@ -882,7 +921,7 @@ async fn verify_finish(
 // TOTP
 // ---------------------------------------------------------------------------
 
-fn totp_aad(account: Uuid) -> Vec<u8> {
+pub(crate) fn totp_aad(account: Uuid) -> Vec<u8> {
     format!("mfa_totp:{account}").into_bytes()
 }
 
@@ -901,7 +940,7 @@ fn hotp(secret: &[u8], counter: u64) -> u32 {
 
 /// RFC 6238 with one step either side. Returns the matching step, which must be newer than
 /// `last_step` so a code is accepted once.
-fn check_totp(secret: &[u8], code: &str, now_secs: i64, last_step: i64) -> Option<i64> {
+pub(crate) fn check_totp(secret: &[u8], code: &str, now_secs: i64, last_step: i64) -> Option<i64> {
     let code: String = code.chars().filter(|c| !c.is_whitespace()).collect();
     if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
         return None;
@@ -912,7 +951,7 @@ fn check_totp(secret: &[u8], code: &str, now_secs: i64, last_step: i64) -> Optio
 }
 
 /// RFC 4648 base32 without padding (authenticator apps take it as is).
-fn base32(data: &[u8]) -> String {
+pub(crate) fn base32(data: &[u8]) -> String {
     const ALPHABET: &[u8; 32] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
     let mut out = String::new();
     let (mut buffer, mut bits) = (0u32, 0u32);
@@ -930,7 +969,7 @@ fn base32(data: &[u8]) -> String {
     out
 }
 
-fn percent(s: &str) -> String {
+pub(crate) fn percent(s: &str) -> String {
     url::form_urlencoded::byte_serialize(s.as_bytes())
         .collect::<String>()
         .replace('+', "%20")
@@ -1035,7 +1074,7 @@ struct CodeInput {
 
 /// Checks a code against the stored secret and, if it matches, records its step.
 /// `confirmed` picks the enrolled secret or the one being set up.
-async fn use_code(
+pub(crate) async fn use_code(
     tx: &mut PgConnection,
     state: &AppState,
     account: Uuid,
@@ -1108,6 +1147,7 @@ async fn totp_confirm(
         json!({ "method": "totp" }),
     )
     .await?;
+    end_recovery(&mut tx, account.session_id).await?;
     tx.commit().await.map_err(db_error)?;
     Ok(StatusCode::NO_CONTENT)
 }
@@ -1120,6 +1160,7 @@ async fn verify_totp(
     Json(input): Json<CodeInput>,
 ) -> Result<StatusCode, AdminError> {
     session::require_same_origin(&headers, &state.config.public_origin())?;
+    refuse_recovery(&account)?;
     let mut tx = begin_attempt(&state, account.account_id).await?;
     if !use_code(&mut tx, &state, account.account_id, &input.code, true).await? {
         let err = bad("That code didn't match. Try the next one.");

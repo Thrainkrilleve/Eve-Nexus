@@ -301,6 +301,8 @@ async fn start_with_disclosure(
     jar: PrivateCookieJar,
     Form(form): Form<StartForm>,
 ) -> Result<(PrivateCookieJar, Redirect), ApiError> {
+    // The local admin account has no characters, so on EVE paths it counts as signed out.
+    let current_user = current_user.filter(|a| !a.local);
     session::require_same_origin(&headers, &state.config.public_origin())?;
     if form.policy_version != state.config.consent_policy_version {
         return Err((
@@ -588,6 +590,7 @@ async fn handle_callback(
     session_jar: CookieJar,
     Query(query): Query<CallbackQuery>,
 ) -> Result<(PrivateCookieJar, CookieJar, Redirect), ApiError> {
+    let current_user = current_user.filter(|a| !a.local);
     if let Some(err) = query.error {
         tracing::info!(error = %err, "EVE SSO returned an error (pilot cancelled or SSO failed)");
         let cancelled = if pkce_jar.get(crate::oidc::RESUME_COOKIE).is_some() {

@@ -242,7 +242,7 @@ What comes after the OIDC provider, in this order:
 | Cut-down OIDC provider and client registry | Done; tested end to end with an outside app |
 | Bearer REST API for outside apps (versioned; uses the OIDC access token) | v1 built: `/ext/v1/me`, `/me/groups`, `/me/characters` ([design](design/read-api.md)). Data about other pilots comes later |
 | Admin MFA, part 1: passkeys, security keys and authenticator apps on EVE accounts; step-up before dangerous admin actions; a switch to require it for admins ([design](design/admin-mfa.md)) | Done |
-| Admin MFA, part 2: a local install account with a password and recovery codes, for when EVE sign-in is down | Planned |
+| Admin MFA, part 2: a local install account with a password, authenticator app and recovery codes, for when EVE sign-in is down ([Operations](wiki/Operations.md#local-admin-account)) | Done |
 | Emergency revoke (**Admin → Emergency**): revoke every ESI grant at CCP, end every session and OIDC token, optional maintenance mode | Done |
 | Opt-in telemetry: a daily anonymous report (version and error counts), off by default ([what's sent](wiki/Telemetry.md)) | Done |
 | Setup wizard | Last in the build order above |

@@ -368,7 +368,7 @@ pub async fn send_new_users(state: &AppState, config: &mut Config) -> Result<Val
                      WHERE c.account_id = a.id ORDER BY c.is_main DESC LIMIT 1),
                     (SELECT COUNT(*) FROM characters c WHERE c.account_id = a.id)
              FROM accounts a LEFT JOIN states s ON s.id = a.state_id
-             WHERE a.created_at > $1 ORDER BY a.created_at",
+             WHERE a.created_at > $1 AND a.kind = 'eve' ORDER BY a.created_at",
     )
     .bind(baseline)
     .fetch_all(&state.db)

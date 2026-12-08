@@ -161,6 +161,8 @@ async fn start_link(
 ) -> Result<(PrivateCookieJar, Redirect), AdminError> {
     session::require_same_origin(&headers, &state.config.public_origin())?;
     let cfg = config(&state)?;
+    // The local admin account can't hold a Discord link.
+    let account = account.filter(|a| !a.local);
     let Some(account) = account else {
         return Ok((jar, Redirect::to("/")));
     };
@@ -226,6 +228,7 @@ async fn callback(
     jar: PrivateCookieJar,
     Query(q): Query<CallbackQuery>,
 ) -> Result<(PrivateCookieJar, Redirect), AdminError> {
+    let account = account.filter(|a| !a.local);
     let cfg = config(&state)?.clone();
     let saved: Option<LinkState> = jar
         .get(STATE_COOKIE)

@@ -198,7 +198,8 @@ async fn directory(
              FROM accounts a
              LEFT JOIN states s ON s.id = a.state_id
              LEFT JOIN characters m ON m.account_id = a.id AND m.is_main
-             WHERE ($1::text IS NULL OR EXISTS (
+             WHERE a.kind = 'eve'
+               AND ($1::text IS NULL OR EXISTS (
                         SELECT 1 FROM characters c
                         WHERE c.account_id = a.id AND c.character_name ILIKE $1))
                AND ($2::uuid IS NULL OR a.state_id = $2)
@@ -385,7 +386,7 @@ async fn detail(
          LEFT JOIN states s ON s.id = a.state_id
          LEFT JOIN states os ON os.id = a.state_override_id
          LEFT JOIN characters ob ON ob.account_id = a.state_override_by AND ob.is_main
-         WHERE a.id = $1",
+         WHERE a.id = $1 AND a.kind = 'eve'",
     )
     .bind(id)
     .fetch_optional(db)

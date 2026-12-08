@@ -17,6 +17,7 @@ import {
   registerPasskey,
 } from "../lib/webauthn";
 import { MFA_CHANGED, type MfaStatus } from "../components/StepUp";
+import { useMe } from "../lib/me";
 
 const card = "rounded-2xl border border-line bg-surface p-4 space-y-3";
 const input =
@@ -34,6 +35,8 @@ const when = (s: string | null) =>
     : "never";
 
 export function Security() {
+  const { state: meState } = useMe();
+  const me = meState.status === "ready" ? meState.me : null;
   const [status, setStatus] = useState<MfaStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const reload = useCallback(() => {
@@ -57,13 +60,18 @@ export function Security() {
       <header>
         <h1 className="text-xl font-bold text-slate-100">Security</h1>
         <p className="mt-1 text-sm text-slate-400">
-          A second factor on top of your EVE sign-in. Sovrel asks for it again
+          {me?.local ? "A second factor for the local admin account." : "A second factor on top of your EVE sign-in."} Sovrel asks for it again
           before changes that could hurt the whole install, like granting
           superadmin, the tunnel or revoking every ESI grant, and it stays
           confirmed for 5 minutes.
         </p>
       </header>
-      {none && status.is_superadmin && (
+      {me?.recovery && (
+        <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
+          You signed in with a recovery code. Add a passkey or a new authenticator app before anything else.
+        </p>
+      )}
+      {none && status.is_superadmin && !me?.local && (
         <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200">
           {status.required
             ? "Admin actions are refused until you add a passkey or security key."
@@ -81,7 +89,8 @@ export function Security() {
       )}
       <Passkeys status={status} reload={reload} />
       <Authenticator status={status} reload={reload} />
-      {status.is_superadmin && <Required status={status} reload={reload} />}
+      {status.is_superadmin && !me?.local && <Required status={status} reload={reload} />}
+      {me?.local && <RecoveryCodes />}
     </div>
   );
 }
@@ -375,6 +384,45 @@ function Required({
         Required
       </label>
       {a.view}
+    </section>
+  );
+}
+
+/** The local admin account's ten single-use codes. New codes replace every old one. */
+function RecoveryCodes() {
+  const { busy, run, view } = useAction();
+  const [codes, setCodes] = useState<string[] | null>(null);
+  return (
+    <section className={card}>
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+        <KeyRound className="h-4 w-4" /> Recovery codes
+      </h2>
+      <p className="text-xs text-slate-400">
+        Each code signs the local admin account in once, in place of an authenticator code. Making new codes
+        cancels every old one. Store them offline, away from the password.
+      </p>
+      {codes && (
+        <ul className="font-mono-tabular grid grid-cols-1 gap-1 rounded-lg border border-line bg-canvas p-3 text-sm text-slate-100 sm:grid-cols-2">
+          {codes.map((c) => (
+            <li key={c}>{c}</li>
+          ))}
+        </ul>
+      )}
+      {view}
+      <button
+        type="button"
+        className={button}
+        disabled={busy}
+        onClick={() =>
+          void run(async () => {
+            const next = await apiSend<string[]>("POST", "/api/v1/local-admin/recovery-codes");
+            setCodes(next ?? []);
+            return "New codes made. They are shown once: write them down now.";
+          })
+        }
+      >
+        <Plus className="h-3.5 w-3.5" /> Make new codes
+      </button>
     </section>
   );
 }
