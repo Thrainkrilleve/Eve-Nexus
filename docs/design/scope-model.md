@@ -3,7 +3,7 @@
 
 # Scope model: ask for each category when it's needed
 
-Status: **draft**, for review. Build order step 2 ([roadmap](../ROADMAP.md)).
+Status: **agreed**, ready to build. Build order step 2 ([roadmap](../ROADMAP.md)).
 
 ## Why
 
@@ -72,8 +72,7 @@ Today switching a category off deletes that category's stored data at once
 - When a category is switched off and the character has an HR application, the stored rows
   are **frozen** instead of deleted: kept, no longer refreshed, shown only to leaders who can
   see that pilot, labelled "captured on <date>, switched off since <date>".
-- Frozen data is deleted when the application's retention ends (the same retention as
-  background-check reports), or when the account or character is deleted.
+- Frozen data is deleted when the background-check report retention ends, or when the account or character is deleted.
 - Without an HR application, switching off deletes at once, as today.
 - **This needs an HR application record.** Sovrel has the `hr=1` sign-in but no application
   table yet (the HR queue is Phase 3). The snapshot is built with a minimal record: who applied,
@@ -100,8 +99,11 @@ Today switching a category off deletes that category's stored data at once
 Each slice is its own PR. 1 and 2 need no database change beyond `scope_answers`; 3 adds the
 application table and a `frozen_at` marker on the stored rows.
 
-## Open questions
+## Settled details (2026-12-08)
 
-- Reminder: how often, once a day per pilot, or always visible until answered?
-- Should a decline expire (ask again after N days), or stand until the pilot changes it?
-- HR snapshot retention: same days as background-check reports, or its own setting?
+- **Reminder:** always visible on Home and Characters while a *Requested* category has no
+  answer. It goes when the pilot grants or declines; there are no timers or pop-ups.
+- **Decline:** stands until the pilot changes it. The reminder stops for good; the section
+  card stays, so the pilot can still grant later. Leaders see "declined" and the date.
+- **HR snapshot retention:** the same retention as background-check reports, so the privacy
+  policy has one number to explain.
