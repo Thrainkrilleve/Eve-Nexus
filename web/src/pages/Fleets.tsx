@@ -91,6 +91,7 @@ interface Created {
 }
 
 const LINK_CHOICES = [15, 30, 60, 120, 240];
+const PERIODS = [30, 90, 365];
 const SOURCE: Record<Pap["source"], string> = {
   esi: "EVE fleet",
   link: "PAP link",
@@ -1004,7 +1005,11 @@ function Stats({ units }: { units: Unit[] }) {
         <select
           className={input}
           value={unit}
-          onChange={(e) => setUnit(e.target.value)}
+          onChange={(e) => {
+            // Only a page from the list: its ID comes from the server, not the DOM.
+            const picked = units.find((u) => u.id === e.target.value);
+            if (picked) setUnit(picked.id);
+          }}
           aria-label="Page"
         >
           {units.map((u) => (
@@ -1016,10 +1021,13 @@ function Stats({ units }: { units: Unit[] }) {
         <select
           className={input}
           value={days}
-          onChange={(e) => setDays(Number(e.target.value))}
+          onChange={(e) => {
+            const d = PERIODS.find((p) => String(p) === e.target.value);
+            if (d) setDays(d);
+          }}
           aria-label="Period"
         >
-          {[30, 90, 365].map((d) => (
+          {PERIODS.map((d) => (
             <option key={d} value={d}>
               Last {d} days
             </option>
@@ -1027,7 +1035,7 @@ function Stats({ units }: { units: Unit[] }) {
         </select>
         <span className="flex-1" />
         <a
-          href={`/api/v1/fleets/units/${unit}/stats.csv?days=${days}`}
+          href={`/api/v1/fleets/units/${encodeURIComponent(unit)}/stats.csv?days=${days}`}
           className="inline-flex items-center gap-1.5 rounded-full border border-line px-3 py-1.5 text-xs text-slate-300 hover:text-slate-100"
           title="Download as a spreadsheet. Each export is recorded in the audit log."
         >
