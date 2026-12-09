@@ -23,7 +23,8 @@ who gets in and what each person can do, and the Discord roles follow along by t
   [docs/wiki](docs/wiki/Home.md)) walks you through installing and running it.
 - **What's done and what's coming:** the [roadmap](docs/ROADMAP.md).
 - **Speak another language?** Help translate Sovrel on
-  [Weblate](https://weblate.thrainkrill.space/engage/sovrel/), with machine suggestions to start from.
+  [Weblate](https://weblate.thrainkrill.space/engage/sovrel/), with machine suggestions to start
+  from. See [Translating Sovrel](docs/translating.md).
 - **Latest release:** [on GitHub](https://github.com/Thrainkrilleve/Sovrel/releases/latest), a
   signed container image for Docker.
 - **Questions and help:** the [Sovrel Discord](https://discord.gg/SpJGhxCha2).
