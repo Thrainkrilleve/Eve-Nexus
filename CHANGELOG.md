@@ -51,6 +51,13 @@
   and an optional `@here`, `@everyone` or role ping (picked from the Discord server's roles when
   the Discord bot is set up). Migrations 0035 and 0036 add the tables. See [Operations](docs/wiki/Operations.md#timer-board).
 
+- **Holding corporations.** A corporation's CEO, directors or leadership group add the
+  corporations it keeps outside the alliance on its Home page. Only that corporation's leaders
+  see them, alongside their own wallets, structures and members. Alliance and coalition pages
+  leave them out, and being in one gives no access. Timers from their structures go to the
+  corporation's board. Migration 0037 adds the column. See
+  [Operations](docs/wiki/Operations.md#holding-corporations).
+
 ### Fixed
 
 - The startup warning about requests without a client IP sharing one rate-limit bucket no

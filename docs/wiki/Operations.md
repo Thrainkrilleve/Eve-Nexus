@@ -530,6 +530,24 @@ but the chosen ping can mention anyone.
   `timers.webhook_settings`, `timers.webhook_removed`.
 - Control towers aren't read yet; add their timers by hand.
 
+### Holding corporations
+
+A corporation can keep holding corps outside the alliance for structures, assets or ISK. Its
+CEO, directors or leadership group add them on the corporation's **Home** page under **Holding
+corps**: find the corporation by name and pick it. No admin approval is needed; every change is
+in the audit log (`org.holding_added`, `org.holding_removed`).
+
+- Only that corporation's leaders (and the holding corp's own CEO and directors) see a holding
+  corp. Alliance and coalition leaders don't, and alliance pages, member counts and roll-ups
+  leave it out. Superadmins see everything.
+- Its page works like any corporation's: connect its wallet under **Corp Wallets** and its
+  structures under **Structures**. Timers from its structures go to the corporation's timer
+  board, never the alliance's.
+- Being in a holding corp gives no access: pilots belong where their main is. Alts in a holding
+  corp don't count as "outside the organisation" on the Members page.
+- A corporation in a member alliance, or one that already has a page, can't be a holding corp.
+  Removing a holding corp deletes its page and its wallet and structure connections.
+
 ### Home pages
 
 **Home Pages** shows each pilot their corporation, alliance and coalition as tabs. Each page has
