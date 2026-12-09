@@ -26,6 +26,10 @@ interface Character {
   token_status: string | null;
   restricted: string[];
   in_org: boolean;
+  /** Each Requested category's answer for this character. */
+  answers: Record<string, Answer>;
+  /** When the pilot declined a Requested category for this character. */
+  declined_at: Record<string, string>;
   birthday: string | null;
   corp_since: string | null;
   total_sp: number | null;
@@ -50,6 +54,8 @@ interface Member {
   total_sp: number;
   discord_linked: boolean;
   checks: Check[];
+  /** Each Requested category across the account's characters: granted only if all granted. */
+  answers: Record<string, Answer>;
   /** Background checks in brief (never on your own account). */
   report: { blacklisted: boolean; high: number; medium: number; background: number; top: string; built_at: string } | null;
 }
@@ -62,8 +68,25 @@ interface Corp {
   registered_characters: number;
   registered_mains: number;
 }
+type Answer = "granted" | "declined" | "no_answer" | "switched_off" | "no_token";
+const ANSWER_LABEL: Record<Answer, string> = {
+  granted: "Granted",
+  declined: "Declined",
+  no_answer: "No answer",
+  switched_off: "Switched off",
+  no_token: "No token",
+};
+const ANSWER_STYLE: Record<Answer, string> = {
+  granted: "text-emerald-300/80",
+  declined: "text-slate-400",
+  no_answer: "text-amber-300",
+  switched_off: "text-slate-400",
+  no_token: "text-red-300",
+};
 interface MembersPage {
   unit: UnitSummary;
+  /** Categories the organisation set to Requested: one column each. */
+  requested: { key: string; label: string }[];
   corporations: Corp[];
   members: Member[];
   truncated: boolean;
@@ -200,6 +223,7 @@ export function Members() {
       for (const k of m.checks) c[k.key] = (c[k.key] ?? 0) + 1;
       if (flagged(m)) c.flagged = (c.flagged ?? 0) + 1;
       if (m.report?.blacklisted) c.blacklisted = (c.blacklisted ?? 0) + 1;
+      for (const [k, a] of Object.entries(m.answers)) if (a === "no_answer") c[`noanswer:${k}`] = (c[`noanswer:${k}`] ?? 0) + 1;
     }
     return c;
   }, [page]);
@@ -212,6 +236,8 @@ export function Members() {
         if (!flagged(m)) return false;
       } else if (filter === "blacklisted") {
         if (!m.report?.blacklisted) return false;
+      } else if (filter.startsWith("noanswer:")) {
+        if (m.answers[filter.slice("noanswer:".length)] !== "no_answer") return false;
       } else if (filter !== "all" && filter !== "problems" && !m.checks.some((k) => k.key === filter)) return false;
       if (!matches(m, filters)) return false;
       return !q || m.characters.some((c) => c.character_name.toLowerCase().includes(q));
@@ -337,7 +363,7 @@ export function Members() {
               >
                 <SlidersHorizontal className="h-3.5 w-3.5" /> Filters{nFilters > 0 && ` (${nFilters})`}
               </button>
-              {["all", "problems", "flagged", "blacklisted", ...Object.keys(CHECK_LABELS)].map((k) =>
+              {["all", "problems", "flagged", "blacklisted", ...Object.keys(CHECK_LABELS), ...page.requested.map((r) => `noanswer:${r.key}`)].map((k) =>
                 k !== "all" && k !== "problems" && !counts[k] ? null : (
                   <button
                     key={k}
@@ -352,7 +378,9 @@ export function Members() {
                           ? "Report items"
                           : k === "blacklisted"
                             ? "Blacklisted"
-                            : CHECK_LABELS[k]}{" "}
+                            : k.startsWith("noanswer:")
+                              ? `No answer: ${page.requested.find((r) => `noanswer:${r.key}` === k)?.label ?? k}`
+                              : CHECK_LABELS[k]}{" "}
                     <span className="font-mono-tabular text-slate-500">{counts[k] ?? 0}</span>
                   </button>
                 ),
@@ -428,6 +456,11 @@ export function Members() {
                     <th className="py-2 pr-3" title="How long the main has been in its corporation">In corp</th>
                     <th className="py-2 pr-3 text-right">SP</th>
                     <th className="py-2 pr-3">Last login</th>
+                    {page.requested.map((r) => (
+                      <th key={r.key} className="py-2 pr-3" title={`Requested on Admin → Organisation. Granted only when every character shares it.`}>
+                        {r.label}
+                      </th>
+                    ))}
                     <th className="py-2">Checks</th>
                   </tr>
                 </thead>
@@ -464,6 +497,14 @@ export function Members() {
                           <td className="py-2 pr-3 text-xs text-slate-400">{age(m.main.corp_since)}</td>
                           <td className="py-2 pr-3 text-right font-mono-tabular text-xs text-slate-300">{sp(m.total_sp)}</td>
                           <td className="py-2 pr-3 text-xs text-slate-400">{m.online ? "Online" : ago(m.last_login)}</td>
+                          {page.requested.map((r) => {
+                            const a = m.answers[r.key] ?? "granted";
+                            return (
+                              <td key={r.key} className={`py-2 pr-3 text-xs ${ANSWER_STYLE[a]}`}>
+                                {ANSWER_LABEL[a]}
+                              </td>
+                            );
+                          })}
                           <td className="py-2">
                             <div className="flex flex-wrap gap-1">
                               {m.report && (m.report.blacklisted || flagged(m)) && (
@@ -498,7 +539,7 @@ export function Members() {
                         </tr>
                         {expanded && (
                           <tr>
-                            <td colSpan={8} className="bg-canvas/50 px-3 py-2">
+                            <td colSpan={8 + page.requested.length} className="bg-canvas/50 px-3 py-2">
                               <ul className="space-y-1 text-xs">
                                 {m.report?.top && (
                                   <li className="text-red-200">
@@ -543,6 +584,16 @@ export function Members() {
                                         {c.ship_type_id != null && shipName(c.ship_type_id)}
                                         {c.solar_system_id != null && ` · ${place(c.solar_system_id)}`}
                                       </td>
+                                      <td className="py-1 pr-3 text-slate-500">
+                                        {page.requested
+                                          .filter((r) => c.answers[r.key] && c.answers[r.key] !== "granted")
+                                          .map((r) => {
+                                            const a = c.answers[r.key];
+                                            const at = c.declined_at[r.key];
+                                            return `${r.label}: ${ANSWER_LABEL[a].toLowerCase()}${a === "declined" && at ? ` ${new Date(at).toLocaleDateString()}` : ""}`;
+                                          })
+                                          .join(" · ")}
+                                      </td>
                                       <td className="py-1 text-slate-500">{c.restricted.length > 0 && `Off: ${c.restricted.join(", ")}`}</td>
                                     </tr>
                                   ))}
@@ -559,7 +610,7 @@ export function Members() {
                   })}
                   {shown.length === 0 && (
                     <tr>
-                      <td colSpan={8} className="py-6 text-center text-xs text-slate-500">
+                      <td colSpan={8 + page.requested.length} className="py-6 text-center text-xs text-slate-500">
                         No pilots match.
                       </td>
                     </tr>

@@ -234,6 +234,8 @@ struct CharacterInfo {
     ccp_scopes: Vec<String>,
     /// Scope categories the pilot switched off for this character.
     restricted_categories: Vec<String>,
+    /// Categories the pilot declined to share for this character ("Not now").
+    declined_categories: Vec<String>,
 }
 
 pub async fn me(
@@ -263,7 +265,10 @@ pub async fn me(
                 END AS missing_scopes,
                 COALESCE(t.ccp_scopes, '{}') AS ccp_scopes,
                 ARRAY(SELECT r.category FROM scope_restrictions r
-                      WHERE r.character_id = c.character_id ORDER BY r.category) AS restricted_categories
+                      WHERE r.character_id = c.character_id ORDER BY r.category) AS restricted_categories,
+                ARRAY(SELECT a.category FROM scope_answers a
+                      WHERE a.character_id = c.character_id AND a.answer = 'declined'
+                      ORDER BY a.category) AS declined_categories
          FROM characters c
          LEFT JOIN esi_tokens t ON t.character_id = c.character_id
          WHERE c.account_id = $1

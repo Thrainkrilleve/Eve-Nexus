@@ -16,8 +16,8 @@ Working roadmap for the repository.
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
 - **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
-  next are reminders for Requested categories with the Members & Compliance column, then the HR
-  snapshot.
+  slice 2 (reminders for Requested categories, the Members & Compliance column) is built; the
+  HR snapshot is next.
 - **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
   [timer board](design/timers.md) and [fleets and PAPs](design/fleets.md) are built;
   doctrines are next.
