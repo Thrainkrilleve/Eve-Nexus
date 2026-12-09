@@ -51,6 +51,10 @@ interface ConnectedApp {
   name: string;
   scopes: string[];
   granted_at: string;
+  esi_categories: string[];
+  loans_30d: number;
+  last_lent_at: string | null;
+  borrowed_characters: string[];
 }
 
 /** Connected Services: Discord, and apps the pilot has allowed to sign in with Sovrel. */
@@ -227,6 +231,14 @@ export function Services() {
                 <div>
                   <div className="font-semibold text-slate-100">{app.name}</div>
                   <div className="text-xs text-slate-500">{app.scopes.join(", ")} · since {new Date(app.granted_at).toLocaleDateString()}</div>
+                  {app.esi_categories.length > 0 && (
+                    <div className="mt-1 text-xs text-slate-400">
+                      May borrow EVE access for: {app.esi_categories.map((c) => c.replace(/_/g, " ")).join(", ")}.{" "}
+                      {app.loans_30d === 0
+                        ? "Nothing borrowed in the last 30 days."
+                        : `Borrowed ${app.loans_30d} time${app.loans_30d === 1 ? "" : "s"} in 30 days, for ${app.borrowed_characters.join(", ")}${app.last_lent_at ? `; last ${ago(app.last_lent_at)}` : ""}.`}
+                    </div>
+                  )}
                 </div>
                 <button
                   disabled={busy}

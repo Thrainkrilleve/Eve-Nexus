@@ -661,6 +661,18 @@ application. You need `admin.oidc.manage` (superadmins have it). Open **Admin â†
    unless you tick **Keep current sign-ins**.
 6. Pilots see a consent screen the first time, and again if the app asks for more. They can
    revoke an app on **Connected Services**.
+7. Optional, confidential clients only: tick **ESI token loan** categories. The app can then
+   borrow short-lived EVE access for pilots' characters (`POST /ext/v1/esi-token` with its
+   client id and secret), limited to those categories, to what each pilot agreed to on the
+   consent screen, and to what each character shares. Pilots see which apps borrowed what on
+   **Connected Services**. See the [ESI token loan](../design/esi-token-loan.md) design note.
+
+**Example, Wormies** (the wormhole mapper, at `https://map.example.com`): a confidential
+client with redirect `https://map.example.com/auth/allianceauth/callback`, scopes
+`openid profile groups characters offline_access`, refresh tokens on, the groups that may use
+the mapper, and the **Location** loan category. Wormies reads `character_id`,
+`character_name`, `characters`, `groups` and `state` from userinfo; set its permission claim to
+`app_access`.
 
 **Example, a generic OIDC client** (wiki at `https://wiki.example.com`):
 
