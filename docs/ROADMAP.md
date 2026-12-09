@@ -19,8 +19,8 @@ Working roadmap for the repository.
   slice 2 (reminders for Requested categories, the Members & Compliance column) is built; the
   HR snapshot is next.
 - **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
-  [timer board](design/timers.md) and [fleets and PAPs](design/fleets.md) are built;
-  doctrines are next.
+  [timer board](design/timers.md), [fleets and PAPs](design/fleets.md) and
+  [doctrines](design/doctrines.md) are built; SRP is next.
 
 ## Releases and project health
 
@@ -215,7 +215,8 @@ What comes after the OIDC provider, in this order:
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
    See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
    ([design](design/structures.md)), then the timer board on its timers
-   ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)).
+   ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)), and doctrines
+   ([design](design/doctrines.md)).
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -242,6 +243,8 @@ What comes after the OIDC provider, in this order:
   - push doctrine fits into each pilot's own in-game fittings, with their consent (a new
     category);
   - show who can fly each fit, from the skills Sovrel already reads.
+  Built ([design](design/doctrines.md)): EFT paste or saved fittings, a new **Fittings**
+  category, readiness per character, and "who can fly it" for leaders.
 - **Buyback.** A pilot pastes items and gets a quote priced from market data (Jita by
   default), then makes the item exchange contract in game (ESI can't create contracts).
   Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
@@ -281,7 +284,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Operations | Timer Board: per-page reach, timers from structures and notifications, Discord posts with reminder steps and pings ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAPs: EVE fleet tracking, PAP links, statistics ([design](design/fleets.md)) | `/ops/fleets` | done (Phase 4) |
-| Operations | Doctrines & Fittings | `/ops/doctrines` | 4 |
+| Operations | Doctrines & Fittings: EFT or in-game import, save to game, who can fly ([design](design/doctrines.md)) | `/ops/doctrines` | done (Phase 4) |
 | Management | HR Recruitment Queue | `/hr/queue` | 3 |
 | Management | Members & Compliance (was ESI Compliance Monitor) | `/leadership/members` | done (coalition step 5) |
 | Management | SRP Payout Queue | `/manage/srp` | 4 |

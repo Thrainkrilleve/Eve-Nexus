@@ -190,6 +190,15 @@ pub const CATEGORIES: &[Category] = &[
         required: false,
         scopes: &[crate::fleets::FLEET_SCOPE],
     },
+    Category {
+        key: "fittings",
+        label: "Fittings",
+        description: "Your saved ship fittings in game: read them to add one to a doctrine, and save doctrine fits to them.",
+        who: "Sovrel only, and only when you ask: it reads a fitting you pick, or saves a fit you choose",
+        sensitive: false,
+        required: false,
+        scopes: &[crate::doctrines::READ_SCOPE, crate::doctrines::WRITE_SCOPE],
+    },
 ];
 
 pub fn category(key: &str) -> Option<&'static Category> {

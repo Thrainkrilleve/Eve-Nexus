@@ -69,7 +69,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // "org.lead": leaders see the corporations they lead; the server checks every request.
       { label: "nav.structures", to: "/ops/structures", icon: Building2, permission: "org.lead", live: true },
       { label: "nav.fleets", to: "/ops/fleets", icon: Swords, live: true },
-      { label: "nav.doctrines", to: "/ops/doctrines", icon: ListChecks },
+      { label: "nav.doctrines", to: "/ops/doctrines", icon: ListChecks, live: true },
     ],
   },
   {

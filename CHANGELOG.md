@@ -7,6 +7,12 @@
 
 ### New
 
+- **Doctrines and fittings.** Operations → Doctrines. Pilots with `ops.doctrines.manage` and
+  leaders post doctrines for a page and add fits from an EFT paste or their saved fittings in
+  game. Pilots copy a fit, save it to their own fittings in game, and see which of their
+  characters can fly it and what skills are missing; leaders see who can fly it. Add
+  `esi-fittings.read_fittings.v1` and `esi-fittings.write_fittings.v1` to your EVE
+  application. See [Operations → Doctrines and fittings](docs/wiki/Operations.md#doctrines-and-fittings).
 - **Fleets and PAPs.** Operations → Fleets & PAPs. FCs (`ops.fleets.manage`) and leaders
   create a fleet for a page; members see it. PAPs come from the FC's EVE fleet (tracked every 5
   minutes, the FC shares the new **Fleet command** category and is fleet boss) or from a PAP
