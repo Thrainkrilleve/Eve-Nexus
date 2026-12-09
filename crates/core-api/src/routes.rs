@@ -556,6 +556,36 @@ pub const GUARDED: &[GuardedRoute] = &[
         handler: "save_to_game",
         guard: "fit_unit(",
     },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp",
+        handler: "create",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/queue",
+        handler: "queue",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/queue.csv",
+        handler: "queue_csv",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/paid",
+        handler: "mark_paid",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/{id}/decision",
+        handler: "decide",
+        guard: "request_for(",
+    },
 ];
 
 /// Routes that live next to the guarded ones and do not return another pilot's data.
@@ -580,6 +610,16 @@ pub const EXEMPT: &[ExemptRoute] = &[
         path: "/doctrines/my-fittings",
         reason: "the caller's own characters' saved fittings",
     },
+    ExemptRoute {
+        file: "srp.rs",
+        path: "/srp/mine",
+        reason: "the caller's own claims and losses",
+    },
+    ExemptRoute {
+        file: "srp.rs",
+        path: "/srp/{id}",
+        reason: "withdraws the caller's own pending claim",
+    },
 ];
 
 #[cfg(test)]
@@ -598,6 +638,7 @@ mod tests {
         "structures.rs",
         "fleets.rs",
         "doctrines.rs",
+        "srp.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -613,6 +654,7 @@ mod tests {
             "structures.rs" => include_str!("structures.rs"),
             "fleets.rs" => include_str!("fleets.rs"),
             "doctrines.rs" => include_str!("doctrines.rs"),
+            "srp.rs" => include_str!("srp.rs"),
             other => panic!("no source for {other}"),
         }
     }

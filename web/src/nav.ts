@@ -33,7 +33,7 @@ export interface NavItem {
   label: MessageKey;
   to: string;
   icon: LucideIcon;
-  /** RBAC permission required to see and open the page (superadmins bypass). */
+  /** RBAC permission required to see and open the page (superadmins bypass); "a|b" means either. */
   permission?: string;
   /**
    * True once the page is backed by a real API. Planned modules stay out of the sidebar,
@@ -59,7 +59,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.services", to: "/services", icon: Link2, live: true },
       { label: "nav.groups", to: "/groups", icon: UsersRound, live: true },
       { label: "nav.security", to: "/security", icon: Fingerprint, live: true },
-      { label: "nav.srp", to: "/srp", icon: LifeBuoy },
+      { label: "nav.srp", to: "/srp", icon: LifeBuoy, live: true },
     ],
   },
   {
@@ -79,7 +79,7 @@ export const NAV_SECTIONS: NavSection[] = [
       // "org.lead" is added to /me for anyone who leads a page; the server checks every request.
       { label: "nav.members", to: "/leadership/members", icon: ShieldCheck, permission: "org.lead", live: true },
       { label: "nav.wallets", to: "/leadership/wallets", icon: Landmark, permission: "org.lead", live: true },
-      { label: "nav.srpPayouts", to: "/manage/srp", icon: Wallet, permission: "ops.srp.approve" },
+      { label: "nav.srpPayouts", to: "/manage/srp", icon: Wallet, permission: "org.lead|ops.srp.approve", live: true },
     ],
   },
   {
