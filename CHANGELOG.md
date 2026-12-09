@@ -7,6 +7,11 @@
 
 ### New
 
+- **Ship replacement (SRP).** **My SRP** lists your characters' losses from the last 30
+  days to claim, or takes a pasted killmail link, tied to a fleet or to the corporation or
+  alliance that should pay. **SRP Payouts** lets leaders and `ops.srp.approve` holders approve
+  with an amount or reject with a reason, mark claims paid in batches, and export the payment
+  list. See [Operations → Ship replacement](docs/wiki/Operations.md#ship-replacement-srp).
 - **Doctrines and fittings.** Operations → Doctrines. Pilots with `ops.doctrines.manage` and
   leaders post doctrines for a page and add fits from an EFT paste or their saved fittings in
   game. Pilots copy a fit, save it to their own fittings in game, and see which of their

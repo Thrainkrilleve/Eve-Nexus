@@ -94,5 +94,5 @@ export function localAllowed(path: string): boolean {
 export function hasPermission(me: Me | null, code?: string): boolean {
   if (!code) return true;
   if (!me) return false;
-  return me.is_superadmin || me.permissions.includes(code);
+  return me.is_superadmin || code.split("|").some((c) => me.permissions.includes(c));
 }

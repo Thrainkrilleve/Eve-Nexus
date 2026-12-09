@@ -623,6 +623,15 @@ async fn collect(
     })
 }
 
+/// Reads one killmail by ID and hash (public) and stores it, for SRP claims pasted as a link.
+pub(crate) async fn fetch_killmail(state: &AppState, id: i64, hash: &str) -> Result<(), EsiError> {
+    let km: KillmailDetail = esi_get(state, &format!("/killmails/{id}/{hash}"), None).await?;
+    if km.killmail_id != id {
+        return Err(EsiError::ApiStatus(404, String::new()));
+    }
+    Ok(details::store_killmail(&state.db, &km).await?)
+}
+
 /// Reads killmails this character is on that Sovrel hasn't read yet (public, never change).
 /// A few per run, so a pilot with a long history doesn't use up the ESI budget at once.
 async fn read_killmails(state: &AppState, id: i64) -> Result<(), EsiError> {

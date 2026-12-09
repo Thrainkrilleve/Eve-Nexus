@@ -18,6 +18,7 @@ import { Wallets } from "./pages/Wallets";
 import { Structures } from "./pages/Structures";
 import { Timers } from "./pages/Timers";
 import { Doctrines } from "./pages/Doctrines";
+import { MySrp, SrpQueue } from "./pages/Srp";
 import { Fleets, PapClaim } from "./pages/Fleets";
 import { UserDetail, Users } from "./pages/Users";
 import { AuditLog } from "./pages/AuditLog";
@@ -58,7 +59,7 @@ function Guarded({ item, children }: { item: NavItem; children: React.ReactNode 
       <div className="rounded-xl border border-red-500/30 bg-surface p-6">
         <h1 className="text-lg font-bold text-slate-100">{t("error.denied.title")}</h1>
         <p className="mt-1 text-xs text-slate-400">
-          {item.permission === "org.lead"
+          {item.permission?.split("|").includes("org.lead")
             ? t("error.denied.leaders")
             : item.permission === "superadmin"
               ? t("error.denied.superadmin")
@@ -83,6 +84,8 @@ const PAGES: Record<string, React.ReactNode> = {
   "/ops/timers": <Timers />,
   "/ops/fleets": <Fleets />,
   "/ops/doctrines": <Doctrines />,
+  "/srp": <MySrp />,
+  "/manage/srp": <SrpQueue />,
   "/ops/structures": <Structures />,
   "/admin/org": <Organisation />,
   "/admin/users": <Users />,
