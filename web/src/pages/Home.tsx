@@ -19,6 +19,7 @@ import { Markdown } from "../lib/markdown";
 import { OrgLogo } from "../components/OrgLogo";
 import { ListSearch, Pager, usePaged } from "../components/Pager";
 import { hasPermission, useMe } from "../lib/me";
+import { ShareReminder } from "../components/ShareReminder";
 
 /** Mirrors crates/core-api/src/org.rs and home.rs. */
 interface UnitSummary {
@@ -735,6 +736,7 @@ export function Home() {
 
   return (
     <div className="mx-auto max-w-6xl space-y-5">
+      <ShareReminder />
       <div className="flex flex-wrap items-center gap-2">
         {org.chain.map((u) => (
           <button

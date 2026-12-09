@@ -3,7 +3,8 @@
 
 # Scope model: ask for each category when it's needed
 
-Status: **agreed**, ready to build. Build order step 2 ([roadmap](../ROADMAP.md)).
+Status: **agreed**. Slices 1 and 2 built; slice 3 (HR snapshot) next. Build order step 2
+([roadmap](../ROADMAP.md)).
 
 ## Why
 

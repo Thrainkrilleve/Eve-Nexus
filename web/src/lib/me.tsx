@@ -39,6 +39,8 @@ export interface CharacterInfo {
   ccp_scopes: string[];
   /** Scope categories switched off for this character. */
   restricted_categories: string[];
+  /** Categories the pilot declined ("Not now") for this character. */
+  declined_categories: string[];
 }
 
 export type MeState =

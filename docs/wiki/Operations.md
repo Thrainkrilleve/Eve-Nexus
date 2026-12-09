@@ -220,9 +220,19 @@ come from the proxy's address and they share one allowance.
   time, IP in `scope_consents`). An HR application asks for every category at once.
 - **Levels.** On Admin → Organisation → **What Sovrel asks pilots for**, each category is
   **Off** (never asked for, sections hidden), **Optional** (the default: pilots can share it) or
-  **Requested** (reminders come in a later release). **Set every category to** Off, Optional or
+  **Requested** (pilots are also reminded). **Set every category to** Off, Optional or
   Requested changes them all at once (save to apply). Scopes are not set per State. A pilot can
   answer **Not now** on a section; leaders see "chose not to share".
+- **Reminders for Requested categories.** Home and Characters show a card listing, per
+  character, each Requested category it hasn't shared, with **Share** (one EVE sign-in for all
+  of them) and **Not now**. A character with a lost token isn't listed; it needs a sign-in
+  first. The card goes once every category is shared or declined. Nothing is taken away from a
+  pilot who declines: there is no Required level.
+- **What leaders see.** Members & Compliance has a column per Requested category: *Granted*
+  (every character shares it), *No answer*, *Declined*, *Switched off* or *No token*, showing
+  the one that most needs attention. Opening a pilot lists each character's answer, with the
+  date of a decline. A **No answer** filter per category finds who hasn't answered, and the CSV
+  export has the same columns.
 - **A later sign-in keeps what was shared.** If a character's stored token still works and
   carries more than the new sign-in, Sovrel keeps it (it checks with EVE first).
 - **Restricting afterwards.** On **Characters**, each character has a switch per category
