@@ -30,16 +30,17 @@ export interface DisclosureInfo {
   report_retention_days: number;
 }
 
-/** `category`: a grant's categories, comma-separated (`skills,wallet`). */
-export function useDisclosure(hrApply = false, category?: string) {
+/** `category`: a grant's categories, comma-separated (`skills,wallet`). `skip`: the caller already has it. */
+export function useDisclosure(hrApply = false, category?: string, skip = false) {
   const [info, setInfo] = useState<DisclosureInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
+    if (skip) return;
     const query = hrApply ? "?flow=hr" : category ? `?category=${encodeURIComponent(category)}` : "";
     apiGet<DisclosureInfo>(`/api/v1/sign-in/disclosure${query}`)
       .then(setInfo)
       .catch((e) => setError(errorMessage(e)));
-  }, [hrApply, category]);
+  }, [hrApply, category, skip]);
   return { info, error };
 }
 

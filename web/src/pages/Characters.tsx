@@ -8,6 +8,7 @@ import { useMe, type CharacterInfo } from "../lib/me";
 import { evePortrait } from "../lib/eveImages";
 import { apiSend, errorMessage } from "../lib/api";
 import { Disclosure, useDisclosure, type GrantTarget, type ScopeCategory } from "../components/Disclosure";
+import { ShareReminder } from "../components/ShareReminder";
 
 /** Mirrors `Switched` in crates/core-api/src/scopes.rs. */
 interface Switched {
@@ -87,6 +88,8 @@ export function Characters() {
           </button>
         </p>
       )}
+
+      <ShareReminder info={info} />
 
       <div className="rounded-xl border border-line bg-surface p-4">
         <table className="w-full text-left text-sm">

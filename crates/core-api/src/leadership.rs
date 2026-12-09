@@ -7,7 +7,9 @@
 //! - `GET /api/v1/leadership/units/{id}/members`: every account whose main sits in the unit or
 //!   below it, with all its characters and a list of checks (lost tokens, missing scopes,
 //!   switched-off categories, alts outside the organisation, no member State, inactivity, not on
-//!   Discord), plus per corporation how many of its in-game members are registered.
+//!   Discord), plus per corporation how many of its in-game members are registered. For each
+//!   category the organisation has set to *Requested*, every character's answer: granted,
+//!   declined (with the date), no answer, switched off or no token.
 //! - `GET /api/v1/leadership/units/{id}/members.csv`: the same as a spreadsheet. Exports leave
 //!   Sovrel, so each one is written to the audit log.
 //!
@@ -31,7 +33,7 @@ use axum::{
 use chrono::{DateTime, Duration, Utc};
 use serde::Serialize;
 use serde_json::json;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use uuid::Uuid;
 
 /// Added to `/me` permissions for accounts that lead at least one unit, so the web app can show
@@ -87,6 +89,7 @@ struct CharRow {
     alliance_id: Option<i64>,
     token_status: Option<String>,
     restricted: Vec<String>,
+    granted_scopes: Vec<String>,
     in_org: bool,
     last_login: Option<DateTime<Utc>>,
     online: Option<bool>,
@@ -119,6 +122,10 @@ struct CharacterView {
     token_status: Option<String>,
     restricted: Vec<String>,
     in_org: bool,
+    /// Each Requested category's answer for this character (see [`answer`]).
+    answers: BTreeMap<&'static str, &'static str>,
+    /// When the pilot declined a category for this character.
+    declined_at: BTreeMap<String, DateTime<Utc>>,
     /// For the Members filters. `None` when the character doesn't share that data.
     birthday: Option<DateTime<Utc>>,
     /// When the character joined its current corporation (from its public history).
@@ -150,6 +157,8 @@ struct MemberView {
     total_sp: i64,
     discord_linked: bool,
     checks: Vec<Check>,
+    /// Each Requested category across the account's characters (see [`account_answer`]).
+    answers: BTreeMap<&'static str, &'static str>,
     /// The background checks' report in brief. Not shown on the viewer's own account.
     report: Option<ReportFlags>,
 }
@@ -168,6 +177,8 @@ struct ReportFlags {
 #[derive(Serialize)]
 struct MembersPage {
     unit: UnitRow,
+    /// Categories the organisation has set to Requested, in catalogue order: one column each.
+    requested: Vec<RequestedCategory>,
     corporations: Vec<CorpRow>,
     members: Vec<MemberView>,
     truncated: bool,
@@ -175,6 +186,56 @@ struct MembersPage {
     names: HashMap<i64, String>,
     /// Ship type names for the ship filter.
     types: HashMap<i32, crate::account::TypeView>,
+}
+
+#[derive(Serialize)]
+struct RequestedCategory {
+    key: &'static str,
+    label: &'static str,
+}
+
+/// A character's answer to a Requested category: `granted`, `declined`, `no_answer`,
+/// `switched_off` (the pilot switched it off after granting) or `no_token`.
+fn answer(
+    cat: &crate::scopes::Category,
+    token_status: Option<&str>,
+    granted_scopes: &[String],
+    restricted: &[String],
+    declined: bool,
+) -> &'static str {
+    if restricted.iter().any(|r| r == cat.key) {
+        "switched_off"
+    } else if !matches!(token_status, Some("valid" | "missing_scopes")) {
+        "no_token"
+    } else if cat
+        .scopes
+        .iter()
+        .all(|s| granted_scopes.iter().any(|g| g == s))
+    {
+        "granted"
+    } else if declined {
+        "declined"
+    } else {
+        "no_answer"
+    }
+}
+
+/// One answer for an account: `granted` only if every character granted; otherwise the
+/// answer that most needs a leader's attention, in the order no answer, declined, switched
+/// off, no token.
+fn account_answer<'a>(answers: impl IntoIterator<Item = &'a str>) -> &'static str {
+    const ORDER: [&str; 5] = [
+        "no_answer",
+        "declined",
+        "switched_off",
+        "no_token",
+        "granted",
+    ];
+    let seen: BTreeSet<&str> = answers.into_iter().collect();
+    ORDER
+        .into_iter()
+        .find(|a| seen.contains(a))
+        .unwrap_or("granted")
 }
 
 /// Checks for one account. Pure, so it is unit-tested.
@@ -346,6 +407,7 @@ async fn load(
                 c.alliance_id, t.status::text AS token_status,
                 ARRAY(SELECT r.category FROM scope_restrictions r
                       WHERE r.character_id = c.character_id ORDER BY r.category) AS restricted,
+                COALESCE(t.granted_scopes, '{}') AS granted_scopes,
                 (org_base_unit(c.corporation_id, c.alliance_id) IS NOT NULL
                  -- Alts parked in a holding corp aren't outside the organisation.
                  OR EXISTS (SELECT 1 FROM org_units h
@@ -401,6 +463,32 @@ async fn load(
         })
         .collect();
 
+    // Requested categories and the declines behind them.
+    let choice = crate::scopes::scope_choice(db).await.map_err(db_error)?;
+    let requested: Vec<&'static crate::scopes::Category> = crate::scopes::CATEGORIES
+        .iter()
+        .filter(|c| {
+            !c.required
+                && crate::scopes::level_of(&choice, c.key) == crate::scopes::Level::Requested
+        })
+        .collect();
+    let mut declines: HashMap<i64, BTreeMap<String, DateTime<Utc>>> = HashMap::new();
+    for (character_id, category, at) in sqlx::query_as::<_, (i64, String, DateTime<Utc>)>(
+        "SELECT a.character_id, a.category, a.answered_at FROM scope_answers a
+         JOIN characters c USING (character_id)
+         WHERE c.account_id = ANY($1) AND a.answer = 'declined'",
+    )
+    .bind(&account_ids)
+    .fetch_all(db)
+    .await
+    .map_err(db_error)?
+    {
+        declines
+            .entry(character_id)
+            .or_default()
+            .insert(category, at);
+    }
+
     let discord_configured = state.config.discord.is_some();
     let now = Utc::now();
     let mut by_account: HashMap<Uuid, Vec<CharRow>> = HashMap::new();
@@ -432,22 +520,54 @@ async fn load(
         };
         let mut views: Vec<CharacterView> = rows
             .iter()
-            .map(|c| CharacterView {
-                character_id: c.character_id,
-                character_name: c.character_name.clone(),
-                is_main: c.is_main,
-                corporation_id: c.corporation_id,
-                alliance_id: c.alliance_id,
-                token_status: c.token_status.clone(),
-                restricted: c.restricted.clone(),
-                in_org: c.in_org,
-                birthday: c.birthday,
-                corp_since: c.corp_since,
-                total_sp: c.total_sp,
-                last_login: c.last_login,
-                ship_type_id: c.ship_type_id,
-                solar_system_id: c.solar_system_id,
-                home_location_id: c.home_location_id,
+            .map(|c| {
+                let declined_at = declines.get(&c.character_id).cloned().unwrap_or_default();
+                let answers = requested
+                    .iter()
+                    .map(|cat| {
+                        (
+                            cat.key,
+                            answer(
+                                cat,
+                                c.token_status.as_deref(),
+                                &c.granted_scopes,
+                                &c.restricted,
+                                declined_at.contains_key(cat.key),
+                            ),
+                        )
+                    })
+                    .collect();
+                CharacterView {
+                    character_id: c.character_id,
+                    character_name: c.character_name.clone(),
+                    is_main: c.is_main,
+                    corporation_id: c.corporation_id,
+                    alliance_id: c.alliance_id,
+                    token_status: c.token_status.clone(),
+                    restricted: c.restricted.clone(),
+                    in_org: c.in_org,
+                    answers,
+                    declined_at: declined_at
+                        .into_iter()
+                        .filter(|(k, _)| requested.iter().any(|cat| cat.key == k))
+                        .collect(),
+                    birthday: c.birthday,
+                    corp_since: c.corp_since,
+                    total_sp: c.total_sp,
+                    last_login: c.last_login,
+                    ship_type_id: c.ship_type_id,
+                    solar_system_id: c.solar_system_id,
+                    home_location_id: c.home_location_id,
+                }
+            })
+            .collect();
+        let answers = requested
+            .iter()
+            .map(|cat| {
+                (
+                    cat.key,
+                    account_answer(views.iter().filter_map(|v| v.answers.get(cat.key).copied())),
+                )
             })
             .collect();
         let last_login = rows.iter().filter_map(|c| c.last_login).max();
@@ -502,6 +622,7 @@ async fn load(
             total_sp: rows.iter().filter_map(|c| c.total_sp).sum(),
             discord_linked: acc.discord_linked,
             checks,
+            answers,
             report,
             characters: views,
         });
@@ -512,6 +633,13 @@ async fn load(
 
     Ok(MembersPage {
         unit,
+        requested: requested
+            .iter()
+            .map(|c| RequestedCategory {
+                key: c.key,
+                label: c.label,
+            })
+            .collect(),
         corporations,
         members,
         truncated,
@@ -604,8 +732,13 @@ async fn members_csv(
             .unwrap_or_default()
     };
     let mut out = String::from(
-        "main,main_id,corporation,alliance,characters,state,joined,last_login,total_sp,discord,problems,notes\n",
+        "main,main_id,corporation,alliance,characters,state,joined,last_login,total_sp,discord,problems,notes",
     );
+    for r in &page.requested {
+        out.push(',');
+        out.push_str(&csv_field(r.label));
+    }
+    out.push('\n');
     for m in &page.members {
         let (problems, notes): (Vec<&Check>, Vec<&Check>) =
             m.checks.iter().partition(|c| c.severity == "problem");
@@ -615,7 +748,7 @@ async fn members_csv(
                 .collect::<Vec<_>>()
                 .join("; ")
         };
-        let row = [
+        let mut row = vec![
             csv_field(&m.main.character_name),
             m.main.character_id.to_string(),
             csv_field(&name(Some(m.main.corporation_id))),
@@ -637,6 +770,15 @@ async fn members_csv(
             csv_field(&join(problems)),
             csv_field(&join(notes)),
         ];
+        row.extend(page.requested.iter().map(|r| {
+            csv_field(
+                &m.answers
+                    .get(r.key)
+                    .copied()
+                    .unwrap_or("")
+                    .replace('_', " "),
+            )
+        }));
         out.push_str(&row.join(","));
         out.push('\n');
     }
@@ -673,6 +815,8 @@ mod tests {
             token_status: status.map(Into::into),
             restricted: restricted.iter().map(|s| s.to_string()).collect(),
             in_org,
+            answers: BTreeMap::new(),
+            declined_at: BTreeMap::new(),
             birthday: None,
             corp_since: None,
             total_sp: None,
@@ -695,6 +839,37 @@ mod tests {
     }
     fn keys(c: &[Check]) -> Vec<&'static str> {
         c.iter().map(|c| c.key).collect()
+    }
+
+    #[test]
+    fn requested_category_answers() {
+        let cat = crate::scopes::category("wallet").expect("wallet category");
+        let all: Vec<String> = cat.scopes.iter().map(|s| s.to_string()).collect();
+        let none: Vec<String> = vec![];
+        let off = vec!["wallet".to_string()];
+        assert_eq!(answer(cat, Some("valid"), &all, &none, false), "granted");
+        assert_eq!(answer(cat, Some("valid"), &none, &none, false), "no_answer");
+        assert_eq!(answer(cat, Some("valid"), &none, &none, true), "declined");
+        // A grant after a decline counts as granted.
+        assert_eq!(
+            answer(cat, Some("missing_scopes"), &all, &none, true),
+            "granted"
+        );
+        assert_eq!(
+            answer(cat, Some("valid"), &all, &off, false),
+            "switched_off"
+        );
+        assert_eq!(answer(cat, Some("revoked"), &all, &none, false), "no_token");
+        assert_eq!(answer(cat, None, &none, &none, false), "no_token");
+    }
+
+    #[test]
+    fn an_account_answer_shows_what_needs_attention() {
+        assert_eq!(account_answer(["granted", "granted"]), "granted");
+        assert_eq!(account_answer(["granted", "declined"]), "declined");
+        assert_eq!(account_answer(["declined", "no_answer"]), "no_answer");
+        assert_eq!(account_answer(["switched_off", "no_token"]), "switched_off");
+        assert_eq!(account_answer([]), "granted");
     }
 
     #[test]

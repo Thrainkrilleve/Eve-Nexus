@@ -7,6 +7,12 @@
 
 ### New
 
+- **Reminders for Requested categories.** When Admin → Organisation sets a category to
+  Requested, pilots see a card on Home and Characters listing what each character hasn't
+  shared yet, with **Share** (one EVE sign-in) and **Not now**. Members & Compliance gets a
+  column per Requested category (granted, no answer, declined, switched off, no token), a
+  **No answer** filter, and the same columns in the CSV export. See
+  [Operations → Consent and pilot data](docs/wiki/Operations.md#consent-and-pilot-data).
 - **Languages.** The web app has a language menu (footer, and the sign-in screen). It starts in
   the language you picked, then your browser's language, then English. German, Russian and
   Chinese (Simplified) are the first other languages, on the menus, sign-in and the timer board; other
