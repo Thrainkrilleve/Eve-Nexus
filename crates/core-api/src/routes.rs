@@ -586,6 +586,42 @@ pub const GUARDED: &[GuardedRoute] = &[
         handler: "decide",
         guard: "request_for(",
     },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback",
+        handler: "overview",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/units/{unit}",
+        handler: "save_program",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/units/{unit}",
+        handler: "remove_program",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/programs/{id}/quote",
+        handler: "quote",
+        guard: "program_for(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/programs/{id}/quotes",
+        handler: "program_quotes",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/programs/{id}/check",
+        handler: "check_now",
+        guard: "must_manage(",
+    },
 ];
 
 /// Routes that live next to the guarded ones and do not return another pilot's data.
@@ -620,6 +656,11 @@ pub const EXEMPT: &[ExemptRoute] = &[
         path: "/srp/{id}",
         reason: "withdraws the caller's own pending claim",
     },
+    ExemptRoute {
+        file: "buyback.rs",
+        path: "/buyback/quotes/{id}",
+        reason: "cancels the caller's own open quote",
+    },
 ];
 
 #[cfg(test)]
@@ -639,6 +680,7 @@ mod tests {
         "fleets.rs",
         "doctrines.rs",
         "srp.rs",
+        "buyback.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -655,6 +697,7 @@ mod tests {
             "fleets.rs" => include_str!("fleets.rs"),
             "doctrines.rs" => include_str!("doctrines.rs"),
             "srp.rs" => include_str!("srp.rs"),
+            "buyback.rs" => include_str!("buyback.rs"),
             other => panic!("no source for {other}"),
         }
     }
