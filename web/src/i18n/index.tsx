@@ -25,6 +25,7 @@ export type Vars = Record<string, string | number>;
 export const LOCALES = [
   { code: "en", name: "English" },
   { code: "de", name: "Deutsch" },
+  { code: "ru", name: "Русский" },
   { code: "zh-Hans", name: "简体中文" },
 ] as const;
 export type Locale = (typeof LOCALES)[number]["code"];

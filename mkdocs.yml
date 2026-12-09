@@ -50,6 +50,9 @@ extra:
     - name: Deutsch
       link: de/
       lang: de
+    - name: Русский
+      link: ru/
+      lang: ru
     - name: 简体中文
       link: zh/
       lang: zh
@@ -86,6 +89,25 @@ plugins:
             Security: Sicherheit
             Design: Entwurf
             Decisions: Entscheidungen
+        - locale: ru
+          name: Русский
+          build: true
+          nav_translations:
+            Home: Главная
+            Running Sovrel: Запуск Sovrel
+            Overview: Обзор
+            Requirements: Требования
+            Installation: Установка
+            Configuration: Настройка
+            Operations: Эксплуатация
+            Troubleshooting: Устранение неполадок
+            Getting help: Помощь
+            Development: Разработка
+            Security: Безопасность
+            Design: Проектирование
+            Decisions: Решения
+            Translating: Перевод
+            Roadmap: Дорожная карта
         - locale: zh
           name: 简体中文
           build: true
