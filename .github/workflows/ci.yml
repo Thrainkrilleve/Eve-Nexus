@@ -398,6 +398,15 @@ jobs:
         if: steps.scope.outputs.run == 'true'
         run: cargo clippy --workspace --all-targets -- -D warnings
 
+      # The fit simulator's known-value tests need EVEShip.fit's sde.dat
+      # (docs/design/fit-simulator.md). The script checks the tarball's sha512.
+      - name: Fetch the fit simulator's data file
+        if: steps.scope.outputs.run == 'true'
+        run: |
+          set -euo pipefail
+          python3 scripts/fetch_esf_sde.py "${RUNNER_TEMP}/sde.dat"
+          echo "SOVREL_ESF_SDE=${RUNNER_TEMP}/sde.dat" >> "$GITHUB_ENV"
+
       # `cargo test` builds the whole workspace, so no separate build step is needed.
       - name: Run tests
         if: steps.scope.outputs.run == 'true'

@@ -44,6 +44,8 @@ a logistics fit and a tackle fit.
   parsed items (`type_id`, ESI slot flag, quantity) as JSON.
 - Creating, changing and deleting doctrines and fits are written to the audit log.
 
+Ship stats for each fit come from the [fit simulator](fit-simulator.md).
+
 ## Not in this slice
 
 - Linking a fleet to a doctrine (a fleet names its doctrine as text).

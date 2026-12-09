@@ -578,6 +578,12 @@ but the chosen ping can mention anyone.
 - **Can I fly it?** Each fit shows which of your characters can fly it and the skills each is
   short, from the *Skills & clones* category. Leaders of the page also see **Who can fly it**
   among their members.
+- **Ship stats:** each fit shows DPS and volley, EHP and resistances, capacitor, speed and align
+  time, targeting and lock times, and fitting use, worked out by EVEShip.fit's dogma engine
+  ([design](../design/fit-simulator.md)). Pick *All skills V* or one of your characters to see
+  the fit with their skills; anything they couldn't fit (CPU, powergrid, slots) shows in amber.
+  Everything runs, with no implants, boosts or fleet bonuses. The server fetches the engine's
+  data from the npm registry with the SDE; until the first fetch finishes the section says so.
 - Creating, changing and deleting doctrines and fits are audit-logged.
 
 ### Holding corporations
