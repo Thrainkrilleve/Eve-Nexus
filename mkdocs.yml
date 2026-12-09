@@ -39,6 +39,18 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+# Language switcher. Links are relative on purpose: Read the Docs serves the site under
+# /en/<version>/, so the plugin's default links ("/" and "/de/") point outside it on the
+# home pages. Add a line here for each new language.
+extra:
+  alternate:
+    - name: English
+      link: ./
+      lang: en
+    - name: Deutsch
+      link: de/
+      lang: de
+
 # Translations: a translated page sits next to its English source with the language code in
 # its name (index.md -> index.de.md). Pages not translated yet show in English. Each language
 # is built under its own path (/de/) with a language switcher in the header.
