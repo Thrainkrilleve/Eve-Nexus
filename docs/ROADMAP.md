@@ -19,7 +19,8 @@ Working roadmap for the repository.
   next are reminders for Requested categories with the Members & Compliance column, then the HR
   snapshot.
 - **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
-  [timer board](design/timers.md) are built; fleets and PAPs are next.
+  [timer board](design/timers.md) and [fleets and PAPs](design/fleets.md) are built;
+  doctrines are next.
 
 ## Releases and project health
 
@@ -214,7 +215,7 @@ What comes after the OIDC provider, in this order:
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
    See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
    ([design](design/structures.md)), then the timer board on its timers
-   ([design](design/timers.md)). Fleets and PAPs come next.
+   ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)).
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -279,7 +280,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Personal | My SRP Submissions | `/srp` | 4 |
 | Operations | Timer Board: per-page reach, timers from structures and notifications, Discord posts with reminder steps and pings ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
-| Operations | Fleets & PAP Analytics | `/ops/fleets` | 4 |
+| Operations | Fleets & PAPs: EVE fleet tracking, PAP links, statistics ([design](design/fleets.md)) | `/ops/fleets` | done (Phase 4) |
 | Operations | Doctrines & Fittings | `/ops/doctrines` | 4 |
 | Management | HR Recruitment Queue | `/hr/queue` | 3 |
 | Management | Members & Compliance (was ESI Compliance Monitor) | `/leadership/members` | done (coalition step 5) |

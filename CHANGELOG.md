@@ -7,6 +7,13 @@
 
 ### New
 
+- **Fleets and PAPs.** Operations → Fleets & PAPs. FCs (`ops.fleets.manage`) and leaders
+  create a fleet for a page; members see it. PAPs come from the FC's EVE fleet (tracked every 5
+  minutes, the FC shares the new **Fleet command** category and is fleet boss) or from a PAP
+  link pasted in fleet chat. Pilots see **My PAPs**; leaders see who was there and
+  **Statistics** per pilot, corporation and fleet type, with a CSV export. Add
+  `esi-fleets.read_fleet.v1` to your EVE application. See
+  [Operations → Fleets and PAPs](docs/wiki/Operations.md#fleets-and-paps).
 - **Languages.** The web app has a language menu (footer, and the sign-in screen). It starts in
   the language you picked, then your browser's language, then English. German, Russian and
   Chinese (Simplified) are the first other languages, on the menus, sign-in and the timer board; other

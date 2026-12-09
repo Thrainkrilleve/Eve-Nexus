@@ -418,6 +418,84 @@ pub const GUARDED: &[GuardedRoute] = &[
         handler: "review_applicant",
         guard: "require(",
     },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets",
+        handler: "list",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}",
+        handler: "detail",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}/paps/{character}",
+        handler: "remove_pap",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/pap/{code}",
+        handler: "link_info",
+        guard: "linked_fleet(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/units/{unit}/stats",
+        handler: "stats",
+        guard: "load_stats(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/units/{unit}/stats.csv",
+        handler: "stats_csv",
+        guard: "load_stats(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets",
+        handler: "create",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}",
+        handler: "update",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}",
+        handler: "remove",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}/link",
+        handler: "open_link",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}/link",
+        handler: "close_link",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/{id}/record",
+        handler: "record_now",
+        guard: "fleet_for(",
+    },
+    GuardedRoute {
+        file: "fleets.rs",
+        path: "/fleets/pap/{code}",
+        handler: "claim",
+        guard: "linked_fleet(",
+    },
 ];
 
 /// Routes that live next to the guarded ones and do not return another pilot's data.
@@ -431,6 +509,11 @@ pub const EXEMPT: &[ExemptRoute] = &[
         file: "pilot.rs",
         path: "/characters/{id}/refresh",
         reason: "the caller's own character",
+    },
+    ExemptRoute {
+        file: "fleets.rs",
+        path: "/fleets/mine",
+        reason: "the caller's own PAPs",
     },
 ];
 
@@ -448,6 +531,7 @@ mod tests {
         "reporter/api.rs",
         "corp_wallet.rs",
         "structures.rs",
+        "fleets.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -461,6 +545,7 @@ mod tests {
             "reporter/api.rs" => include_str!("reporter/api.rs"),
             "corp_wallet.rs" => include_str!("corp_wallet.rs"),
             "structures.rs" => include_str!("structures.rs"),
+            "fleets.rs" => include_str!("fleets.rs"),
             other => panic!("no source for {other}"),
         }
     }

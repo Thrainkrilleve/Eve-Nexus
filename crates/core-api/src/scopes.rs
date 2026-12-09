@@ -181,6 +181,15 @@ pub const CATEGORIES: &[Category] = &[
         required: false,
         scopes: &["esi-mail.read_mail.v1"],
     },
+    Category {
+        key: "fleets",
+        label: "Fleet command",
+        description: "The fleet you are in, and, when you are its boss, who is in it. Only needed to record PAPs for a fleet you run.",
+        who: "Sovrel only: it records a PAP for each pilot in your fleet. Leaders see those PAPs",
+        sensitive: false,
+        required: false,
+        scopes: &[crate::fleets::FLEET_SCOPE],
+    },
 ];
 
 pub fn category(key: &str) -> Option<&'static Category> {
