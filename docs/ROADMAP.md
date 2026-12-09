@@ -18,9 +18,10 @@ Working roadmap for the repository.
 - **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
   slice 2 (reminders for Requested categories, the Members & Compliance column) is built; the
   HR snapshot is next.
-- **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
+- **Phase 4 operations, done:** [Structures](design/structures.md) and the
   [timer board](design/timers.md), [fleets and PAPs](design/fleets.md),
-  [doctrines](design/doctrines.md) and [SRP](design/srp.md) are built; buyback is next.
+  [doctrines](design/doctrines.md), [SRP](design/srp.md) and [buyback](design/buyback.md) are
+  built.
 
 ## Releases and project health
 
@@ -216,7 +217,8 @@ What comes after the OIDC provider, in this order:
    See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
    ([design](design/structures.md)), then the timer board on its timers
    ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)), doctrines
-   ([design](design/doctrines.md)) and SRP ([design](design/srp.md)).
+   ([design](design/doctrines.md)), SRP ([design](design/srp.md)) and buyback
+   ([design](design/buyback.md)).
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -248,7 +250,8 @@ What comes after the OIDC provider, in this order:
 - **Buyback.** A pilot pastes items and gets a quote priced from market data (Jita by
   default), then makes the item exchange contract in game (ESI can't create contracts).
   Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
-  and marks it matched, wrong or late.
+  and marks it matched, wrong or late. Built ([design](design/buyback.md)), matching contracts
+  to a buyback character; contracts to a corporation are a follow-up.
 - **Structures first:** fuel and attack notices to Discord; the timer board builds on it.
   Built ([design](design/structures.md)).
 - **Timer board:** timers posted per page (corporation, alliance or coalition), our reinforced

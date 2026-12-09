@@ -8,6 +8,7 @@ mod affiliation;
 mod api;
 mod audit;
 mod backup_status;
+mod buyback;
 mod client_ip;
 mod config;
 mod contacts;
@@ -317,6 +318,7 @@ async fn async_main(
         .merge(fleets::router())
         .merge(doctrines::router())
         .merge(srp::router())
+        .merge(buyback::router())
         .merge(audit::router())
         .merge(reporter::api::router())
         .merge(tunnel::router())

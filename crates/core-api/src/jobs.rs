@@ -11,7 +11,7 @@
 //!   dead-lettered jobs after a week.
 
 use crate::{
-    AppState, affiliation, contacts, corp_wallet, discord, fleets, org, pilot, reporter,
+    AppState, affiliation, buyback, contacts, corp_wallet, discord, fleets, org, pilot, reporter,
     state_engine, structures, timers, tokens,
 };
 use esi_engine::worker::{self, BackgroundJob};
@@ -31,7 +31,7 @@ pub const CONTACTS_SWEEP_QUEUE: &str = "esi.contacts.sweep";
 pub const STATES_REEVALUATE_QUEUE: &str = "states.reevaluate_all";
 
 /// (queue, priority) for each periodic sweep. Affiliation decides access, so it goes first.
-const SWEEPS: [(&str, &str); 14] = [
+const SWEEPS: [(&str, &str); 15] = [
     (AFFILIATION_SWEEP_QUEUE, "standard"),
     (CONTACTS_SWEEP_QUEUE, "standard"),
     (org::SYNC_QUEUE, "background"),
@@ -44,6 +44,8 @@ const SWEEPS: [(&str, &str); 14] = [
     (timers::SWEEP_QUEUE, "standard"),
     // Tracked fleets are read every 5 minutes.
     (fleets::TRACK_QUEUE, "standard"),
+    // Buyback contracts are matched every 5 minutes.
+    (buyback::SWEEP_QUEUE, "standard"),
     (TOKEN_SWEEP_QUEUE, "background"),
     // Background checks: each job returns at once when it isn't due.
     (reporter::SHEET_QUEUE, "background"),
@@ -209,6 +211,18 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
                     stopped = r.stopped,
                     deleted = r.deleted,
                     "Fleet tracking sweep done"
+                );
+            }
+        }),
+        buyback::SWEEP_QUEUE => buyback::sweep(state).await.map(|r| {
+            if r.matched + r.problems + r.failed > 0 || r.expired > 0 {
+                tracing::info!(
+                    programs = r.programs,
+                    matched = r.matched,
+                    problems = r.problems,
+                    expired = r.expired,
+                    failed = r.failed,
+                    "Buyback sweep done"
                 );
             }
         }),
