@@ -123,4 +123,5 @@ nav:
       - IT operations: design/it-operations.md
   - Decisions:
       - "0001: Multi-tenancy": decisions/0001-multi-tenancy.md
+  - Translating: translating.md
   - Roadmap: ROADMAP.md

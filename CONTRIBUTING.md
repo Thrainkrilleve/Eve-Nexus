@@ -14,6 +14,11 @@
 
 Security problems go through [SECURITY.md](SECURITY.md), never a public issue.
 
+## Translations
+
+Translate in [Weblate](https://weblate.thrainkrill.space/engage/sovrel/), no Git needed. The
+rules for translators are in [Translating Sovrel](docs/translating.md).
+
 ## Tests
 
 New functionality comes with tests in the same pull request, and a bug fix comes with a test
