@@ -12,6 +12,8 @@
 //!   *Fittings* category). Names resolve against the SDE; nothing is saved when one doesn't.
 //! - **Readiness:** the ship's and items' required skills, at the highest level any of them
 //!   needs, against each character's active skill levels.
+//! - **Ship stats** (`fitsim`, docs/design/fit-simulator.md): the fit simulated with all skills
+//!   V and with each of the viewer's own characters' skills.
 //! - **Save to my fittings** writes a fit to one of the viewer's characters in game.
 //! - Creating, changing and deleting doctrines and fits are written to the audit log.
 
@@ -19,7 +21,7 @@ use crate::{
     AppState,
     admin::{AdminError, audit, bad, db_error, not_found},
     client_ip::ClientIp,
-    org, pilot,
+    fitsim, org, pilot,
     session::{self, CurrentAccount},
     tokens::{self, RefreshError},
 };
@@ -33,7 +35,7 @@ use chrono::{DateTime, Utc};
 use esi_engine::client::EsiError;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use uuid::Uuid;
 
 pub const MANAGE: &str = "ops.doctrines.manage";
@@ -60,6 +62,7 @@ pub fn router() -> Router<AppState> {
             get(fit_detail).put(update_fit).delete(remove_fit),
         )
         .route("/doctrines/fits/{fit}/pilots", get(fit_pilots))
+        .route("/doctrines/fits/{fit}/stats", get(fit_stats))
         .route("/doctrines/fits/{fit}/save", post(save_to_game))
 }
 
@@ -993,6 +996,119 @@ async fn fit_detail(
         can_manage: reach.manageable.contains(&unit),
         can_see_pilots: reach.led.contains(&unit),
     }))
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/doctrines/fits/{fit}/stats: the fit simulated (docs/design/fit-simulator.md)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize)]
+struct StatsProfile {
+    /// None for "All skills V".
+    character_id: Option<i64>,
+    name: String,
+    /// False when the character doesn't share Skills & clones: no stats.
+    shares_skills: bool,
+    stats: Option<fitsim::Stats>,
+}
+
+#[derive(Serialize)]
+struct StatsView {
+    /// False until the simulator's data file has been fetched.
+    available: bool,
+    data_version: Option<String>,
+    /// Set when the engine can't read the fit.
+    error: Option<String>,
+    lock_targets: [f64; 3],
+    profiles: Vec<StatsProfile>,
+}
+
+async fn fit_stats(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Path(fit): Path<Uuid>,
+) -> Result<Json<StatsView>, AdminError> {
+    let reach = reach_of(&state, &viewer).await?;
+    fit_unit(&state, &reach, fit).await?;
+    let mut view = StatsView {
+        available: false,
+        data_version: None,
+        error: None,
+        lock_targets: fitsim::LOCK_TARGETS,
+        profiles: vec![],
+    };
+    let Some(engine) = fitsim::engine(&state.db).await.map_err(db_error)? else {
+        return Ok(Json(view));
+    };
+    view.available = true;
+    view.data_version = Some(engine.version.clone());
+    let eft: String = sqlx::query_scalar("SELECT eft FROM doctrine_fits WHERE id = $1")
+        .bind(fit)
+        .fetch_one(&state.db)
+        .await
+        .map_err(db_error)?;
+    let chars: Vec<(i64, String, bool)> = sqlx::query_as(
+        "SELECT c.character_id, c.character_name,
+                EXISTS (SELECT 1 FROM character_skills s WHERE s.character_id = c.character_id)
+         FROM characters c WHERE c.account_id = $1 ORDER BY c.is_main DESC, c.character_name",
+    )
+    .bind(viewer.account_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let ids: Vec<i64> = chars.iter().map(|c| c.0).collect();
+    let rows: Vec<(i64, i32, i16)> = sqlx::query_as(
+        "SELECT character_id, skill_id, active_level FROM character_skills
+         WHERE character_id = ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let mut skills: HashMap<i64, BTreeMap<i32, u8>> = HashMap::new();
+    for (c, s, l) in rows {
+        skills.entry(c).or_default().insert(s, l.clamp(0, 5) as u8);
+    }
+    // A few milliseconds per profile; off the async threads all the same.
+    let (error, profiles) = tokio::task::spawn_blocking(move || {
+        let parsed = match engine.load_eft(&eft) {
+            Ok(f) => f,
+            Err(e) => {
+                return (
+                    Some(format!("The simulator can't read this fit: {e}")),
+                    vec![],
+                );
+            }
+        };
+        let mut out = vec![StatsProfile {
+            character_id: None,
+            name: "All skills V".into(),
+            shares_skills: true,
+            stats: Some(engine.stats(&parsed, &engine.all_skills_v())),
+        }];
+        for (id, name, shares) in chars {
+            let stats =
+                shares.then(|| engine.stats(&parsed, skills.get(&id).unwrap_or(&BTreeMap::new())));
+            out.push(StatsProfile {
+                character_id: Some(id),
+                name,
+                shares_skills: shares,
+                stats,
+            });
+        }
+        (None, out)
+    })
+    .await
+    .map_err(|e| {
+        tracing::error!(error = %e, "fit simulation panicked");
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            "The fit simulator failed".to_string(),
+        )
+    })?;
+    view.error = error;
+    view.profiles = profiles;
+    Ok(Json(view))
 }
 
 // ---------------------------------------------------------------------------

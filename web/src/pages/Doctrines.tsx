@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -84,6 +84,53 @@ interface PilotsView {
   }[];
   checked: number;
   not_shared: number;
+}
+/** Mirrors crates/core-api/src/fitsim.rs and the stats view in doctrines.rs. */
+interface Layer {
+  hp: number;
+  ehp: number;
+  /** EM, thermal, kinetic, explosive; 0 to 1. */
+  resists: [number, number, number, number];
+}
+interface Use {
+  used: number;
+  total: number;
+}
+interface ShipStats {
+  dps: number;
+  drone_dps: number;
+  volley: number;
+  ehp: number;
+  shield: Layer;
+  armor: Layer;
+  hull: Layer;
+  capacitor: number;
+  capacitor_recharge: number;
+  capacitor_stable: number | null;
+  capacitor_lasts: number | null;
+  max_velocity: number;
+  align_time: number;
+  signature_radius: number;
+  lock_range: number;
+  scan_resolution: number;
+  max_targets: number;
+  lock_times: [number, number, number];
+  cpu: Use;
+  powergrid: Use;
+  calibration: Use;
+  problems: string[];
+}
+interface StatsView {
+  available: boolean;
+  data_version: string | null;
+  error: string | null;
+  lock_targets: [number, number, number];
+  profiles: {
+    character_id: number | null;
+    name: string;
+    shares_skills: boolean;
+    stats: ShipStats | null;
+  }[];
 }
 interface GameFitting {
   name: string;
@@ -823,6 +870,8 @@ function FitPanel({
         </div>
       </div>
 
+      <FitStats id={id} />
+
       <details>
         <summary className="cursor-pointer text-xs text-slate-400">
           Skills needed ({detail.skills.length})
@@ -878,6 +927,266 @@ function FitPanel({
             </>
           )}
         </div>
+      )}
+    </div>
+  );
+}
+
+const whole = (n: number) => Math.round(n).toLocaleString();
+const one = (n: number) =>
+  n.toLocaleString(undefined, {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+const minSec = (s: number) => {
+  const m = Math.floor(s / 60);
+  const r = Math.round(s % 60);
+  return m > 0 ? `${m}m ${String(r).padStart(2, "0")}s` : `${r}s`;
+};
+const km = (m: number) => `${one(m / 1000)} km`;
+const RESISTS = ["EM", "Thermal", "Kinetic", "Explosive"];
+const LOCK_LABELS = ["frigate", "cruiser", "battleship"];
+const RESIST_TINT = [
+  "text-sky-300",
+  "text-rose-300",
+  "text-slate-300",
+  "text-amber-300",
+];
+
+function StatGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1 rounded-lg bg-surface p-2">
+      <h4 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+        {title}
+      </h4>
+      <dl className="space-y-0.5 text-xs">{children}</dl>
+    </div>
+  );
+}
+
+function Stat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex justify-between gap-3">
+      <dt className="text-slate-400">{label}</dt>
+      <dd className="text-right tabular-nums text-slate-200">{value}</dd>
+    </div>
+  );
+}
+
+function UseStat({ label, use }: { label: string; use: Use }) {
+  const over = use.used > use.total + 1e-6;
+  return (
+    <Stat
+      label={label}
+      value={
+        <span className={over ? "text-amber-300" : undefined}>
+          {one(use.used)} / {one(use.total)}
+        </span>
+      }
+    />
+  );
+}
+
+const RESIST_SHORT = ["EM", "Th", "Ki", "Ex"];
+
+/** Column labels for the layer rows below it. */
+function LayerHeader() {
+  return (
+    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+      <span />
+      <span className="flex gap-2">
+        {RESIST_SHORT.map((r, i) => (
+          <span key={r} className="w-9 text-right" title={RESISTS[i]}>
+            {r}
+          </span>
+        ))}
+        <span className="w-16 text-right">EHP</span>
+      </span>
+    </div>
+  );
+}
+
+function LayerRow({ name, layer }: { name: string; layer: Layer }) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <dt className="text-slate-400">{name}</dt>
+      <dd className="flex gap-2 tabular-nums">
+        {layer.resists.map((r, i) => (
+          <span
+            key={i}
+            className={`w-9 text-right ${RESIST_TINT[i]}`}
+            title={`${RESISTS[i]} resistance`}
+          >
+            {pct(r)}
+          </span>
+        ))}
+        <span className="w-16 text-right text-slate-200">
+          {whole(layer.ehp)}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+/** Ship stats from the fit simulator (docs/design/fit-simulator.md). */
+function FitStats({ id }: { id: string }) {
+  const [view, setView] = useState<StatsView | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [pick, setPick] = useState(0);
+
+  useEffect(() => {
+    setView(null);
+    setPick(0);
+    apiGet<StatsView>(`/api/v1/doctrines/fits/${id}/stats`)
+      .then(setView)
+      .catch((e) => setError(errorMessage(e)));
+  }, [id]);
+
+  const heading = (
+    <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">
+      Ship stats
+    </h3>
+  );
+  if (error)
+    return (
+      <div className="space-y-1">
+        {heading}
+        <Note>{error}</Note>
+      </div>
+    );
+  if (!view)
+    return (
+      <div className="space-y-1">
+        {heading}
+        <Loading />
+      </div>
+    );
+  if (!view.available)
+    return (
+      <div className="space-y-1">
+        {heading}
+        <p className="text-xs text-slate-400">
+          The fit simulator is still fetching its data. Check back in a few
+          minutes.
+        </p>
+      </div>
+    );
+  if (view.error)
+    return (
+      <div className="space-y-1">
+        {heading}
+        <Note>{view.error}</Note>
+      </div>
+    );
+
+  const profile = view.profiles[pick] ?? view.profiles[0];
+  const s = profile?.stats;
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {heading}
+        <select
+          className={input}
+          value={pick}
+          onChange={(e) => setPick(Number(e.target.value))}
+          aria-label="Skills to simulate with"
+        >
+          {view.profiles.map((p, i) => (
+            <option key={p.character_id ?? "all-v"} value={i}>
+              {p.name}
+              {p.shares_skills ? "" : " (skills not shared)"}
+            </option>
+          ))}
+        </select>
+        <span className="text-[11px] text-slate-500">
+          Everything running, no implants or boosts, even damage. Data{" "}
+          {view.data_version}, by EVEShip.fit.
+        </span>
+      </div>
+      {!s ? (
+        <p className="text-xs text-slate-400">
+          {profile?.name} doesn't share Skills & clones, so there's nothing to
+          simulate with.
+        </p>
+      ) : (
+        <>
+          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            <StatGroup title="Damage">
+              <Stat label="DPS" value={one(s.dps)} />
+              {s.drone_dps > 0 && (
+                <Stat label="of which drones" value={one(s.drone_dps)} />
+              )}
+              <Stat label="Volley" value={whole(s.volley)} />
+            </StatGroup>
+            <StatGroup title="Tank">
+              <Stat label="EHP" value={whole(s.ehp)} />
+              <LayerHeader />
+              <LayerRow name="Shield" layer={s.shield} />
+              <LayerRow name="Armour" layer={s.armor} />
+              <LayerRow name="Hull" layer={s.hull} />
+            </StatGroup>
+            <StatGroup title="Capacitor">
+              <Stat label="Capacity" value={`${whole(s.capacitor)} GJ`} />
+              <Stat label="Recharge" value={minSec(s.capacitor_recharge)} />
+              <Stat
+                label="Running everything"
+                value={
+                  s.capacitor_stable !== null ? (
+                    <span className="text-emerald-300">
+                      stable at {Math.round(s.capacitor_stable)}%
+                    </span>
+                  ) : (
+                    <span className="text-amber-300">
+                      lasts {minSec(s.capacitor_lasts ?? 0)}
+                    </span>
+                  )
+                }
+              />
+            </StatGroup>
+            <StatGroup title="Navigation">
+              <Stat label="Top speed" value={`${whole(s.max_velocity)} m/s`} />
+              <Stat label="Align time" value={`${one(s.align_time)} s`} />
+              <Stat
+                label="Signature"
+                value={`${whole(s.signature_radius)} m`}
+              />
+            </StatGroup>
+            <StatGroup title="Targeting">
+              <Stat label="Lock range" value={km(s.lock_range)} />
+              <Stat
+                label="Scan resolution"
+                value={`${whole(s.scan_resolution)} mm`}
+              />
+              <Stat label="Max targets" value={whole(s.max_targets)} />
+              {view.lock_targets.map((sig, i) => (
+                <Stat
+                  key={sig}
+                  label={`Lock time, ${LOCK_LABELS[i]} (${sig} m)`}
+                  value={`${one(s.lock_times[i])} s`}
+                />
+              ))}
+            </StatGroup>
+            <StatGroup title="Fitting">
+              <UseStat label="CPU" use={s.cpu} />
+              <UseStat label="Powergrid" use={s.powergrid} />
+              <UseStat label="Calibration" use={s.calibration} />
+            </StatGroup>
+          </div>
+          {s.problems.length > 0 && (
+            <ul className="space-y-0.5 text-xs text-amber-300">
+              {s.problems.map((p, i) => (
+                <li key={i}>{p}</li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </div>
   );

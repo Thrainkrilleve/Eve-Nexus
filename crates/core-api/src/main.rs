@@ -16,6 +16,7 @@ mod corp_wallet;
 mod discord;
 mod doctrines;
 mod emergency;
+mod fitsim;
 mod fleets;
 mod groups;
 mod home;
@@ -72,7 +73,8 @@ use axum_extra::extract::cookie::Key;
 use client_ip::ProxyTrust;
 use config::AppConfig;
 use esi_engine::{
-    client::EsiClient, names::NameResolver, rate_limit::RateLimitTracker, sde::SdeUpdater,
+    client::EsiClient, dogma_file::DogmaFileUpdater, names::NameResolver,
+    rate_limit::RateLimitTracker, sde::SdeUpdater,
 };
 use rust_embed::Embed;
 use sqlx::{PgPool, postgres::PgPoolOptions};
@@ -544,12 +546,14 @@ const SDE_RETRY_AFTER_FAILURE: Duration = Duration::from_secs(15 * 60);
 
 /// Imports CCP's SDE at boot and checks for a new release every 6 hours. Type, system, region
 /// and faction names come from these tables, so a fresh install shows raw IDs until the first
-/// import finishes (a minute or two).
+/// import finishes (a minute or two). The fit simulator's data file (`sde.dat` from
+/// EVEShip.fit) is checked in the same loop; a failure of either retries sooner.
 fn spawn_sde_sync(http: reqwest::Client, db: PgPool) {
     tokio::spawn(async move {
+        let dogma = DogmaFileUpdater::new(http.clone(), db.clone());
         let updater = SdeUpdater::new(http, db);
         loop {
-            let wait = match updater.sync_if_outdated().await {
+            let mut wait = match updater.sync_if_outdated().await {
                 Ok(_) => SDE_CHECK_INTERVAL,
                 Err(e) => {
                     tracing::warn!(
@@ -560,6 +564,14 @@ fn spawn_sde_sync(http: reqwest::Client, db: PgPool) {
                     SDE_RETRY_AFTER_FAILURE
                 }
             };
+            if let Err(e) = dogma.sync_if_outdated().await {
+                tracing::warn!(
+                    error = %e,
+                    retry_in_mins = SDE_RETRY_AFTER_FAILURE.as_secs() / 60,
+                    "Fit simulator data sync failed"
+                );
+                wait = SDE_RETRY_AFTER_FAILURE;
+            }
             tokio::time::sleep(wait).await;
         }
     });

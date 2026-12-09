@@ -7,6 +7,13 @@
 
 ### New
 
+- **Fit simulator.** Each doctrine fit shows its ship stats: DPS and volley, EHP and
+  resistances, capacitor, speed and align time, targeting and lock times, and CPU, powergrid
+  and calibration use. Pick *All skills V* or one of your characters to see the fit with their
+  real skills, plus anything they couldn't fit. Uses EVEShip.fit's dogma engine (MIT); the
+  server fetches its data file (`@eveshipfit/sde` from the npm registry) with the SDE, so
+  allow outbound HTTPS to `registry.npmjs.org`. Migration 0042. See
+  [Operations → Doctrines and fittings](docs/wiki/Operations.md#doctrines-and-fittings).
 - **Ship replacement (SRP).** **My SRP** lists your characters' losses from the last 30
   days to claim, or takes a pasted killmail link, tied to a fleet or to the corporation or
   alliance that should pay. **SRP Payouts** lets leaders and `ops.srp.approve` holders approve

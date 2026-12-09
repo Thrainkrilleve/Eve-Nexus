@@ -552,6 +552,12 @@ pub const GUARDED: &[GuardedRoute] = &[
     },
     GuardedRoute {
         file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}/stats",
+        handler: "fit_stats",
+        guard: "fit_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
         path: "/doctrines/fits/{fit}/save",
         handler: "save_to_game",
         guard: "fit_unit(",

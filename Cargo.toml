@@ -51,5 +51,12 @@ uuid = { version = "1", features = ["v4", "serde"] }
 webauthn-rs = { version = "0.6", features = ["danger-allow-state-serialisation"] }
 zeroize = "1"
 dotenvy = "0.15"
+# Fit simulator (docs/design/fit-simulator.md): EVEShip.fit's dogma engine, MIT.
+esf-data = "15.2.1"
+esf-dogma-engine = "15.2.1"
+esf-format = "15.2.1"
+# Unpacks the engine's data file from its npm tarball.
+flate2 = "1"
+tar = "0.4"
 # Reads the local admin password on a terminal without echo (core-api admin init).
 rpassword = "7"

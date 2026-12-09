@@ -6,12 +6,18 @@ license.workspace = true
 
 [dependencies]
 shared-models = { path = "../shared-models" }
+base64.workspace = true
 chrono.workspace = true
+esf-data.workspace = true
+flate2.workspace = true
+hex.workspace = true
 httpdate.workspace = true
 reqwest.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 sqlx.workspace = true
+tar.workspace = true
 thiserror.workspace = true
 tokio.workspace = true
 tracing.workspace = true
