@@ -66,7 +66,10 @@ pub fn read_router() -> Router<AppState> {
         .route("/ext/v1/me", get(read_api::me))
         .route("/ext/v1/me/groups", get(read_api::my_groups))
         .route("/ext/v1/me/characters", get(read_api::my_characters))
-        .route("/ext/v1/esi-token", post(esi_loan::lend))
+        .route(
+            "/ext/v1/esi-token",
+            post(esi_loan::lend).layer(axum::extract::DefaultBodyLimit::max(4 * 1024)),
+        )
         // Anything else under /ext is a JSON 404, never the web app's index.html with a 200:
         // an add-on probing for an endpoint must not mistake the SPA for an answer.
         .route("/ext", any(read_api_not_found))

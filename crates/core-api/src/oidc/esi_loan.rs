@@ -28,8 +28,7 @@ use std::{
 
 use axum::{
     Json,
-    body::Bytes,
-    extract::State,
+    extract::{State, rejection::JsonRejection},
     http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Response},
 };
@@ -45,7 +44,7 @@ use crate::{AppState, client_ip::ClientIp, scopes, throttle, tokens};
 const REUSE_MARGIN: Duration = Duration::from_secs(120);
 
 #[derive(Deserialize)]
-struct LoanBody {
+pub(super) struct LoanBody {
     character_id: i64,
     #[serde(default)]
     client_id: String,
@@ -155,12 +154,9 @@ pub(super) async fn lend(
     State(state): State<AppState>,
     headers: HeaderMap,
     ClientIp(ip): ClientIp,
-    body: Bytes,
+    body: Result<Json<LoanBody>, JsonRejection>,
 ) -> Response {
-    if body.len() > 4 * 1024 {
-        return OAuthError::invalid_request("Request body is too large").into_response();
-    }
-    let Ok(req) = serde_json::from_slice::<LoanBody>(&body) else {
+    let Ok(Json(req)) = body else {
         return OAuthError::invalid_request("Send {\"character_id\": <id>} as JSON")
             .into_response();
     };
