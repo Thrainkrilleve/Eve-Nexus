@@ -82,6 +82,7 @@ pub(crate) struct ClientOut {
     allow_refresh: bool,
     enabled: bool,
     created_at: DateTime<Utc>,
+    esi_categories: Vec<String>,
     rules: Vec<RuleOut>,
 }
 
@@ -92,6 +93,8 @@ struct Overview {
     groups: Vec<Named>,
     scopes: &'static [ScopeInfo],
     signing_keys: Vec<KeyInfo>,
+    /// Scope categories an app may borrow ESI tokens for.
+    esi_categories: Vec<crate::oidc::protocol::EsiCategoryView>,
     /// What a client with no rules does. The UI repeats this next to the rule picker.
     access_default: &'static str,
 }
@@ -117,6 +120,9 @@ pub(crate) struct ClientBody {
     pub enabled: bool,
     #[serde(default)]
     pub rules: Vec<RuleIn>,
+    /// Scope categories the app may borrow ESI tokens for. Confidential clients only.
+    #[serde(default)]
+    pub esi_categories: Vec<String>,
 }
 
 fn yes() -> bool {
@@ -162,6 +168,12 @@ async fn overview(
         groups,
         scopes: SCOPES,
         signing_keys,
+        esi_categories: crate::oidc::protocol::esi_category_views(
+            &crate::scopes::CATEGORIES
+                .iter()
+                .map(|c| c.key.to_string())
+                .collect::<Vec<_>>(),
+        ),
         access_default: "A client with no State or group allows only superadmins.",
     }))
 }
@@ -203,6 +215,7 @@ fn to_out(c: ClientRow, rules: Vec<RuleOut>) -> ClientOut {
         allow_refresh: c.allow_refresh,
         enabled: c.enabled,
         created_at: c.created_at,
+        esi_categories: c.esi_categories,
         rules,
     }
 }
@@ -232,6 +245,7 @@ pub(crate) async fn create_client(
     };
     let redirects = validate_redirects(&body.redirect_uris)?;
     let scopes = validate_scopes(&body.allowed_scopes, body.allow_refresh)?;
+    let esi = validate_esi_categories(&body.esi_categories, kind)?;
     let secret = (kind == "confidential").then(crypto::new_secret);
     let secret_hash = match &secret {
         Some(s) => Some(crypto::hash_secret_async(s.clone()).await.map_err(|()| {
@@ -247,8 +261,9 @@ pub(crate) async fn create_client(
     let rules = validate_rules(&mut tx, &body.rules).await?;
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO oidc_clients
-            (client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+            (client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled,
+             created_by, esi_categories)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
          RETURNING id",
     )
     .bind(&public_id)
@@ -260,6 +275,7 @@ pub(crate) async fn create_client(
     .bind(body.allow_refresh)
     .bind(body.enabled)
     .bind(actor)
+    .bind(&esi)
     .fetch_one(&mut *tx)
     .await
     .map_err(db_error)?;
@@ -277,6 +293,7 @@ pub(crate) async fn create_client(
             "kind": kind,
             "allow_refresh": body.allow_refresh,
             "scopes": scopes,
+            "esi_categories": esi,
             "redirects": redirects,
             "rules": rules.len(),
         }),
@@ -315,20 +332,21 @@ pub(crate) async fn update_client(
     let redirects = validate_redirects(&body.redirect_uris)?;
     let scopes = validate_scopes(&body.allowed_scopes, body.allow_refresh)?;
     let mut tx = db.begin().await.map_err(db_error)?;
-    let exists: Option<String> =
-        sqlx::query_scalar("SELECT client_id FROM oidc_clients WHERE id = $1")
+    let exists: Option<(String, String)> =
+        sqlx::query_as("SELECT client_id, kind FROM oidc_clients WHERE id = $1")
             .bind(id)
             .fetch_optional(&mut *tx)
             .await
             .map_err(db_error)?;
-    let Some(public_id) = exists else {
+    let Some((public_id, kind)) = exists else {
         return Err(admin::not_found("Client"));
     };
+    let esi = validate_esi_categories(&body.esi_categories, &kind)?;
     let rules = validate_rules(&mut tx, &body.rules).await?;
     sqlx::query(
         "UPDATE oidc_clients
          SET name = $2, redirect_uris = $3, allowed_scopes = $4, allow_refresh = $5,
-             enabled = $6, updated_at = NOW()
+             enabled = $6, esi_categories = $7, updated_at = NOW()
          WHERE id = $1",
     )
     .bind(id)
@@ -337,6 +355,7 @@ pub(crate) async fn update_client(
     .bind(&scopes)
     .bind(body.allow_refresh)
     .bind(body.enabled)
+    .bind(&esi)
     .execute(&mut *tx)
     .await
     .map_err(db_error)?;
@@ -361,6 +380,7 @@ pub(crate) async fn update_client(
             "scopes": scopes,
             "redirects": redirects,
             "rules": rules.len(),
+            "esi_categories": esi,
         }),
     )
     .await?;
@@ -580,6 +600,24 @@ fn validate_redirects(uris: &[String]) -> Result<Vec<String>, AdminError> {
         }
     }
     Ok(out)
+}
+
+/// Known category keys, in catalogue order. Only a confidential client can borrow tokens: the
+/// loan is authenticated with the client secret.
+fn validate_esi_categories(keys: &[String], kind: &str) -> Result<Vec<String>, AdminError> {
+    if let Some(k) = keys.iter().find(|k| crate::scopes::category(k).is_none()) {
+        return Err(bad(format!("Unknown scope category '{k}'")));
+    }
+    if !keys.is_empty() && kind != "confidential" {
+        return Err(bad(
+            "Only a confidential app (one with a secret) can borrow ESI tokens",
+        ));
+    }
+    Ok(crate::scopes::CATEGORIES
+        .iter()
+        .filter(|c| keys.iter().any(|k| k == c.key))
+        .map(|c| c.key.to_string())
+        .collect())
 }
 
 fn validate_scopes(scopes: &[String], allow_refresh: bool) -> Result<Vec<String>, AdminError> {

@@ -279,7 +279,7 @@ pub fn grantable(choice: &ScopeChoice, key: &str) -> bool {
     category(key).is_some_and(|c| !c.required) && level_of(choice, key) != Level::Off
 }
 
-fn scopes_of(keys: &[&str]) -> Vec<String> {
+pub fn scopes_of(keys: &[&str]) -> Vec<String> {
     let mut out = BTreeSet::new();
     for key in keys {
         if let Some(c) = category(key) {

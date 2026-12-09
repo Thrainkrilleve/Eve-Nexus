@@ -245,6 +245,7 @@ async fn code_pkce_refresh_and_denials() {
                 state_id: Some(state_id),
                 group_id: None,
             }],
+            esi_categories: vec![],
         },
     )
     .await
@@ -265,6 +266,7 @@ async fn code_pkce_refresh_and_denials() {
                 allow_refresh: false,
                 enabled: true,
                 rules: vec![],
+                esi_categories: vec![],
             },
         )
         .await
@@ -550,6 +552,7 @@ async fn code_pkce_refresh_and_denials() {
             allow_refresh: false,
             enabled: true,
             rules: vec![],
+            esi_categories: vec![],
         },
     )
     .await
@@ -1132,6 +1135,7 @@ async fn read_api_scopes_and_revocation() {
                     state_id: Some(state_id),
                     group_id: None,
                 }],
+                esi_categories: vec![],
             },
         )
         .await

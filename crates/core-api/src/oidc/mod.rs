@@ -4,7 +4,9 @@
 //! Cut-down OpenID Provider. See `docs/design/oidc-provider.md`.
 
 mod crypto;
+mod esi_loan;
 pub use crypto::reseal_signing_keys;
+pub use esi_loan::LoanCache;
 mod model;
 mod protocol;
 mod read_api;
@@ -64,6 +66,7 @@ pub fn read_router() -> Router<AppState> {
         .route("/ext/v1/me", get(read_api::me))
         .route("/ext/v1/me/groups", get(read_api::my_groups))
         .route("/ext/v1/me/characters", get(read_api::my_characters))
+        .route("/ext/v1/esi-token", post(esi_loan::lend))
         // Anything else under /ext is a JSON 404, never the web app's index.html with a 200:
         // an add-on probing for an endpoint must not mistake the SPA for an answer.
         .route("/ext", any(read_api_not_found))
@@ -117,7 +120,7 @@ fn discovery_document(issuer: &str) -> serde_json::Value {
             "sub", "name", "preferred_username", "iss", "aud", "exp", "iat", "nonce",
             "auth_time", "at_hash", "jti", "azp",
             "eve_character_id", "corporation_id", "corporation_name", "alliance_id", "alliance_name",
-            "groups", "state", "eve"
+            "groups", "state", "eve", "character_id", "character_name", "characters", "app_access"
         ],
         "request_parameter_supported": false,
         "request_uri_parameter_supported": false,

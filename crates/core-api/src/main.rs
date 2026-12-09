@@ -127,6 +127,8 @@ pub struct AppState {
     pub oidc_jwks_throttle: Arc<OptionalIpThrottle>,
     /// `/oauth/userinfo` and end-session. Cheap, public, and not a place to loop.
     pub oidc_userinfo_throttle: Arc<OptionalIpThrottle>,
+    /// ESI access tokens lent to apps (`docs/design/esi-token-loan.md`), per app and character.
+    pub esi_loan_cache: Arc<oidc::LoanCache>,
     /// ESI mail-body reads, per viewer. The text is fetched from CCP on every view.
     pub mail_read_throttle: Arc<AccountThrottle>,
     /// Encrypts + authenticates short-lived cookies (SSO PKCE state).
@@ -271,6 +273,7 @@ async fn async_main(
         oidc_jwks_throttle: Arc::new(OptionalIpThrottle::new(config.oidc_jwks_per_minute)),
         oidc_userinfo_throttle: Arc::new(OptionalIpThrottle::new(60)),
         mail_read_throttle: Arc::new(AccountThrottle::new(10)),
+        esi_loan_cache: Arc::new(oidc::LoanCache::default()),
         token_cache: Arc::default(),
         db,
         config: Arc::clone(&config),

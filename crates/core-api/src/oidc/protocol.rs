@@ -244,6 +244,7 @@ fn client_clone(c: &ClientRow) -> ClientRow {
         allow_refresh: c.allow_refresh,
         enabled: c.enabled,
         created_at: c.created_at,
+        esi_categories: c.esi_categories.clone(),
     }
 }
 
@@ -357,8 +358,16 @@ pub async fn authorize(
             return reject(StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong");
         }
     };
-    let needs_consent =
-        ready.prompt.consent || !granted.as_ref().is_some_and(|g| covers(g, &ready.scopes));
+    let esi_agreed = match grant_esi(db, account_id, ready.client.id).await {
+        Ok(g) => g,
+        Err(e) => {
+            tracing::error!(error = %e, "OIDC grant lookup failed");
+            return reject(StatusCode::INTERNAL_SERVER_ERROR, "Something went wrong");
+        }
+    };
+    let needs_consent = ready.prompt.consent
+        || !granted.as_ref().is_some_and(|g| covers(g, &ready.scopes))
+        || esi_needs_consent(&ready.client, esi_agreed.as_deref());
     if ready.prompt.none && needs_consent {
         return redirect_err(input, "consent_required", "Consent is required");
     }
@@ -518,7 +527,34 @@ pub struct ConsentView {
     pub client_name: String,
     pub redirect_host: String,
     pub scopes: Vec<ScopeView>,
+    /// ESI categories the app may borrow tokens for, once the pilot agrees.
+    pub esi_categories: Vec<EsiCategoryView>,
     pub needs_consent: bool,
+}
+
+#[derive(Serialize)]
+pub struct EsiCategoryView {
+    pub key: String,
+    pub label: &'static str,
+    pub description: &'static str,
+}
+
+/// Labels for an app's ESI categories, in catalogue order. Unknown keys are left out.
+pub fn esi_category_views(keys: &[String]) -> Vec<EsiCategoryView> {
+    crate::scopes::CATEGORIES
+        .iter()
+        .filter(|c| keys.iter().any(|k| k == c.key))
+        .map(|c| EsiCategoryView {
+            key: c.key.to_string(),
+            label: c.label,
+            description: c.description,
+        })
+        .collect()
+}
+
+/// The app now declares an ESI category the pilot hasn't agreed to lend it.
+pub fn esi_needs_consent(client: &ClientRow, agreed: Option<&[String]>) -> bool {
+    !client.esi_categories.is_empty() && !agreed.is_some_and(|a| covers(a, &client.esi_categories))
 }
 
 pub async fn consent_view(
@@ -534,9 +570,14 @@ pub async fn consent_view(
     let granted = grant_scopes(db, account_id, client.id)
         .await
         .map_err(db_status)?;
-    let needs_consent =
-        txn.prompt_consent || !granted.as_ref().is_some_and(|g| covers(g, &txn.scopes));
+    let esi_agreed = grant_esi(db, account_id, client.id)
+        .await
+        .map_err(db_status)?;
+    let needs_consent = txn.prompt_consent
+        || !granted.as_ref().is_some_and(|g| covers(g, &txn.scopes))
+        || esi_needs_consent(&client, esi_agreed.as_deref());
     let host = UrlHost::of(&txn.redirect_uri);
+    let esi_categories = esi_category_views(&client.esi_categories);
     Ok(ConsentView {
         client_name: client.name,
         redirect_host: host,
@@ -552,6 +593,7 @@ pub async fn consent_view(
                 }
             })
             .collect(),
+        esi_categories,
         needs_consent,
     })
 }
@@ -653,18 +695,20 @@ pub async fn consent_submit(
     }
     let mut tx = db.begin().await.map_err(db_status)?;
     sqlx::query(
-        "INSERT INTO oidc_grants (account_id, client_id, scopes)
-         VALUES ($1, $2, $3)
+        "INSERT INTO oidc_grants (account_id, client_id, scopes, esi_categories)
+         VALUES ($1, $2, $3, $4)
          ON CONFLICT (account_id, client_id) DO UPDATE
          SET scopes = (
                 SELECT COALESCE(ARRAY_AGG(DISTINCT s ORDER BY s), '{}')
                 FROM unnest(oidc_grants.scopes || EXCLUDED.scopes) AS s
              ),
+             esi_categories = EXCLUDED.esi_categories,
              granted_at = NOW()",
     )
     .bind(account_id)
     .bind(client.id)
     .bind(&txn.scopes)
+    .bind(&client.esi_categories)
     .execute(&mut *tx)
     .await
     .map_err(db_status)?;
@@ -674,7 +718,11 @@ pub async fn consent_submit(
         ip,
         "oidc.consent_granted",
         &client.id.to_string(),
-        json!({ "client_id": client.client_id, "scopes": txn.scopes }),
+        json!({
+            "client_id": client.client_id,
+            "scopes": txn.scopes,
+            "esi_categories": client.esi_categories,
+        }),
     )
     .await
     .map_err(db_status)?;
@@ -907,7 +955,7 @@ pub async fn issue_token(
     }
 }
 
-async fn authenticate(
+pub(super) async fn authenticate(
     db: &PgPool,
     client_id: &str,
     secret: &str,
@@ -1443,10 +1491,16 @@ fn insert_some(map: &mut Map<String, Value>, key: &str, value: Option<impl Into<
 fn claim_set(id: &Identity, scopes: &[String]) -> Map<String, Value> {
     let mut m = Map::new();
     m.insert("sub".into(), json!(id.account.to_string()));
+    // Tokens are only issued, and userinfo only answers, while the app's access rules
+    // (State, groups, blacklist) let the pilot in. Apps that want a gate claim can read this.
+    m.insert("app_access".into(), json!(true));
     if scopes.iter().any(|s| s == "profile") {
         insert_some(&mut m, "name", id.name.clone());
         insert_some(&mut m, "preferred_username", id.name.clone());
         insert_some(&mut m, "eve_character_id", id.character_id);
+        // The same main character under the names Alliance Auth's plugins use.
+        insert_some(&mut m, "character_id", id.character_id);
+        insert_some(&mut m, "character_name", id.name.clone());
         insert_some(&mut m, "corporation_id", id.corporation_id);
         insert_some(&mut m, "corporation_name", id.corporation_name.clone());
         insert_some(&mut m, "alliance_id", id.alliance_id);
@@ -1572,7 +1626,38 @@ pub async fn userinfo(db: &PgPool, raw: &str) -> Result<Map<String, Value>, OAut
         .await
         .map_err(db_oauth)?;
     tx.commit().await.map_err(db_oauth)?;
-    Ok(claim_set(&identity, &grant.scopes))
+    let mut claims = claim_set(&identity, &grant.scopes);
+    if grant.scopes.iter().any(|s| s == "characters") {
+        let characters = super::read_api::load_characters(db, grant.account_id, false)
+            .await
+            .map_err(db_oauth)?;
+        claims.insert("characters".into(), characters_claim(&characters));
+    }
+    Ok(claims)
+}
+
+/// Every character on the account, flat, in the shape Alliance Auth's plugins use.
+fn characters_claim(characters: &[super::read_api::Character]) -> Value {
+    Value::Array(
+        characters
+            .iter()
+            .map(|c| {
+                let mut o = Map::new();
+                o.insert("character_id".into(), json!(c.character_id));
+                o.insert("character_name".into(), json!(c.name));
+                o.insert("is_main".into(), json!(c.is_main));
+                if let Some(corp) = &c.corporation {
+                    o.insert("corporation_id".into(), json!(corp.id));
+                    insert_some(&mut o, "corporation_name", corp.name.clone());
+                }
+                if let Some(ally) = &c.alliance {
+                    o.insert("alliance_id".into(), json!(ally.id));
+                    insert_some(&mut o, "alliance_name", ally.name.clone());
+                }
+                Value::Object(o)
+            })
+            .collect(),
+    )
 }
 
 /// What a valid access token allows: whose data, and which scopes.
@@ -1799,7 +1884,11 @@ async fn revoke_family(tx: &mut Tx<'_>, family: Uuid) -> Result<(), sqlx::Error>
 
 /// One statement, so the caller can pass either the pool or the open transaction's connection.
 /// Passing the pool while a transaction is held would check out a second connection.
-async fn account_may<'e, E>(exec: E, client_id: Uuid, account_id: Uuid) -> Result<bool, sqlx::Error>
+pub(super) async fn account_may<'e, E>(
+    exec: E,
+    client_id: Uuid,
+    account_id: Uuid,
+) -> Result<bool, sqlx::Error>
 where
     E: sqlx::Executor<'e, Database = Postgres>,
 {
@@ -1850,6 +1939,24 @@ where
         .bind(client)
         .fetch_optional(exec)
         .await
+}
+
+/// ESI categories the pilot agreed to lend the app; `None` without a grant.
+pub(super) async fn grant_esi<'e, E>(
+    exec: E,
+    account: Uuid,
+    client: Uuid,
+) -> Result<Option<Vec<String>>, sqlx::Error>
+where
+    E: sqlx::Executor<'e, Database = Postgres>,
+{
+    sqlx::query_scalar(
+        "SELECT esi_categories FROM oidc_grants WHERE account_id = $1 AND client_id = $2",
+    )
+    .bind(account)
+    .bind(client)
+    .fetch_optional(exec)
+    .await
 }
 
 async fn load_client(db: &PgPool, client_id: &str) -> Result<Option<ClientRow>, sqlx::Error> {
@@ -2028,11 +2135,29 @@ pub struct ConnectedApp {
     pub name: String,
     pub scopes: Vec<String>,
     pub granted_at: chrono::DateTime<Utc>,
+    /// ESI categories the app may borrow: what the pilot agreed to and the app still declares.
+    pub esi_categories: Vec<String>,
+    /// ESI tokens lent to the app in the last 30 days, and for which characters.
+    pub loans_30d: i64,
+    pub last_lent_at: Option<chrono::DateTime<Utc>>,
+    pub borrowed_characters: Vec<String>,
 }
 
 pub async fn list_grants(db: &PgPool, account: Uuid) -> Result<Vec<ConnectedApp>, sqlx::Error> {
     sqlx::query_as(
-        "SELECT c.client_id, c.name, g.scopes, g.granted_at
+        "SELECT c.client_id, c.name, g.scopes, g.granted_at,
+                ARRAY(SELECT unnest(g.esi_categories) INTERSECT SELECT unnest(c.esi_categories)
+                      ORDER BY 1) AS esi_categories,
+                (SELECT COUNT(*) FROM esi_token_loans l
+                 WHERE l.client_id = g.client_id AND l.account_id = g.account_id
+                   AND l.lent_at > NOW() - INTERVAL '30 days') AS loans_30d,
+                (SELECT MAX(l.lent_at) FROM esi_token_loans l
+                 WHERE l.client_id = g.client_id AND l.account_id = g.account_id) AS last_lent_at,
+                ARRAY(SELECT DISTINCT ch.character_name FROM esi_token_loans l
+                      JOIN characters ch ON ch.character_id = l.character_id
+                      WHERE l.client_id = g.client_id AND l.account_id = g.account_id
+                        AND l.lent_at > NOW() - INTERVAL '30 days'
+                      ORDER BY 1) AS borrowed_characters
          FROM oidc_grants g
          JOIN oidc_clients c ON c.id = g.client_id
          WHERE g.account_id = $1
@@ -2286,6 +2411,9 @@ pub async fn purge_expired(db: &PgPool) -> Result<(), sqlx::Error> {
         .execute(db)
         .await?;
     sqlx::query("DELETE FROM oidc_refresh_tokens WHERE expires_at < NOW() - INTERVAL '1 day'")
+        .execute(db)
+        .await?;
+    sqlx::query("DELETE FROM esi_token_loans WHERE lent_at < NOW() - INTERVAL '90 days'")
         .execute(db)
         .await?;
     sqlx::query(
