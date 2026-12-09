@@ -403,10 +403,10 @@ pub struct LookupQuery {
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 pub struct LookupHit {
-    id: i64,
-    name: String,
+    pub id: i64,
+    pub name: String,
     #[serde(default)]
-    category: String,
+    pub category: String,
 }
 
 #[derive(Deserialize, Default)]
@@ -430,11 +430,23 @@ pub async fn lookup(
     if !account.has_permission(crate::org::PERMISSION) {
         require_read(&account)?;
     }
-    let name = q.name.trim();
+    find_entities(&state, account.account_id, &q.name)
+        .await
+        .map(Json)
+}
+
+/// Corporations, alliances and factions matching `name`: any part of a name Sovrel already
+/// knows, or exactly at ESI. Throttled per account. Callers check who may look up.
+pub async fn find_entities(
+    state: &AppState,
+    account: Uuid,
+    name: &str,
+) -> Result<Vec<LookupHit>, AdminError> {
+    let name = name.trim();
     if name.chars().count() < 3 || name.chars().count() > 100 {
         return Err(bad("Type at least 3 characters of the name"));
     }
-    if !state.lookup_throttle.allow(account.account_id) {
+    if !state.lookup_throttle.allow(account) {
         return Err((
             StatusCode::TOO_MANY_REQUESTS,
             "Too many lookups; try again in a minute".into(),
@@ -458,7 +470,7 @@ pub async fn lookup(
     .map(|(id, name, category)| LookupHit { id, name, category })
     .collect();
 
-    match esi_exact_names(&state, name).await {
+    match esi_exact_names(state, name).await {
         Ok(found) => {
             for hit in found {
                 if !hits.iter().any(|h| h.id == hit.id) {
@@ -470,7 +482,7 @@ pub async fn lookup(
         Err(e) if hits.is_empty() => return Err(e),
         Err((_, msg)) => tracing::warn!(error = %msg, "Name lookup fell back to known names"),
     }
-    Ok(Json(hits))
+    Ok(hits)
 }
 
 /// Escapes `%`, `_` and `\` for an ILIKE pattern.

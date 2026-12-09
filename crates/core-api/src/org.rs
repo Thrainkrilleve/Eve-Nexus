@@ -14,6 +14,10 @@
 //!   answer 404, so their existence doesn't leak.
 //! - **Corporation units** are created automatically (`place`) when the main of a pilot in a
 //!   member alliance is evaluated, and move with the corp if it joins another member alliance.
+//! - **Holding corps** (`is_holding`, migration 0037) hang under the corporation that added
+//!   them. Only that corporation's leaders, the holding corp's own leaders and superadmins lead
+//!   one: leadership flowing down from an alliance or coalition stops above it, and roll-ups
+//!   from above leave it out. Nobody belongs to one; pilots belong where their main is.
 //! - **The org sync** (`sweep`, queue `org.sync`) reads public corp / alliance info (CEO,
 //!   executor) hourly, and directors' roles from pilots who granted
 //!   `esi-characters.read_corporation_roles.v1`.
@@ -56,6 +60,15 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/org", get(my_org))
         .route("/org/units/{id}", get(unit_detail))
+        .route(
+            "/org/units/{id}/holdings",
+            get(list_holdings).post(add_holding),
+        )
+        .route(
+            "/org/units/{id}/holdings/{holding}",
+            axum::routing::delete(remove_holding),
+        )
+        .route("/org/holdings/lookup", get(lookup_holding))
         .route("/admin/org", get(admin_overview))
         .route("/admin/org/root", post(create_root))
         .route("/admin/org/alliances", post(add_alliance))
@@ -87,7 +100,7 @@ pub async fn place(tx: &mut Tx<'_>, account: Option<Uuid>) -> Result<u64, sqlx::
          ORDER BY c.corporation_id
          ON CONFLICT (kind, eve_id) DO UPDATE
              SET parent_id = EXCLUDED.parent_id, updated_at = NOW()
-             WHERE org_units.parent_id IS NOT NULL
+             WHERE org_units.parent_id IS NOT NULL AND NOT org_units.is_holding
                AND org_units.parent_id IS DISTINCT FROM EXCLUDED.parent_id",
     )
     .bind(account)
@@ -124,7 +137,8 @@ pub async fn member_chain(db: &PgPool, account: Uuid) -> Result<Vec<Uuid>, sqlx:
     .await
 }
 
-/// Every unit the account leads: the ones it leads directly and everything below them.
+/// Every unit the account leads: the ones it leads directly and everything below them, except
+/// holding corps, which only their own corporation's leaders (and superadmins) lead.
 pub async fn led_units(
     db: &PgPool,
     account: Uuid,
@@ -140,9 +154,12 @@ pub async fn led_units(
              SELECT id, 0 AS depth FROM direct
              UNION
              SELECT u.id, down.depth + 1 FROM org_units u JOIN down ON u.parent_id = down.id
-             WHERE down.depth < 8
+             WHERE down.depth < 8 AND NOT u.is_holding
          )
-         SELECT DISTINCT id FROM down",
+         SELECT id FROM down
+         UNION
+         SELECT h.id FROM org_units h
+         WHERE h.is_holding AND ($2 OR h.parent_id IN (SELECT id FROM direct))",
     )
     .bind(account)
     .bind(is_superadmin)
@@ -150,7 +167,8 @@ pub async fn led_units(
     .await
 }
 
-/// Whether the account leads `unit` or any unit above it (superadmins lead everything).
+/// Whether the account leads `unit` or any unit above it (superadmins lead everything). For a
+/// holding corp, only its own leaders and those of the corporation it belongs to.
 pub async fn can_lead(
     db: &PgPool,
     account: Uuid,
@@ -162,13 +180,28 @@ pub async fn can_lead(
              OR EXISTS (
                  SELECT 1 FROM org_ancestors($2) a
                  JOIN org_unit_leaders l ON l.org_unit_id = a.id
-                 WHERE l.account_id = $1)",
+                 WHERE l.account_id = $1
+                   AND (a.depth <= 1 OR NOT EXISTS (
+                        SELECT 1 FROM org_units h WHERE h.id = $2 AND h.is_holding)))",
     )
     .bind(account)
     .bind(unit)
     .bind(is_superadmin)
     .fetch_one(db)
     .await
+}
+
+/// The holding corps the account leads, for roll-ups from their corporation's page.
+pub async fn led_holdings(
+    db: &PgPool,
+    account: Uuid,
+    is_superadmin: bool,
+) -> Result<Vec<Uuid>, sqlx::Error> {
+    let led = led_units(db, account, is_superadmin).await?;
+    sqlx::query_scalar("SELECT id FROM org_units WHERE is_holding AND id = ANY($1)")
+        .bind(&led)
+        .fetch_all(db)
+        .await
 }
 
 /// Whether the account may see `unit`: one of its own units, or one it leads.
@@ -196,9 +229,11 @@ pub struct UnitSummary {
     slug: String,
     eve_id: Option<i64>,
     parent_id: Option<Uuid>,
+    #[sqlx(default)]
+    is_holding: bool,
 }
 
-const SUMMARY_COLS: &str = "id, kind, name, slug, eve_id, parent_id";
+const SUMMARY_COLS: &str = "id, kind, name, slug, eve_id, parent_id, is_holding";
 
 async fn summaries(db: &PgPool, ids: &[Uuid]) -> Result<Vec<UnitSummary>, sqlx::Error> {
     sqlx::query_as(sqlx::AssertSqlSafe(format!(
@@ -366,10 +401,16 @@ async fn unit_detail(
         .map_err(internal)?;
 
     let (children, members) = if lead {
+        let holdings = led_holdings(db, account.account_id, account.is_superadmin)
+            .await
+            .map_err(internal)?;
+        // Holding corps only for those who lead them, not for leaders of the alliance above.
         let kids: Vec<UnitSummary> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
-            "SELECT {SUMMARY_COLS} FROM org_units WHERE parent_id = $1 ORDER BY name"
+            "SELECT {SUMMARY_COLS} FROM org_units
+             WHERE parent_id = $1 AND (NOT is_holding OR id = ANY($2)) ORDER BY name"
         )))
         .bind(id)
+        .bind(&holdings)
         .fetch_all(db)
         .await
         .map_err(internal)?;
@@ -410,6 +451,307 @@ async fn unit_detail(
 // ---------------------------------------------------------------------------
 // Admin: GET /api/v1/admin/org
 // ---------------------------------------------------------------------------
+
+// ---------------------------------------------------------------------------
+// Holding corps: /api/v1/org/units/{corp}/holdings
+// ---------------------------------------------------------------------------
+
+/// Holding corps a corporation may have.
+const MAX_HOLDINGS: i64 = 20;
+/// Public corp info newer than this is used as it is when a holding corp is added.
+const FRESH_CORP_INFO_SECS: f64 = 3600.0;
+
+/// The corporation whose holding corps the account manages: a member corporation (not itself a
+/// holding corp) that the account leads directly, as CEO, director or through its leadership
+/// group, or any for superadmins. Leading the alliance above isn't enough: holding corps stay
+/// inside their corporation. 404 otherwise.
+async fn holding_owner(
+    db: &PgPool,
+    account: &CurrentAccount,
+    corp: Uuid,
+) -> Result<(), AdminError> {
+    let ok: bool = sqlx::query_scalar(
+        "SELECT EXISTS (
+             SELECT 1 FROM org_units u
+             WHERE u.id = $1 AND u.kind = 'corporation' AND NOT u.is_holding
+               AND ($3 OR EXISTS (SELECT 1 FROM org_unit_leaders l
+                                  WHERE l.org_unit_id = u.id AND l.account_id = $2)))",
+    )
+    .bind(corp)
+    .bind(account.account_id)
+    .bind(account.is_superadmin)
+    .fetch_one(db)
+    .await
+    .map_err(internal)?;
+    if ok { Ok(()) } else { Err(not_found("Page")) }
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct HoldingView {
+    id: Uuid,
+    corporation_id: i64,
+    name: String,
+    /// From EVE's public data; `None` until read.
+    alliance_id: Option<i64>,
+    member_count: Option<i32>,
+    /// Characters registered in Sovrel that are in the holding corp.
+    registered_characters: i64,
+}
+
+async fn list_holdings(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    Path(corp): Path<Uuid>,
+) -> Result<Json<Vec<HoldingView>>, AdminError> {
+    holding_owner(&state.db, &account, corp).await?;
+    let rows: Vec<HoldingView> = sqlx::query_as(
+        "SELECT u.id, u.eve_id AS corporation_id, u.name, i.alliance_id, i.member_count,
+                (SELECT COUNT(*) FROM characters c WHERE c.corporation_id = u.eve_id)
+                    AS registered_characters
+         FROM org_units u
+         LEFT JOIN eve_corporation_info i ON i.corporation_id = u.eve_id
+         WHERE u.parent_id = $1 AND u.is_holding
+         ORDER BY u.name",
+    )
+    .bind(corp)
+    .fetch_all(&state.db)
+    .await
+    .map_err(internal)?;
+    Ok(Json(rows))
+}
+
+#[derive(Deserialize)]
+struct LookupQuery {
+    name: String,
+}
+
+/// Corporations by name, for corporation leaders adding a holding corp.
+async fn lookup_holding(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    axum::extract::Query(q): axum::extract::Query<LookupQuery>,
+) -> Result<Json<Vec<crate::admin::LookupHit>>, AdminError> {
+    let directly_leads: bool = account.is_superadmin
+        || sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM org_unit_leaders l JOIN org_units u ON u.id = l.org_unit_id
+                            WHERE l.account_id = $1 AND u.kind = 'corporation' AND NOT u.is_holding)",
+        )
+        .bind(account.account_id)
+        .fetch_one(&state.db)
+        .await
+        .map_err(internal)?;
+    if !directly_leads {
+        return Err(not_found("Page"));
+    }
+    let hits = crate::admin::find_entities(&state, account.account_id, &q.name).await?;
+    Ok(Json(
+        hits.into_iter()
+            .filter(|h| h.category == "corporation")
+            .collect(),
+    ))
+}
+
+#[derive(Deserialize)]
+struct HoldingInput {
+    corporation_id: i64,
+}
+
+/// Public info of a corporation: what Sovrel read in the last hour, or a fresh read from ESI.
+async fn corp_info(state: &AppState, id: i64) -> Result<CorpInfo, AdminError> {
+    let known: Option<CorpInfo> = sqlx::query_as(
+        "SELECT name, ceo_id, alliance_id, member_count FROM eve_corporation_info
+         WHERE corporation_id = $1 AND synced_at > NOW() - make_interval(secs => $2)",
+    )
+    .bind(id)
+    .bind(FRESH_CORP_INFO_SECS)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(internal)?;
+    if let Some(info) = known {
+        return Ok(info);
+    }
+    // The ETag is never committed under this key, so ESI always answers in full.
+    let key = format!("holding:corporation:{id}");
+    match fetch::<CorpInfo>(state, &format!("/corporations/{id}"), &key, None).await {
+        Ok(Some((info, _))) => {
+            sqlx::query(
+                "INSERT INTO eve_corporation_info (corporation_id, name, ceo_id, alliance_id, member_count, synced_at)
+                 VALUES ($1, $2, $3, $4, $5, NOW())
+                 ON CONFLICT (corporation_id) DO UPDATE SET name = EXCLUDED.name,
+                     ceo_id = EXCLUDED.ceo_id, alliance_id = EXCLUDED.alliance_id,
+                     member_count = EXCLUDED.member_count, synced_at = NOW()",
+            )
+            .bind(id)
+            .bind(&info.name)
+            .bind(info.ceo_id)
+            .bind(info.alliance_id)
+            .bind(info.member_count)
+            .execute(&state.db)
+            .await
+            .map_err(internal)?;
+            Ok(info)
+        }
+        Ok(None) => Err(bad("EVE's API didn't return that corporation; try again")),
+        Err(EsiError::ApiStatus(400 | 404, _)) => Err(bad("EVE has no corporation with that ID")),
+        Err(e) => {
+            tracing::warn!(corporation_id = id, error = %e, "Could not read corporation info");
+            Err((
+                StatusCode::BAD_GATEWAY,
+                "Could not read the corporation from EVE's API; try again in a minute".into(),
+            ))
+        }
+    }
+}
+
+async fn add_holding(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Path(corp): Path<Uuid>,
+    Json(input): Json<HoldingInput>,
+) -> Result<(StatusCode, Json<Created>), AdminError> {
+    session::require_same_origin(&headers, &state.config.public_origin())?;
+    holding_owner(&state.db, &account, corp).await?;
+    if input.corporation_id <= 0 {
+        return Err(bad("Pick the corporation from EVE"));
+    }
+    let info = corp_info(&state, input.corporation_id).await?;
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    // Lock the owner so the count below holds.
+    let owner_eve: i64 =
+        sqlx::query_scalar("SELECT eve_id FROM org_units WHERE id = $1 FOR UPDATE")
+            .bind(corp)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(internal)?;
+    if owner_eve == input.corporation_id {
+        return Err(bad("A corporation can't be its own holding corp"));
+    }
+    if let Some(alliance) = info.alliance_id {
+        let member: bool = sqlx::query_scalar(
+            "SELECT EXISTS (SELECT 1 FROM org_units WHERE kind = 'alliance' AND eve_id = $1)",
+        )
+        .bind(alliance)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(internal)?;
+        if member {
+            return Err(bad(
+                "That corporation is in a member alliance, so it already has its own page",
+            ));
+        }
+    }
+    let existing: Option<(Uuid, bool, Option<Uuid>)> = sqlx::query_as(
+        "SELECT id, is_holding, parent_id FROM org_units WHERE kind = 'corporation' AND eve_id = $1",
+    )
+    .bind(input.corporation_id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(internal)?;
+    match existing {
+        Some((_, true, Some(p))) if p == corp => {
+            return Err(bad("That corporation is already one of your holding corps"));
+        }
+        Some((_, true, _)) => {
+            return Err(bad(
+                "That corporation is already another corporation's holding corp",
+            ));
+        }
+        Some(_) => return Err(bad("That corporation already has its own page in Sovrel")),
+        None => {}
+    }
+    let count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM org_units WHERE parent_id = $1 AND is_holding")
+            .bind(corp)
+            .fetch_one(&mut *tx)
+            .await
+            .map_err(internal)?;
+    if count >= MAX_HOLDINGS {
+        return Err(bad(format!(
+            "A corporation can have at most {MAX_HOLDINGS} holding corps"
+        )));
+    }
+    let id: Uuid = sqlx::query_scalar(
+        "INSERT INTO org_units (kind, parent_id, eve_id, name, slug, is_holding)
+         VALUES ('corporation', $1, $2, $3, $4, TRUE) RETURNING id",
+    )
+    .bind(corp)
+    .bind(input.corporation_id)
+    .bind(&info.name)
+    .bind(slug_for("corporation", Some(input.corporation_id)))
+    .fetch_one(&mut *tx)
+    .await
+    .map_err(conflict)?;
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        "org.holding_added",
+        "org_unit",
+        id,
+        serde_json::json!({
+            "corporation_id": input.corporation_id,
+            "name": info.name,
+            "holding_of": corp,
+        }),
+    )
+    .await?;
+    tx.commit().await.map_err(internal)?;
+    queue_sync(&state.db).await;
+    Ok((StatusCode::CREATED, Json(Created { id })))
+}
+
+async fn remove_holding(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+    ClientIp(ip): ClientIp,
+    headers: HeaderMap,
+    Path((corp, holding)): Path<(Uuid, Uuid)>,
+) -> Result<StatusCode, AdminError> {
+    session::require_same_origin(&headers, &state.config.public_origin())?;
+    holding_owner(&state.db, &account, corp).await?;
+    let mut tx = state.db.begin().await.map_err(internal)?;
+    let gone: Option<(i64, String)> = sqlx::query_as(
+        "DELETE FROM org_units WHERE id = $1 AND parent_id = $2 AND is_holding
+         RETURNING eve_id, name",
+    )
+    .bind(holding)
+    .bind(corp)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(internal)?;
+    let Some((eve_id, name)) = gone else {
+        return Err(not_found("Holding corp"));
+    };
+    // Its wallet and structure connections go with its page, as when they're disconnected:
+    // nothing keeps reading a corporation Sovrel no longer shows. Structure rows and events
+    // follow structure_sources.
+    for sql in [
+        "DELETE FROM corp_wallet_sources WHERE corporation_id = $1",
+        "DELETE FROM corp_wallet_journal WHERE corporation_id = $1",
+        "DELETE FROM corp_wallet_balances WHERE corporation_id = $1",
+        "DELETE FROM structure_sources WHERE corporation_id = $1",
+    ] {
+        sqlx::query(sql)
+            .bind(eve_id)
+            .execute(&mut *tx)
+            .await
+            .map_err(internal)?;
+    }
+    audit(
+        &mut tx,
+        account.account_id,
+        ip,
+        "org.holding_removed",
+        "org_unit",
+        holding,
+        serde_json::json!({ "corporation_id": eve_id, "name": name, "holding_of": corp }),
+    )
+    .await?;
+    tx.commit().await.map_err(internal)?;
+    Ok(StatusCode::NO_CONTENT)
+}
 
 fn require_admin(account: &CurrentAccount) -> Result<(), AdminError> {
     account
@@ -480,10 +822,11 @@ async fn admin_overview(
         leader_group_id: Option<Uuid>,
         leader_group_name: Option<String>,
         info_synced_at: Option<DateTime<Utc>>,
+        is_holding: bool,
     }
     let rows: Vec<Row> = sqlx::query_as(
         "SELECT u.id, u.kind, u.name, u.slug, u.eve_id, u.parent_id, u.leader_group_id,
-                g.name AS leader_group_name,
+                u.is_holding, g.name AS leader_group_name,
                 COALESCE(ci.synced_at, ai.synced_at) AS info_synced_at
          FROM org_units u
          LEFT JOIN groups g ON g.id = u.leader_group_id
@@ -509,6 +852,7 @@ async fn admin_overview(
                 slug: r.slug,
                 eve_id: r.eve_id,
                 parent_id: r.parent_id,
+                is_holding: r.is_holding,
             },
         });
     }
@@ -849,7 +1193,7 @@ async fn sync_now(
 // Org sync: CEO, executor and director roles from ESI
 // ---------------------------------------------------------------------------
 
-#[derive(Deserialize)]
+#[derive(Deserialize, sqlx::FromRow)]
 struct CorpInfo {
     name: String,
     ceo_id: Option<i64>,

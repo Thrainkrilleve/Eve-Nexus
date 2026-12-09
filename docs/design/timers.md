@@ -43,6 +43,7 @@ before it comes out.
   in the structure list. The same sweep reads their reinforcement notifications from
   `structure_events` (`SkyhookLostShields`, `SovStructureReinforced`, `OrbitalReinforced`,
   `MercenaryDenReinforced`) and adds one timer per notification, for the same page as above.
+  A [holding corp](holding-corps.md)'s timers go to the corporation that holds it.
   Like structure timers they can be moved and given notes, not deleted. Customs offices give
   their exit time as `reinforceExitTime`, read as a Windows file time.
 - **Discord posts.** Each timer goes only to the webhook of its own page. A page's channel
@@ -73,5 +74,4 @@ before it comes out.
 
 - Control towers (POS): their notifications aren't read yet. Add them by hand.
 - Moon extraction timers from the mining observer API.
-- Holding corporations (see the roadmap): their structures will be corporation-only by default.
 - Fleets: a timer will be the natural place to attach a fleet once fleets and PAPs are built.

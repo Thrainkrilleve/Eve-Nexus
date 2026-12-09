@@ -29,6 +29,8 @@ interface UnitSummary {
   slug: string;
   eve_id: number | null;
   parent_id: string | null;
+  /** A corporation outside the alliance that a member corporation keeps (org.rs). */
+  is_holding?: boolean;
 }
 interface MyOrg {
   configured: boolean;
@@ -506,11 +508,20 @@ function UnitPage({
           <h1 className="truncate text-2xl font-bold text-slate-100">
             {u.name}
           </h1>
-          <p className="text-xs text-slate-400">
-            {KIND[u.kind]} · <Users className="inline h-3 w-3" />{" "}
-            {detail.member_count} pilot{detail.member_count === 1 ? "" : "s"} on
-            Sovrel
-          </p>
+          {u.is_holding ? (
+            <p className="text-xs text-slate-400">
+              Holding corporation
+              {detail.path.length > 0 &&
+                ` of ${detail.path[detail.path.length - 1].name}`}{" "}
+              · seen only by its leaders
+            </p>
+          ) : (
+            <p className="text-xs text-slate-400">
+              {KIND[u.kind]} · <Users className="inline h-3 w-3" />{" "}
+              {detail.member_count} pilot
+              {detail.member_count === 1 ? "" : "s"} on Sovrel
+            </p>
+          )}
         </div>
         {detail.leaders.length > 0 && (
           <div className="flex flex-wrap gap-1.5 text-xs">
@@ -582,26 +593,31 @@ function UnitPage({
 
         <aside className="space-y-4">
           <About key={detail.about} detail={detail} onChanged={load} />
-          {detail.children && detail.children.length > 0 && (
+          {u.kind === "corporation" && !u.is_holding && detail.can_lead && (
+            <HoldingCorps unitId={u.id} onOpen={onOpen} />
+          )}
+          {detail.children && detail.children.some((c) => !c.is_holding) && (
             <section className="rounded-2xl border border-line bg-surface p-5">
               <h2 className="mb-2 text-xs font-semibold tracking-wider text-slate-500 uppercase">
                 {u.kind === "coalition" ? "Alliances" : "Corporations"}
               </h2>
               <ul className="space-y-1">
-                {detail.children.map((c) => (
-                  <li key={c.id}>
-                    <button
-                      onClick={() => onOpen(c.id)}
-                      className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-sm text-slate-200 hover:bg-canvas"
-                    >
-                      <OrgLogo unit={c} size="h-6 w-6" />
-                      <span className="flex-1 truncate">{c.name}</span>
-                      <span className="text-xs text-slate-500">
-                        {c.member_count}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                {detail.children
+                  .filter((c) => !c.is_holding)
+                  .map((c) => (
+                    <li key={c.id}>
+                      <button
+                        onClick={() => onOpen(c.id)}
+                        className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-sm text-slate-200 hover:bg-canvas"
+                      >
+                        <OrgLogo unit={c} size="h-6 w-6" />
+                        <span className="flex-1 truncate">{c.name}</span>
+                        <span className="text-xs text-slate-500">
+                          {c.member_count}
+                        </span>
+                      </button>
+                    </li>
+                  ))}
               </ul>
             </section>
           )}
@@ -676,6 +692,190 @@ function UnitPage({
         </aside>
       </div>
     </div>
+  );
+}
+
+interface Holding {
+  id: string;
+  corporation_id: number;
+  name: string;
+  alliance_id: number | null;
+  member_count: number | null;
+  registered_characters: number;
+}
+interface CorpHit {
+  id: number;
+  name: string;
+}
+
+/**
+ * A corporation's holding corps, for its CEO, directors and leadership group. The server answers
+ * 404 to anyone else (alliance leaders included), and the section stays hidden.
+ */
+function HoldingCorps({
+  unitId,
+  onOpen,
+}: {
+  unitId: string;
+  onOpen: (id: string) => void;
+}) {
+  const [list, setList] = useState<Holding[] | null>(null);
+  const [hidden, setHidden] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [hits, setHits] = useState<CorpHit[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const base = `/api/v1/org/units/${unitId}/holdings`;
+
+  const load = useCallback(() => {
+    apiGet<Holding[]>(base)
+      .then(setList)
+      .catch(() => setHidden(true));
+  }, [base]);
+  useEffect(load, [load]);
+
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await f();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const search = (e: React.FormEvent) => {
+    e.preventDefault();
+    void run(async () => {
+      setHits(
+        await apiGet<CorpHit[]>(
+          `/api/v1/org/holdings/lookup?name=${encodeURIComponent(query.trim())}`,
+        ),
+      );
+    });
+  };
+
+  if (hidden || !list) return null;
+  return (
+    <section className="rounded-2xl border border-line bg-surface p-5">
+      <div className="mb-2 flex items-center justify-between">
+        <h2 className="text-xs font-semibold tracking-wider text-slate-500 uppercase">
+          Holding corps
+        </h2>
+        <button
+          onClick={() => {
+            setAdding((a) => !a);
+            setHits(null);
+            setError(null);
+          }}
+          className="flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100"
+        >
+          <Plus className="h-3.5 w-3.5" /> Add
+        </button>
+      </div>
+      <p className="mb-2 text-[11px] text-slate-500">
+        Corporations outside the alliance that you keep for structures, assets
+        or ISK. Only your corporation&apos;s leaders see them; alliance pages
+        leave them out. Being in one gives no access.
+      </p>
+      {adding && (
+        <div className="mb-3 space-y-2 rounded-xl border border-line p-2.5">
+          <form onSubmit={search} className="flex gap-1.5">
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Corporation name"
+              aria-label="Corporation name"
+              className="min-w-0 flex-1 rounded-lg border border-line bg-canvas px-2 py-1 text-xs text-slate-100"
+            />
+            <button
+              disabled={busy || query.trim().length < 3}
+              className="rounded-lg border border-line px-2 text-xs text-slate-200 disabled:opacity-40"
+            >
+              Find
+            </button>
+          </form>
+          {hits && hits.length === 0 && (
+            <p className="text-[11px] text-slate-500">
+              No corporation by that name. EVE matches whole names.
+            </p>
+          )}
+          {hits?.map((h) => (
+            <button
+              key={h.id}
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  await apiSend("POST", base, { corporation_id: h.id });
+                  setAdding(false);
+                  setHits(null);
+                  setQuery("");
+                  load();
+                })
+              }
+              className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1 text-left text-xs text-slate-200 hover:bg-canvas disabled:opacity-40"
+            >
+              <img
+                src={`https://images.evetech.net/corporations/${h.id}/logo?size=32`}
+                alt=""
+                className="h-5 w-5 rounded"
+              />
+              <span className="flex-1 truncate">{h.name}</span>
+              <Plus className="h-3.5 w-3.5 text-slate-500" />
+            </button>
+          ))}
+        </div>
+      )}
+      {error && <p className="mb-2 text-[11px] text-red-300">{error}</p>}
+      {list.length === 0 ? (
+        <p className="text-xs text-slate-500">None yet.</p>
+      ) : (
+        <ul className="space-y-1">
+          {list.map((h) => (
+            <li key={h.id} className="flex items-center gap-2">
+              <button
+                onClick={() => onOpen(h.id)}
+                className="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1.5 py-1 text-left text-sm text-slate-200 hover:bg-canvas"
+              >
+                <img
+                  src={`https://images.evetech.net/corporations/${h.corporation_id}/logo?size=32`}
+                  alt=""
+                  className="h-6 w-6 rounded"
+                />
+                <span className="flex-1 truncate">{h.name}</span>
+                <span
+                  className="text-xs text-slate-500"
+                  title="Characters on Sovrel in this corporation"
+                >
+                  {h.registered_characters}
+                </span>
+              </button>
+              <button
+                disabled={busy}
+                onClick={() => {
+                  if (
+                    !window.confirm(
+                      `Remove ${h.name} as a holding corp? Its page, wallet and structure connections go with it.`,
+                    )
+                  )
+                    return;
+                  void run(async () => {
+                    await apiSend("DELETE", `${base}/${h.id}`);
+                    load();
+                  });
+                }}
+                aria-label={`Remove ${h.name}`}
+                className="rounded p-1 text-slate-500 hover:text-red-300 disabled:opacity-40"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

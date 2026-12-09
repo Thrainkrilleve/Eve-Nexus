@@ -63,6 +63,8 @@ struct UnitRow {
     kind: String,
     name: String,
     eve_id: Option<i64>,
+    /// A holding corp: its page lists whoever has a character in it.
+    is_holding: bool,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -325,7 +327,7 @@ async fn load(
 ) -> Result<MembersPage, AdminError> {
     let db = &state.db;
     let unit: UnitRow =
-        sqlx::query_as("SELECT id, kind, name, eve_id FROM org_units WHERE id = $1")
+        sqlx::query_as("SELECT id, kind, name, eve_id, is_holding FROM org_units WHERE id = $1")
             .bind(id)
             .fetch_optional(db)
             .await
@@ -337,6 +339,9 @@ async fn load(
     {
         return Err(not_found("Page"));
     }
+    let holdings = org::led_holdings(db, account.account_id, account.is_superadmin)
+        .await
+        .map_err(db_error)?;
 
     let corporations: Vec<CorpRow> = sqlx::query_as(
         "WITH RECURSIVE down AS (
@@ -344,6 +349,8 @@ async fn load(
              UNION
              SELECT u.id, down.depth + 1 FROM org_units u JOIN down ON u.parent_id = down.id
              WHERE down.depth < 8
+               -- Holding corps only from their own corporation's page, for their leaders.
+               AND (NOT u.is_holding OR (down.depth = 0 AND u.id = ANY($2)))
          )
          SELECT u.id AS unit_id, u.eve_id AS corporation_id, u.name,
                 i.member_count AS in_game_members,
@@ -355,19 +362,25 @@ async fn load(
          ORDER BY u.name",
     )
     .bind(id)
+    .bind(&holdings)
     .fetch_all(db)
     .await
     .map_err(db_error)?;
 
     let account_ids: Vec<Uuid> = sqlx::query_scalar(
         "SELECT c.account_id FROM characters c
-         WHERE c.is_main AND $1 IN (
-             SELECT a.id FROM org_ancestors(org_base_unit(c.corporation_id, c.alliance_id)) a)
+         WHERE c.is_main AND (
+               $1 IN (SELECT a.id FROM org_ancestors(org_base_unit(c.corporation_id, c.alliance_id)) a)
+               -- A holding corp has no members of its own: list whoever has a character in it.
+               OR ($3 AND EXISTS (SELECT 1 FROM characters x
+                                  WHERE x.account_id = c.account_id AND x.corporation_id = $4)))
          ORDER BY c.character_name
          LIMIT $2",
     )
     .bind(id)
     .bind(MAX_ACCOUNTS + 1)
+    .bind(unit.is_holding)
+    .bind(unit.eve_id)
     .fetch_all(db)
     .await
     .map_err(db_error)?;
@@ -395,7 +408,10 @@ async fn load(
                 ARRAY(SELECT r.category FROM scope_restrictions r
                       WHERE r.character_id = c.character_id ORDER BY r.category) AS restricted,
                 COALESCE(t.granted_scopes, '{}') AS granted_scopes,
-                org_base_unit(c.corporation_id, c.alliance_id) IS NOT NULL AS in_org,
+                (org_base_unit(c.corporation_id, c.alliance_id) IS NOT NULL
+                 -- Alts parked in a holding corp aren't outside the organisation.
+                 OR EXISTS (SELECT 1 FROM org_units h
+                            WHERE h.is_holding AND h.eve_id = c.corporation_id)) AS in_org,
                 (loc.data->>'last_login')::timestamptz AS last_login,
                 (loc.data->>'online')::boolean AS online,
                 (sk.data->>'total_sp')::bigint AS total_sp,

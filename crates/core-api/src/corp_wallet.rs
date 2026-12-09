@@ -523,12 +523,18 @@ async fn view(
 ) -> Result<Json<WalletView>, AdminError> {
     let db = &state.db;
     let unit = led_unit(&state, &viewer, id).await?;
+    let holdings = org::led_holdings(db, viewer.account_id, viewer.is_superadmin)
+        .await
+        .map_err(db_error)?;
     let corporations: Vec<CorpRow> = sqlx::query_as(
         "WITH RECURSIVE down AS (
              SELECT id, kind, eve_id, name, 0 AS depth FROM org_units WHERE id = $1
              UNION ALL
              SELECT u.id, u.kind, u.eve_id, u.name, down.depth + 1
-             FROM org_units u JOIN down ON u.parent_id = down.id WHERE down.depth < 8
+             FROM org_units u JOIN down ON u.parent_id = down.id
+             WHERE down.depth < 8
+               -- Holding corps only from their own corporation's page, for their leaders.
+               AND (NOT u.is_holding OR (down.depth = 0 AND u.id = ANY($2)))
          )
          SELECT d.id AS unit_id, d.eve_id AS corporation_id, d.name,
                 s.character_id, c.character_name, s.connected_at, s.fetched_at, s.last_error,
@@ -541,6 +547,7 @@ async fn view(
          ORDER BY d.name",
     )
     .bind(id)
+    .bind(&holdings)
     .fetch_all(db)
     .await
     .map_err(db_error)?;
