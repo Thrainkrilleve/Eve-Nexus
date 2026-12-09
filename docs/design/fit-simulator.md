@@ -3,7 +3,7 @@
 
 # Fit simulator
 
-Status: **built** (migration 0041). Follows [doctrines and fittings](doctrines.md).
+Status: **built** (migration 0042). Follows [doctrines and fittings](doctrines.md).
 
 A doctrine fit shows its ship stats: damage, tank, capacitor, speed, targeting and fitting use.
 Stats are worked out for "all skills V" and for each of the viewer's own characters, with their
@@ -49,7 +49,7 @@ stats. So instead:
   engine crate reads (pinned in code, today 14), and downloads it when it is newer than ours.
   The tarball is checked against the registry's `sha512` integrity value, `package/dist/sde.dat`
   is taken out, and it must load in the engine before it is stored.
-- **Migration 0041** adds `sde_dogma_file`: one row with the package version, the file's SHA-256,
+- **Migration 0042** adds `sde_dogma_file`: one row with the package version, the file's SHA-256,
   the file itself (`bytea`), and when it was fetched. A failed download or a file that does
   not load changes nothing; the old file stays in use.
 - **`core-api` keeps the loaded file in memory** and loads it again when the stored version

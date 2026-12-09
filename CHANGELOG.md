@@ -12,8 +12,19 @@
   and calibration use. Pick *All skills V* or one of your characters to see the fit with their
   real skills, plus anything they couldn't fit. Uses EVEShip.fit's dogma engine (MIT); the
   server fetches its data file (`@eveshipfit/sde` from the npm registry) with the SDE, so
-  allow outbound HTTPS to `registry.npmjs.org`. Migration 0041. See
+  allow outbound HTTPS to `registry.npmjs.org`. Migration 0042. See
   [Operations → Doctrines and fittings](docs/wiki/Operations.md#doctrines-and-fittings).
+- **Ship replacement (SRP).** **My SRP** lists your characters' losses from the last 30
+  days to claim, or takes a pasted killmail link, tied to a fleet or to the corporation or
+  alliance that should pay. **SRP Payouts** lets leaders and `ops.srp.approve` holders approve
+  with an amount or reject with a reason, mark claims paid in batches, and export the payment
+  list. See [Operations → Ship replacement](docs/wiki/Operations.md#ship-replacement-srp).
+- **Buyback.** Operations → Buyback. Leaders and `ops.buyback.manage` holders run a program
+  for a page: a buyback character, a location, a share of Jita buy and a quote time. Pilots
+  paste items, get a quote priced from the best Jita 4-4 buy orders, and contract to the
+  buyback character with the quote's code; Sovrel checks the contract's price and items and
+  marks it matched or flags the problem. See
+  [Operations → Buyback](docs/wiki/Operations.md#buyback).
 - **Doctrines and fittings.** Operations → Doctrines. Pilots with `ops.doctrines.manage` and
   leaders post doctrines for a page and add fits from an EFT paste or their saved fittings in
   game. Pilots copy a fit, save it to their own fittings in game, and see which of their

@@ -586,6 +586,43 @@ but the chosen ping can mention anyone.
   data from the npm registry with the SDE; until the first fetch finishes the section says so.
 - Creating, changing and deleting doctrines and fits are audit-logged.
 
+### Ship replacement (SRP)
+
+**My SRP** and **Management → SRP Payouts** ([design](../design/srp.md)).
+
+- **Claiming:** pilots claim a loss of their own characters from the last 30 days. Losses from
+  characters that share *Kills* are listed; any other loss can be claimed by pasting its ESI
+  killmail link (in game: *Copy External Kill Link*). Link the fleet it was lost in, or pick the
+  corporation, alliance or coalition that should pay.
+- **Approving:** leaders of the claim's page, and members of it with `ops.srp.approve` (give it
+  to an SRP group on **Admin → Access control**), approve with an amount (the killmail's value
+  is suggested; type `50m` or `1.2b`) or reject with a reason the pilot sees. Nobody decides
+  their own claim. The queue shows whether the character has a PAP in the linked fleet.
+- **Paying:** pay in game, then tick the approved claims and **Mark paid**. **Export CSV** on
+  the Approved tab is the payment list.
+- Claims, decisions, payments and exports are audit-logged.
+### Buyback
+
+**Operations → Buyback** buys items from pilots at a share of the Jita price
+([design](../design/buyback.md)).
+
+- **Setting up:** leaders of a page, and members of it with `ops.buyback.manage` (*Run buyback
+  programs*), start a program. Set:
+  - the **buyback character** pilots contract to (one of your own characters, sharing
+    *Contracts*);
+  - where to contract;
+  - the share of Jita buy paid;
+  - how long quotes hold.
+- **Selling:** pilots paste items (EVE's inventory copy, or `Tritanium x 1000` lines) and get
+  each priced at the program's share of the best Jita 4-4 buy order. Accepting gives a code. The
+  pilot then makes an item exchange contract to the buyback character, asking exactly the
+  total, with the code in the description.
+- **Checking:** every 5 minutes Sovrel reads the buyback character's contracts and marks each
+  quote **matched**, or **problem** with the reason (wrong price, missing or extra items, made
+  late). Managers see every quote; **Check contracts now** reads at once. Accept the contract
+  in game as usual.
+- Program changes, quotes, cancels and checks are audit-logged.
+
 ### Holding corporations
 
 A corporation can keep holding corps outside the alliance for structures, assets or ISK. Its

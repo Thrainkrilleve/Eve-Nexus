@@ -178,6 +178,8 @@ nav:
       - Fleets and PAPs: design/fleets.md
       - Doctrines and fittings: design/doctrines.md
       - Fit simulator: design/fit-simulator.md
+      - Ship replacement (SRP): design/srp.md
+      - Buyback: design/buyback.md
       - Languages: design/i18n.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
