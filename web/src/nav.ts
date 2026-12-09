@@ -13,6 +13,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Link2,
+  HandCoins,
   ListChecks,
   Network,
   ScrollText,
@@ -70,6 +71,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.structures", to: "/ops/structures", icon: Building2, permission: "org.lead", live: true },
       { label: "nav.fleets", to: "/ops/fleets", icon: Swords, live: true },
       { label: "nav.doctrines", to: "/ops/doctrines", icon: ListChecks, live: true },
+      { label: "nav.buyback", to: "/ops/buyback", icon: HandCoins, live: true },
     ],
   },
   {

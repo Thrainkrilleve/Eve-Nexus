@@ -7,6 +7,12 @@
 
 ### New
 
+- **Buyback.** Operations → Buyback. Leaders and `ops.buyback.manage` holders run a program
+  for a page: a buyback character, a location, a share of Jita buy and a quote time. Pilots
+  paste items, get a quote priced from the best Jita 4-4 buy orders, and contract to the
+  buyback character with the quote's code; Sovrel checks the contract's price and items and
+  marks it matched or flags the problem. See
+  [Operations → Buyback](docs/wiki/Operations.md#buyback).
 - **Doctrines and fittings.** Operations → Doctrines. Pilots with `ops.doctrines.manage` and
   leaders post doctrines for a page and add fits from an EFT paste or their saved fittings in
   game. Pilots copy a fit, save it to their own fittings in game, and see which of their
