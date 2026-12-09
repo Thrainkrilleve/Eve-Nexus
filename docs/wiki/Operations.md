@@ -559,6 +559,27 @@ but the chosen ping can mention anyone.
 - Fleets and PAPs are kept a year. Creating, ending and deleting fleets, links, removed PAPs and
   exports are audit-logged.
 
+### Doctrines and fittings
+
+**Operations → Doctrines** lists the ships and fits your groups fly
+([design](../design/doctrines.md)).
+
+- **Who manages:** pilots with `ops.doctrines.manage` (*Create and edit doctrines*, give it to a
+  fitting or FC group on **Admin → Access control**) for their own corporation, alliance or
+  coalition; leaders for the pages they lead. Members of a page and of every page under it see
+  its doctrines.
+- **Adding a fit:** paste it in EFT format (in EVE's fitting window, **Copy to clipboard**), or
+  load one of your saved fittings in game. Every item must match EVE's data; misspelt lines
+  are listed and nothing is saved.
+- **Using a fit:** **Copy EFT** to paste into EVE, or **Save** it to one of your characters'
+  fittings in game. Loading and saving fittings needs the **Fittings** category
+  (`esi-fittings.read_fittings.v1`, `esi-fittings.write_fittings.v1`), shared from the page;
+  add both scopes to the EVE application.
+- **Can I fly it?** Each fit shows which of your characters can fly it and the skills each is
+  short, from the *Skills & clones* category. Leaders of the page also see **Who can fly it**
+  among their members.
+- Creating, changing and deleting doctrines and fits are audit-logged.
+
 ### Holding corporations
 
 A corporation can keep holding corps outside the alliance for structures, assets or ISK. Its

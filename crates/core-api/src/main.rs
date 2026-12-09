@@ -13,6 +13,7 @@ mod config;
 mod contacts;
 mod corp_wallet;
 mod discord;
+mod doctrines;
 mod emergency;
 mod fleets;
 mod groups;
@@ -313,6 +314,7 @@ async fn async_main(
         .merge(structures::router())
         .merge(timers::router())
         .merge(fleets::router())
+        .merge(doctrines::router())
         .merge(audit::router())
         .merge(reporter::api::router())
         .merge(tunnel::router())

@@ -496,6 +496,66 @@ pub const GUARDED: &[GuardedRoute] = &[
         handler: "claim",
         guard: "linked_fleet(",
     },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines",
+        handler: "list",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines",
+        handler: "create",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/{id}",
+        handler: "update",
+        guard: "doctrine_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/{id}",
+        handler: "remove",
+        guard: "doctrine_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/{id}/fits",
+        handler: "add_fit",
+        guard: "doctrine_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}",
+        handler: "fit_detail",
+        guard: "fit_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}",
+        handler: "update_fit",
+        guard: "fit_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}",
+        handler: "remove_fit",
+        guard: "fit_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}/pilots",
+        handler: "fit_pilots",
+        guard: "fit_unit(",
+    },
+    GuardedRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/fits/{fit}/save",
+        handler: "save_to_game",
+        guard: "fit_unit(",
+    },
 ];
 
 /// Routes that live next to the guarded ones and do not return another pilot's data.
@@ -515,6 +575,11 @@ pub const EXEMPT: &[ExemptRoute] = &[
         path: "/fleets/mine",
         reason: "the caller's own PAPs",
     },
+    ExemptRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/my-fittings",
+        reason: "the caller's own characters' saved fittings",
+    },
 ];
 
 #[cfg(test)]
@@ -532,6 +597,7 @@ mod tests {
         "corp_wallet.rs",
         "structures.rs",
         "fleets.rs",
+        "doctrines.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -546,6 +612,7 @@ mod tests {
             "corp_wallet.rs" => include_str!("corp_wallet.rs"),
             "structures.rs" => include_str!("structures.rs"),
             "fleets.rs" => include_str!("fleets.rs"),
+            "doctrines.rs" => include_str!("doctrines.rs"),
             other => panic!("no source for {other}"),
         }
     }
