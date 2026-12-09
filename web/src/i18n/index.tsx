@@ -25,6 +25,7 @@ export type Vars = Record<string, string | number>;
 export const LOCALES = [
   { code: "en", name: "English" },
   { code: "de", name: "Deutsch" },
+  { code: "zh-Hans", name: "简体中文" },
 ] as const;
 export type Locale = (typeof LOCALES)[number]["code"];
 const DEFAULT_LOCALE: Locale = "en";
@@ -34,6 +35,13 @@ const STORAGE_KEY = "sovrel.locale";
 const loaders = import.meta.glob<Catalogue>(["./locales/*.json", "!./locales/en.json"], { import: "default" });
 
 const isLocale = (code: string | null | undefined): code is Locale => LOCALES.some((l) => l.code === code);
+
+/** Browser language tags that mean a catalogue with a longer code. Simplified Chinese is written
+ *  zh-CN, zh-SG or zh-Hans-*; Traditional (zh-TW, zh-HK, zh-Hant-*) stays on English for now. */
+function aliasOf(tag: string): Locale | undefined {
+  if (tag === "zh" || tag === "zh-cn" || tag === "zh-sg" || tag.startsWith("zh-hans")) return "zh-Hans";
+  return undefined;
+}
 
 /** The pilot's saved choice, then the browser's languages (de-AT matches de), then English. */
 export function detectLocale(): Locale {
@@ -46,6 +54,8 @@ export function detectLocale(): Locale {
   for (const tag of navigator.languages ?? [navigator.language]) {
     const lower = tag.toLowerCase();
     if (isLocale(lower)) return lower;
+    const alias = aliasOf(lower);
+    if (alias) return alias;
     const base = lower.split("-")[0];
     if (isLocale(base)) return base;
   }

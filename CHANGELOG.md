@@ -8,10 +8,11 @@
 ### New
 
 - **Languages.** The web app has a language menu (footer, and the sign-in screen). It starts in
-  the language you picked, then your browser's language, then English. German is the first other
-  language, on the menus, sign-in and the timer board; other pages are still English. Dates,
+  the language you picked, then your browser's language, then English. German and Chinese
+  (Simplified) are the first other languages, on the menus, sign-in and the timer board; other
+  pages are still English. Dates,
   numbers and countdowns follow the language; EVE time stays UTC. The docs have a language
-  switcher too, with the home page in German. Translators: Sovrel is on
+  switcher too, with the home page in German and Chinese. Translators: Sovrel is on
   [Weblate](https://weblate.thrainkrill.space/engage/sovrel/); see
   [Languages](docs/design/i18n.md#translating-in-weblate).
 - **Share several EVE categories with one sign-in.** On Characters, tick every category you
