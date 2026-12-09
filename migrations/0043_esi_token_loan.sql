@@ -4,7 +4,7 @@
 -- ESI token loan for apps (docs/design/esi-token-loan.md). An app that signs in with Sovrel can
 -- borrow a short-lived EVE access token for a pilot's character, limited to the scope
 -- categories the app declares, the pilot agreed to on its consent screen, and the pilot still
--- shares. Numbered after buyback's 0041.
+-- shares. Numbered after the fit simulator's 0042.
 
 -- Categories (scopes.rs CATEGORIES keys) the app may borrow.
 ALTER TABLE oidc_clients ADD COLUMN esi_categories TEXT[] NOT NULL DEFAULT '{}';

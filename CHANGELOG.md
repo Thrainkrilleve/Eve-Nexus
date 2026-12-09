@@ -7,13 +7,20 @@
 
 ### New
 
+- **Fit simulator.** Each doctrine fit shows its ship stats: DPS and volley, EHP and
+  resistances, capacitor, speed and align time, targeting and lock times, and CPU, powergrid
+  and calibration use. Pick *All skills V* or one of your characters to see the fit with their
+  real skills, plus anything they couldn't fit. Uses EVEShip.fit's dogma engine (MIT); the
+  server fetches its data file (`@eveshipfit/sde` from the npm registry) with the SDE, so
+  allow outbound HTTPS to `registry.npmjs.org`. Migration 0042. See
+  [Operations → Doctrines and fittings](docs/wiki/Operations.md#doctrines-and-fittings).
 - **ESI token loan for apps.** An app that signs in with Sovrel can borrow a short-lived EVE
   access token for a pilot's character (`POST /ext/v1/esi-token`), so it needs no EVE
   application of its own. Admins tick the categories on the app in **Admin → OIDC Clients**;
   pilots agree on the consent screen; only categories a character shares are lent, narrowed
   at EVE SSO to those scopes, never a refresh token. **Connected Services** shows what each app
   borrowed. Userinfo also gains `character_id`, `character_name`, `characters` and
-  `app_access`, the claims Wormies reads. See [ESI token loan](docs/design/esi-token-loan.md).
+  `app_access`, the claims Wormies reads. Migration 0043. See [ESI token loan](docs/design/esi-token-loan.md).
 - **Ship replacement (SRP).** **My SRP** lists your characters' losses from the last 30
   days to claim, or takes a pasted killmail link, tied to a fleet or to the corporation or
   alliance that should pay. **SRP Payouts** lets leaders and `ops.srp.approve` holders approve

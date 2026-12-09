@@ -247,7 +247,8 @@ What comes after the OIDC provider, in this order:
     category);
   - show who can fly each fit, from the skills Sovrel already reads.
   Built ([design](design/doctrines.md)): EFT paste or saved fittings, a new **Fittings**
-  category, readiness per character, and "who can fly it" for leaders.
+  category, readiness per character, and "who can fly it" for leaders. Each fit also shows
+  its ship stats from EVEShip.fit's dogma engine ([fit simulator](design/fit-simulator.md)).
 - **Buyback.** A pilot pastes items and gets a quote priced from market data (Jita by
   default), then makes the item exchange contract in game (ESI can't create contracts).
   Sovrel matches it through the corporation's contracts (connected once, like corp wallets)
