@@ -13,6 +13,8 @@
 //!   connected structure that is reinforced, anchoring or unanchoring, posted for the owning
 //!   corporation's alliance (or the corporation, if it has none). A repair or a changed timer
 //!   removes or replaces it. These can be moved and given notes, not deleted.
+//! - **Holding corps:** their structures' timers go to the corporation that holds them, not to
+//!   the alliance.
 //! - **Notifications:** skyhooks, sovereignty structures, customs offices and mercenary dens
 //!   aren't in EVE's structure list; their reinforcement notifications add timers the same way.
 //! - **Discord:** leaders set one webhook per unit. New timers are posted there at once, and
@@ -890,7 +892,8 @@ macro_rules! structure_timers {
          FROM corp_structures cs WHERE cs.unanchors_at > NOW()
      ),
      placed AS (
-         SELECT w.*, CASE WHEN p.kind = 'alliance' THEN p.id ELSE u.id END AS unit_id
+         SELECT w.*, CASE WHEN u.is_holding THEN u.parent_id
+                          WHEN p.kind = 'alliance' THEN p.id ELSE u.id END AS unit_id
          FROM want w
          JOIN org_units u ON u.kind = 'corporation' AND u.eve_id = w.corporation_id
          LEFT JOIN org_units p ON p.id = u.parent_id
@@ -904,7 +907,8 @@ macro_rules! structure_timers {
 /// reads (`timeLeft`, `decloakTime` or `reinforceExitTime`). Posted like structure timers.
 const NOTIFICATION_TIMERS: &str = "INSERT INTO timers (unit_id, kind, side, system_id,
          structure_type, owner, ends_at, source, structure_id, notification_id)
-     SELECT CASE WHEN p.kind = 'alliance' THEN p.id ELSE u.id END, m.kind, 'friendly',
+     SELECT CASE WHEN u.is_holding THEN u.parent_id
+                 WHEN p.kind = 'alliance' THEN p.id ELSE u.id END, m.kind, 'friendly',
             e.system_id, COALESCE(ty.name, m.label), ci.name, e.timer_ends, 'notifications',
             e.structure_id, e.notification_id
      FROM structure_events e

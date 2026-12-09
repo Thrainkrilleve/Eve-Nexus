@@ -311,6 +311,30 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "require_admin",
     },
     GuardedRoute {
+        file: "org.rs",
+        path: "/org/units/{id}/holdings",
+        handler: "list_holdings",
+        guard: "holding_owner(",
+    },
+    GuardedRoute {
+        file: "org.rs",
+        path: "/org/units/{id}/holdings",
+        handler: "add_holding",
+        guard: "holding_owner(",
+    },
+    GuardedRoute {
+        file: "org.rs",
+        path: "/org/units/{id}/holdings/{holding}",
+        handler: "remove_holding",
+        guard: "holding_owner(",
+    },
+    GuardedRoute {
+        file: "org.rs",
+        path: "/org/holdings/lookup",
+        handler: "lookup_holding",
+        guard: "org_unit_leaders",
+    },
+    GuardedRoute {
         file: "reporter/api.rs",
         path: "/reporter/findings/{id}/status",
         handler: "set_status",
