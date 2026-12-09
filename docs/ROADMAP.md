@@ -18,9 +18,10 @@ Working roadmap for the repository.
 - **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
   slice 2 (reminders for Requested categories, the Members & Compliance column) is built; the
   HR snapshot is next.
-- **Phase 4 operations, in progress:** [Structures](design/structures.md) and the
+- **Phase 4 operations, done:** [Structures](design/structures.md) and the
   [timer board](design/timers.md), [fleets and PAPs](design/fleets.md),
-  [doctrines](design/doctrines.md) and [buyback](design/buyback.md) are built; SRP is in review.
+  [doctrines](design/doctrines.md), [SRP](design/srp.md) and [buyback](design/buyback.md) are
+  built.
 
 ## Releases and project health
 
@@ -215,8 +216,9 @@ What comes after the OIDC provider, in this order:
 3. **Phase 4 operations:** timers, structures, fleets and PAPs, doctrines, SRP, buyback.
    See [Phase 4 details](#phase-4-details-added-2026-12-08). Structures is built first
    ([design](design/structures.md)), then the timer board on its timers
-   ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)), and doctrines
-   ([design](design/doctrines.md)).
+   ([design](design/timers.md)). Fleets and PAPs are built ([design](design/fleets.md)), doctrines
+   ([design](design/doctrines.md)), SRP ([design](design/srp.md)) and buyback
+   ([design](design/buyback.md)).
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    Design the import before the data model hardens further.
@@ -281,14 +283,14 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Area | Module | Route | Phase |
 |---|---|---|---|
 | Personal | Connected Services (Discord, and OIDC apps the pilot can revoke) | `/services` | done |
-| Personal | My SRP Submissions | `/srp` | 4 |
+| Personal | My SRP: claim losses, by link too ([design](design/srp.md)) | `/srp` | done (Phase 4) |
 | Operations | Timer Board: per-page reach, timers from structures and notifications, Discord posts with reminder steps and pings ([design](design/timers.md)) | `/ops/timers` | done (Phase 4) |
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAPs: EVE fleet tracking, PAP links, statistics ([design](design/fleets.md)) | `/ops/fleets` | done (Phase 4) |
 | Operations | Doctrines & Fittings: EFT or in-game import, save to game, who can fly ([design](design/doctrines.md)) | `/ops/doctrines` | done (Phase 4) |
 | Management | HR Recruitment Queue | `/hr/queue` | 3 |
 | Management | Members & Compliance (was ESI Compliance Monitor) | `/leadership/members` | done (coalition step 5) |
-| Management | SRP Payout Queue | `/manage/srp` | 4 |
+| Management | SRP Payout Queue: approve, reject, mark paid, CSV ([design](design/srp.md)) | `/manage/srp` | done (Phase 4) |
 | Admin | OIDC Client Registry | `/admin/oidc` | done |
 
 ## Later phases

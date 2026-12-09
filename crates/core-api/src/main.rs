@@ -32,6 +32,7 @@ mod reporter;
 mod routes;
 mod scopes;
 mod session;
+mod srp;
 mod sso;
 mod state_engine;
 mod structures;
@@ -316,6 +317,7 @@ async fn async_main(
         .merge(timers::router())
         .merge(fleets::router())
         .merge(doctrines::router())
+        .merge(srp::router())
         .merge(buyback::router())
         .merge(audit::router())
         .merge(reporter::api::router())

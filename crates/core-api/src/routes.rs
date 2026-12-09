@@ -557,6 +557,36 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "fit_unit(",
     },
     GuardedRoute {
+        file: "srp.rs",
+        path: "/srp",
+        handler: "create",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/queue",
+        handler: "queue",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/queue.csv",
+        handler: "queue_csv",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/paid",
+        handler: "mark_paid",
+        guard: "reach_of(",
+    },
+    GuardedRoute {
+        file: "srp.rs",
+        path: "/srp/{id}/decision",
+        handler: "decide",
+        guard: "request_for(",
+    },
+    GuardedRoute {
         file: "buyback.rs",
         path: "/buyback",
         handler: "overview",
@@ -617,6 +647,16 @@ pub const EXEMPT: &[ExemptRoute] = &[
         reason: "the caller's own characters' saved fittings",
     },
     ExemptRoute {
+        file: "srp.rs",
+        path: "/srp/mine",
+        reason: "the caller's own claims and losses",
+    },
+    ExemptRoute {
+        file: "srp.rs",
+        path: "/srp/{id}",
+        reason: "withdraws the caller's own pending claim",
+    },
+    ExemptRoute {
         file: "buyback.rs",
         path: "/buyback/quotes/{id}",
         reason: "cancels the caller's own open quote",
@@ -639,6 +679,7 @@ mod tests {
         "structures.rs",
         "fleets.rs",
         "doctrines.rs",
+        "srp.rs",
         "buyback.rs",
     ];
 
@@ -655,6 +696,7 @@ mod tests {
             "structures.rs" => include_str!("structures.rs"),
             "fleets.rs" => include_str!("fleets.rs"),
             "doctrines.rs" => include_str!("doctrines.rs"),
+            "srp.rs" => include_str!("srp.rs"),
             "buyback.rs" => include_str!("buyback.rs"),
             other => panic!("no source for {other}"),
         }
