@@ -10,8 +10,9 @@ languages work under the hood is in the [design note](design/i18n.md).
 
 - Translate in [Weblate](https://weblate.thrainkrill.space/engage/sovrel/). Your work is saved
   straight away; you don't need Git.
-- Each string shows a machine suggestion from LibreTranslate. Treat it as a rough draft: read it,
-  fix it, then save. It often gets EVE words wrong.
+- Each string shows machine suggestions from DeepL and LibreTranslate under "Automatic
+  suggestions". Treat them as rough drafts: read one, fix it, then save. They often get EVE words
+  wrong, and LibreTranslate sometimes switches to the formal "Sie"/"vous".
 - Keep the tone short, friendly and informal, like the English. In German use "du", in French
   "tu" where it reads naturally.
 - Keep `{{placeholders}}` exactly as they are, including the braces. You can move them within the
