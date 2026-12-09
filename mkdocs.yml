@@ -170,6 +170,7 @@ nav:
       - Character and user management: design/character-and-user-management.md
       - OIDC provider: design/oidc-provider.md
       - Read API: design/read-api.md
+      - ESI token loan: design/esi-token-loan.md
       - Scope model: design/scope-model.md
       - Admin MFA: design/admin-mfa.md
       - Structures: design/structures.md

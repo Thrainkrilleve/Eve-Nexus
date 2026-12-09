@@ -14,6 +14,7 @@ interface Consent {
   client_name: string;
   redirect_host: string;
   scopes: Scope[];
+  esi_categories: { key: string; label: string; description: string }[];
   needs_consent: boolean;
 }
 
@@ -65,7 +66,9 @@ export function OidcConsent() {
             </h1>
             <p className="mt-0.5 text-xs text-slate-400">
               {view
-                ? `You will be sent back to ${view.redirect_host}. Sovrel does not give this app your EVE token.`
+                ? view.esi_categories.length === 0
+                  ? `You will be sent back to ${view.redirect_host}. Sovrel does not give this app your EVE token.`
+                  : `You will be sent back to ${view.redirect_host}.`
                 : "Checking this sign-in request."}
             </p>
           </div>
@@ -80,6 +83,25 @@ export function OidcConsent() {
                 <p className="text-xs text-slate-400">{s.description}</p>
               </div>
             ))}
+          {view?.needs_consent && view.esi_categories.length > 0 && (
+            <div className="rounded-xl border border-warn/40 bg-warn/5 px-3.5 py-2.5">
+              <div className="text-sm font-semibold text-slate-100">Borrow EVE access</div>
+              <p className="text-xs text-slate-400">
+                The app may ask Sovrel for short-lived EVE access for your characters, limited to:
+              </p>
+              <ul className="mt-1.5 space-y-1">
+                {view.esi_categories.map((c) => (
+                  <li key={c.key} className="text-xs text-slate-300">
+                    <span className="font-semibold text-slate-100">{c.label}</span>: {c.description}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1.5 text-xs text-slate-500">
+                Only categories a character shares are lent, never your EVE sign-in itself. Switch a category off on
+                Characters, or revoke the app on Connected Services, and it stops.
+              </p>
+            </div>
+          )}
           {view && !view.needs_consent && !error && (
             <p className="text-sm text-slate-300">You've already allowed this. Sending you back…</p>
           )}

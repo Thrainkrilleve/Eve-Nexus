@@ -19,6 +19,7 @@ interface Client {
   allow_refresh: boolean;
   enabled: boolean;
   rules: Rule[];
+  esi_categories: string[];
 }
 interface Named {
   id: string;
@@ -27,6 +28,11 @@ interface Named {
 }
 interface Scope {
   scope: string;
+  label: string;
+  description: string;
+}
+interface EsiCategory {
+  key: string;
   label: string;
   description: string;
 }
@@ -42,6 +48,7 @@ interface Overview {
   groups: Named[];
   scopes: Scope[];
   signing_keys: SigningKey[];
+  esi_categories: EsiCategory[];
   access_default: string;
 }
 
@@ -190,6 +197,12 @@ export function OidcClients() {
               <div>Scopes: {c.allowed_scopes.join(", ")}</div>
               <div className="sm:col-span-2">Redirects: {c.redirect_uris.join(", ")}</div>
               <div className="sm:col-span-2">
+                ESI token loan:{" "}
+                {c.esi_categories.length === 0
+                  ? "off"
+                  : c.esi_categories.map((k) => data.esi_categories.find((e) => e.key === k)?.label ?? k).join(", ")}
+              </div>
+              <div className="sm:col-span-2">
                 Access:{" "}
                 {c.rules.length === 0
                   ? "superadmins only"
@@ -251,6 +264,7 @@ function Editor({
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
   const [states, setStates] = useState<string[]>(existing?.rules.flatMap((r) => (r.state_id ? [r.state_id] : [])) ?? []);
   const [groups, setGroups] = useState<string[]>(existing?.rules.flatMap((r) => (r.group_id ? [r.group_id] : [])) ?? []);
+  const [esi, setEsi] = useState<string[]>(existing?.esi_categories ?? []);
   const [busy, setBusy] = useState(false);
 
   const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
@@ -270,6 +284,7 @@ function Editor({
             allowed_scopes: scopes,
             allow_refresh: refresh,
             enabled,
+            esi_categories: kind === "confidential" ? esi : [],
             rules: [
               ...states.map((state_id) => ({ state_id, group_id: null })),
               ...groups.map((group_id) => ({ state_id: null, group_id })),
@@ -315,6 +330,22 @@ function Editor({
           </label>
         ))}
       </fieldset>
+      {kind === "confidential" && (
+        <fieldset className="space-y-1">
+          <legend className="text-xs text-slate-400">
+            ESI token loan. The app may borrow short-lived EVE access for these categories, so it needs no EVE
+            application of its own. Each pilot agrees on the consent screen, and only categories they share are lent.
+          </legend>
+          <div className="grid gap-1 sm:grid-cols-2">
+            {overview.esi_categories.map((c) => (
+              <label key={c.key} className="flex items-start gap-2 text-sm text-slate-200" title={c.description}>
+                <input type="checkbox" className="mt-1" checked={esi.includes(c.key)} onChange={() => toggle(esi, setEsi, c.key)} />
+                {c.label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
       <label className="flex items-center gap-2 text-sm text-slate-200">
         <input type="checkbox" checked={refresh} onChange={(e) => setRefresh(e.target.checked)} />
         Allow refresh tokens (the app must also request offline_access)

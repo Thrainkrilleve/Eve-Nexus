@@ -116,10 +116,11 @@ Three maps, kept separate: each has its own page, data and permissions.
 ### Wormies (wormhole mapper, added 2026-12-08)
 Wormies signs in through an outside OIDC provider today (Alliance Auth), reading groups, state,
 characters and a permission from the ID token. Sovrel is an OIDC provider, so:
-- [ ] Sign in to Wormies with Sovrel: a Sovrel OIDC client for Wormies, with the claims it
+- [ ] Sign in to Wormies with Sovrel (Sovrel side built; Wormies needs settings for it): a
+      Sovrel OIDC client for Wormies, with the claims it
       reads (groups, State, characters, a "may use the mapper" permission). Wormies keeps its
       own map data.
-- [ ] **ESI token loan for apps (decided 2026-12-08).** Apps get ESI access tokens from
+- [x] **ESI token loan for apps (decided 2026-12-08, built: [design](design/esi-token-loan.md)).** Apps get ESI access tokens from
       Sovrel through the read API, so Wormies and other apps don't need EVE applications of
       their own. With Alliance Auth a plugin does the same for Wormies. Limits:
       - each app declares the ESI scopes it needs; adding the app grants them

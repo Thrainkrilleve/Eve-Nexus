@@ -940,17 +940,22 @@ fn token_exchange_request(
     )
 }
 
-/// Builds a refresh-token grant (same client-authentication rule as the code exchange).
-pub(crate) fn token_refresh_request(
+/// The same refresh, asking CCP for an access token with only `scope` (space-separated): a
+/// subset of what the refresh token allows. Used to lend apps a narrower token.
+pub(crate) fn token_refresh_request_scoped(
     http: &reqwest::Client,
     client_id: &str,
     client_secret: Option<&str>,
     refresh_token: &str,
+    scope: Option<&str>,
 ) -> reqwest::RequestBuilder {
     let mut form: Vec<(&str, &str)> = vec![
         ("grant_type", "refresh_token"),
         ("refresh_token", refresh_token),
     ];
+    if let Some(scope) = scope {
+        form.push(("scope", scope));
+    }
     with_client_auth(
         http.post(EVE_TOKEN_URL),
         client_id,
@@ -1512,7 +1517,7 @@ mod tests {
     #[test]
     fn refresh_request_uses_same_client_auth_rule() {
         let build = |secret| {
-            token_refresh_request(&reqwest::Client::new(), "cid", secret, "rt1")
+            token_refresh_request_scoped(&reqwest::Client::new(), "cid", secret, "rt1", None)
                 .build()
                 .unwrap()
         };
@@ -1527,6 +1532,25 @@ mod tests {
         let body = String::from_utf8(public.body().unwrap().as_bytes().unwrap().to_vec()).unwrap();
         assert!(!public.headers().contains_key("authorization"));
         assert!(body.contains("client_id=cid"), "{body}");
+        assert!(!body.contains("scope"), "{body}");
+    }
+
+    #[test]
+    fn narrowed_refresh_asks_for_the_scopes() {
+        let req = token_refresh_request_scoped(
+            &reqwest::Client::new(),
+            "cid",
+            Some("s3cret"),
+            "rt1",
+            Some("esi-location.read_location.v1 esi-location.read_online.v1"),
+        )
+        .build()
+        .unwrap();
+        let body = String::from_utf8(req.body().unwrap().as_bytes().unwrap().to_vec()).unwrap();
+        assert!(
+            body.contains("scope=esi-location.read_location.v1+esi-location.read_online.v1"),
+            "{body}"
+        );
     }
 
     #[test]

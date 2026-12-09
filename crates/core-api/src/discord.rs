@@ -1172,6 +1172,7 @@ mod link_flow {
             oidc_jwks_throttle: Arc::new(crate::throttle::OptionalIpThrottle::new(10)),
             oidc_userinfo_throttle: Arc::new(crate::throttle::OptionalIpThrottle::new(10)),
             mail_read_throttle: Arc::new(crate::throttle::AccountThrottle::new(10)),
+            esi_loan_cache: Arc::new(crate::oidc::LoanCache::default()),
             token_cache: Arc::default(),
             db,
             config,

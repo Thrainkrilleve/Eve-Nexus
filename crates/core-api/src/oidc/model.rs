@@ -285,13 +285,15 @@ pub struct ClientRow {
     pub allow_refresh: bool,
     pub enabled: bool,
     pub created_at: DateTime<Utc>,
+    /// Scope categories the app may borrow ESI tokens for (`docs/design/esi-token-loan.md`).
+    pub esi_categories: Vec<String>,
 }
 
 /// Full static statements. sqlx 0.9 only accepts `&'static str` unless the string is
 /// wrapped in `AssertSqlSafe`, so these are not built with `format!`.
-pub const SELECT_CLIENT_BY_PUBLIC_ID: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at FROM oidc_clients WHERE client_id = $1";
-pub const SELECT_CLIENT_BY_ID: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at FROM oidc_clients WHERE id = $1";
-pub const SELECT_CLIENTS: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at FROM oidc_clients ORDER BY name";
+pub const SELECT_CLIENT_BY_PUBLIC_ID: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at, esi_categories FROM oidc_clients WHERE client_id = $1";
+pub const SELECT_CLIENT_BY_ID: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at, esi_categories FROM oidc_clients WHERE id = $1";
+pub const SELECT_CLIENTS: &str = "SELECT id, client_id, name, kind, secret_hash, redirect_uris, allowed_scopes, allow_refresh, enabled, created_at, esi_categories FROM oidc_clients ORDER BY name";
 
 #[cfg(test)]
 mod tests {

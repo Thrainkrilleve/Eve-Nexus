@@ -208,6 +208,31 @@ async fn refresh_with_scopes(
     character_id: i64,
     use_cache: bool,
 ) -> Result<(AccessToken, Vec<String>), RefreshError> {
+    refresh_at_ccp(state, character_id, use_cache, None)
+        .await
+        .map(|(token, scopes, _)| (token, scopes))
+}
+
+/// An access token for an app's ESI loan (`docs/design/esi-token-loan.md`): refreshed at CCP
+/// asking for only `scopes`, so the app can't use anything else. It never enters Sovrel's own
+/// cache. Returns the token, the scopes CCP put in it, and its expiry (unix seconds).
+pub(crate) async fn narrowed_access_token(
+    state: &AppState,
+    character_id: i64,
+    scopes: &[String],
+) -> Result<(AccessToken, Vec<String>, i64), RefreshError> {
+    if scopes.is_empty() {
+        return Err(RefreshError::NoToken);
+    }
+    refresh_at_ccp(state, character_id, false, Some(&scopes.join(" "))).await
+}
+
+async fn refresh_at_ccp(
+    state: &AppState,
+    character_id: i64,
+    use_cache: bool,
+    narrow: Option<&str>,
+) -> Result<(AccessToken, Vec<String>, i64), RefreshError> {
     let db = |e: sqlx::Error| RefreshError::Transient(format!("database: {e}"));
     let mut tx = state.db.begin().await.map_err(db)?;
 
@@ -244,10 +269,13 @@ async fn refresh_with_scopes(
         _ => {}
     }
     if use_cache && let Some(cached) = state.token_cache.get(character_id) {
-        return Ok((cached, Vec::new()));
+        return Ok((cached, Vec::new(), 0));
     }
-    // Whatever happens next, an older cached token is no longer the one to hand out.
-    state.token_cache.forget(character_id);
+    // Whatever happens next, an older cached token is no longer the one to hand out. A
+    // narrowed loan leaves Sovrel's own token alone.
+    if narrow.is_none() {
+        state.token_cache.forget(character_id);
+    }
 
     let refresh_token = match state.vault.decrypt(
         key_version,
@@ -268,11 +296,12 @@ async fn refresh_with_scopes(
         }
     };
 
-    let res = sso::token_refresh_request(
+    let res = sso::token_refresh_request_scoped(
         &state.http,
         &state.config.eve_client_id,
         state.config.eve_client_secret.as_deref(),
         &refresh_token,
+        narrow,
     )
     .send()
     .await
@@ -329,6 +358,20 @@ async fn refresh_with_scopes(
         return Err(RefreshError::OwnerChanged);
     }
 
+    // A narrowed refresh keeps the stored token unless CCP rotated it: the old one is then
+    // dead, so the new one must be kept even if it should turn out narrower.
+    if narrow.is_some() && tokens.refresh_token.as_str() == refresh_token.as_str() {
+        tx.commit().await.map_err(db)?;
+        let scopes = claims.scp.map(sso::OneOrMany::into_vec).unwrap_or_default();
+        let token = Zeroizing::new(tokens.access_token);
+        return Ok((AccessToken { token }, scopes, claims.exp));
+    }
+    if narrow.is_some() {
+        tracing::warn!(
+            character_id,
+            "EVE SSO rotated the refresh token on a narrowed refresh"
+        );
+    }
     // CCP may rotate the refresh token; always store the one it just returned. Re-sealing also
     // moves the token onto the active vault key.
     let sealed = state
@@ -352,8 +395,10 @@ async fn refresh_with_scopes(
 
     let scopes = claims.scp.map(sso::OneOrMany::into_vec).unwrap_or_default();
     let token = Zeroizing::new(tokens.access_token);
-    state.token_cache.put(character_id, &token, claims.exp);
-    Ok((AccessToken { token }, scopes))
+    if narrow.is_none() {
+        state.token_cache.put(character_id, &token, claims.exp);
+    }
+    Ok((AccessToken { token }, scopes, claims.exp))
 }
 
 #[derive(Debug, Default)]
