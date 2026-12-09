@@ -91,6 +91,7 @@ Sovrel and its docs in more than English. See the [design](design/i18n.md).
 - [x] Groundwork: message catalogues and a language picker in the web app, translated docs with
   a language switcher, a translation check in CI
 - [x] German as the sample language: shell, sign-in, timer board and the docs home page
+- [x] Chinese (Simplified): shell, sign-in, timer board and the docs home page (first draft)
 - [ ] Native-speaker review of German, then Russian, French, Spanish and Chinese
 - [ ] Convert the remaining pages and formatters
 - [ ] Message codes for server errors
