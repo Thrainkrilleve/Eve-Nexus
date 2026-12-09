@@ -7,6 +7,13 @@
 
 ### New
 
+- **Fleets and PAPs.** Operations → Fleets & PAPs. FCs (`ops.fleets.manage`) and leaders
+  create a fleet for a page; members see it. PAPs come from the FC's EVE fleet (tracked every 5
+  minutes, the FC shares the new **Fleet command** category and is fleet boss) or from a PAP
+  link pasted in fleet chat. Pilots see **My PAPs**; leaders see who was there and
+  **Statistics** per pilot, corporation and fleet type, with a CSV export. Add
+  `esi-fleets.read_fleet.v1` to your EVE application. See
+  [Operations → Fleets and PAPs](docs/wiki/Operations.md#fleets-and-paps).
 - **Reminders for Requested categories.** When Admin → Organisation sets a category to
   Requested, pilots see a card on Home and Characters listing what each character hasn't
   shared yet, with **Share** (one EVE sign-in) and **Not now**. Members & Compliance gets a

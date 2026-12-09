@@ -11,8 +11,8 @@
 //!   dead-lettered jobs after a week.
 
 use crate::{
-    AppState, affiliation, contacts, corp_wallet, discord, org, pilot, reporter, state_engine,
-    structures, timers, tokens,
+    AppState, affiliation, contacts, corp_wallet, discord, fleets, org, pilot, reporter,
+    state_engine, structures, timers, tokens,
 };
 use esi_engine::worker::{self, BackgroundJob};
 use std::time::Duration;
@@ -31,7 +31,7 @@ pub const CONTACTS_SWEEP_QUEUE: &str = "esi.contacts.sweep";
 pub const STATES_REEVALUATE_QUEUE: &str = "states.reevaluate_all";
 
 /// (queue, priority) for each periodic sweep. Affiliation decides access, so it goes first.
-const SWEEPS: [(&str, &str); 13] = [
+const SWEEPS: [(&str, &str); 14] = [
     (AFFILIATION_SWEEP_QUEUE, "standard"),
     (CONTACTS_SWEEP_QUEUE, "standard"),
     (org::SYNC_QUEUE, "background"),
@@ -42,6 +42,8 @@ const SWEEPS: [(&str, &str); 13] = [
     (structures::SWEEP_QUEUE, "standard"),
     // Timer reminders go out an hour ahead; the sweep runs every 5 minutes.
     (timers::SWEEP_QUEUE, "standard"),
+    // Tracked fleets are read every 5 minutes.
+    (fleets::TRACK_QUEUE, "standard"),
     (TOKEN_SWEEP_QUEUE, "background"),
     // Background checks: each job returns at once when it isn't due.
     (reporter::SHEET_QUEUE, "background"),
@@ -195,6 +197,18 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
                     events = r.events,
                     posted = r.posted,
                     "Structures sweep done"
+                );
+            }
+        }),
+        fleets::TRACK_QUEUE => fleets::sweep(state).await.map(|r| {
+            if r.tracked + r.failed > 0 || r.stopped + r.deleted > 0 {
+                tracing::info!(
+                    tracked = r.tracked,
+                    added = r.added,
+                    failed = r.failed,
+                    stopped = r.stopped,
+                    deleted = r.deleted,
+                    "Fleet tracking sweep done"
                 );
             }
         }),

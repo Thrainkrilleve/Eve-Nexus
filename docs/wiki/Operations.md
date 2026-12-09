@@ -540,6 +540,25 @@ but the chosen ping can mention anyone.
   `timers.webhook_settings`, `timers.webhook_removed`.
 - Control towers aren't read yet; add their timers by hand.
 
+### Fleets and PAPs
+
+**Operations → Fleets & PAPs** records who was in a fleet ([design](../design/fleets.md)).
+
+- **Who creates fleets:** pilots with `ops.fleets.manage` (give it to an FC group on **Admin →
+  Access control**) for their own corporation, alliance or coalition; leaders for the pages
+  they lead. A fleet is seen by members of its page and of every page under it. Its creator and
+  the leaders of its page see who was there; only leaders delete it.
+- **Tracking with EVE:** pick the FC character and tick **Track with EVE**. The character
+  shares **Fleet command** (`esi-fleets.read_fleet.v1`) once, from the fleet page, and must be
+  the fleet boss in game. Sovrel reads the fleet every 5 minutes for up to 12 hours; **Record
+  now** reads at once. Add `esi-fleets.read_fleet.v1` to the EVE application's scopes.
+- **PAP links:** open one for 15 minutes to 4 hours and paste it in fleet chat. Pilots who can
+  see the fleet tick which of their characters were there. The FC can remove a wrong PAP.
+- **My PAPs** lists a pilot's own PAPs. **Statistics** (leaders) shows 30, 90 or 365 days per
+  pilot, corporation and fleet type, with a CSV export that is written to the audit log.
+- Fleets and PAPs are kept a year. Creating, ending and deleting fleets, links, removed PAPs and
+  exports are audit-logged.
+
 ### Holding corporations
 
 A corporation can keep holding corps outside the alliance for structures, assets or ISK. Its

@@ -175,6 +175,7 @@ nav:
       - Structures: design/structures.md
       - Timer board: design/timers.md
       - Holding corporations: design/holding-corps.md
+      - Fleets and PAPs: design/fleets.md
       - Languages: design/i18n.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md

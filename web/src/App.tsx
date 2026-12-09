@@ -17,6 +17,7 @@ import { Members } from "./pages/Members";
 import { Wallets } from "./pages/Wallets";
 import { Structures } from "./pages/Structures";
 import { Timers } from "./pages/Timers";
+import { Fleets, PapClaim } from "./pages/Fleets";
 import { UserDetail, Users } from "./pages/Users";
 import { AuditLog } from "./pages/AuditLog";
 import { Tunnel } from "./pages/Tunnel";
@@ -79,6 +80,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/leadership/members": <Members />,
   "/leadership/wallets": <Wallets />,
   "/ops/timers": <Timers />,
+  "/ops/fleets": <Fleets />,
   "/ops/structures": <Structures />,
   "/admin/org": <Organisation />,
   "/admin/users": <Users />,
@@ -112,6 +114,8 @@ export function App() {
               ))}
               {/* Not in the nav: opened from Characters and from member lists. The API decides who may see it. */}
               <Route path="/pilot/:id" element={<Pilot />} />
+              {/* A PAP link from fleet chat. The API decides whether the fleet is visible. */}
+              <Route path="/ops/fleets/pap/:code" element={<PapClaim />} />
               <Route path="/account/:id" element={<Account />} />
               <Route path="/oauth/consent" element={<OidcConsent />} />
               <Route path="/oauth/logout" element={<OidcLogout />} />
