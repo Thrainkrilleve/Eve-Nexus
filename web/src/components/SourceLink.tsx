@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useEffect, useState } from "react";
+import { useT } from "../i18n";
 
 /** Same default as `config::DEFAULT_SOURCE_URL`, used if the API cannot be reached. */
 const DEFAULT_SOURCE_URL = "https://github.com/Thrainkrilleve/Sovrel";
@@ -20,6 +21,7 @@ function isHttpUrl(value: string): boolean {
  * The server reads `SOURCE_URL` and falls back to the repository above.
  */
 export function SourceLink({ className }: { className?: string }) {
+  const { t } = useT();
   const [href, setHref] = useState(DEFAULT_SOURCE_URL);
 
   useEffect(() => {
@@ -40,7 +42,7 @@ export function SourceLink({ className }: { className?: string }) {
 
   return (
     <a className={className} href={href} rel="noreferrer" target="_blank">
-      Source (AGPL-3.0)
+      {t("shell.source")}
     </a>
   );
 }

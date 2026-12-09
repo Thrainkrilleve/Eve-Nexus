@@ -86,6 +86,17 @@ Replace the current "dark dashboard" look with a distinct visual identity.
 - [ ] Every new module ships in the new style (Access Control is the first)
 - [ ] Later: slice 2, the living map of New Eden (option 2 in the options brief)
 
+### Languages (added 2026-12-08)
+Sovrel and its docs in more than English. See the [design](design/i18n.md).
+- [x] Groundwork: message catalogues and a language picker in the web app, translated docs with
+  a language switcher, a translation check in CI
+- [x] German as the sample language: shell, sign-in, timer board and the docs home page
+- [ ] Native-speaker review of German, then Russian, French, Spanish and Chinese
+- [ ] Convert the remaining pages and formatters
+- [ ] Message codes for server errors
+- [ ] Save the language with the account
+- [x] Weblate for translators, with LibreTranslate suggestions (self-hosted)
+
 ### Maps (added 2026-12-08)
 Three maps, kept separate: each has its own page, data and permissions.
 - [ ] **Pilot map:** where your own characters are, from the Location category.

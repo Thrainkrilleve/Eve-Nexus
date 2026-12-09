@@ -39,6 +39,39 @@ theme:
 extra_css:
   - stylesheets/extra.css
 
+# Translations: a translated page sits next to its English source with the language code in
+# its name (index.md -> index.de.md). Pages not translated yet show in English. Each language
+# is built under its own path (/de/) with a language switcher in the header.
+# See docs/design/i18n.md.
+plugins:
+  - search
+  - i18n:
+      docs_structure: suffix
+      fallback_to_default: true
+      reconfigure_material: true
+      reconfigure_search: true
+      languages:
+        - locale: en
+          name: English
+          default: true
+          build: true
+        - locale: de
+          name: Deutsch
+          build: true
+          nav_translations:
+            Home: Startseite
+            Running Sovrel: Sovrel betreiben
+            Overview: Überblick
+            Requirements: Voraussetzungen
+            Configuration: Konfiguration
+            Operations: Betrieb
+            Troubleshooting: Fehlerbehebung
+            Getting help: Hilfe bekommen
+            Development: Entwicklung
+            Security: Sicherheit
+            Design: Entwurf
+            Decisions: Entscheidungen
+
 markdown_extensions:
   - admonition
   - attr_list
@@ -85,6 +118,7 @@ nav:
       - Admin MFA: design/admin-mfa.md
       - Structures: design/structures.md
       - Timer board: design/timers.md
+      - Languages: design/i18n.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
   - Decisions:

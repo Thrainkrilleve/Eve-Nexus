@@ -7,6 +7,13 @@
 
 ### New
 
+- **Languages.** The web app has a language menu (footer, and the sign-in screen). It starts in
+  the language you picked, then your browser's language, then English. German is the first other
+  language, on the menus, sign-in and the timer board; other pages are still English. Dates,
+  numbers and countdowns follow the language; EVE time stays UTC. The docs have a language
+  switcher too, with the home page in German. Translators: Sovrel is on
+  [Weblate](https://weblate.thrainkrill.space/engage/sovrel/); see
+  [Languages](docs/design/i18n.md#translating-in-weblate).
 - **Share several EVE categories with one sign-in.** On Characters, tick every category you
   want to share for a character, then press **Share N with one EVE sign-in**: one screen lists
   them and one EVE sign-in asks for all of them, instead of one sign-in per category.
@@ -15,7 +22,6 @@
   unshared sections has a **Share all** button. Admins can set every category to Off, Optional
   or Requested at once on Admin → Organisation. See
   [Operations → Consent and pilot data](docs/wiki/Operations.md#consent-and-pilot-data).
-
 - **Automatic database backups.** A `backup` service in Docker Compose backs the database up
   daily (03:00 UTC, kept 14 days, into `./backups`), checks each backup and never deletes the
   last good ones. System Health shows the last good backup and warns when backups fail or

@@ -4,3 +4,4 @@
 # Docs site build. Regenerate requirements.txt with:
 #   uv pip compile docs/site/requirements.in --universal --python-version 3.12 --generate-hashes -o docs/site/requirements.txt
 mkdocs-material
+mkdocs-static-i18n
