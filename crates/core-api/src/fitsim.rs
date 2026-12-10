@@ -1207,6 +1207,78 @@ Caldari Navy Antimatter Charge L x2000
             assert_eq!(sim.items[drones].launched, Some(5));
         }
 
+        /// A doctrine Kronos as it was stored from the game, checked against EVE's own fitting
+        /// window with every skill that matters for these numbers at V.
+        const LANCER: &str = "[Kronos, Lancer]
+Shadow Serpentis Damage Control
+Dark Blood Large Armor Repairer
+Imperial Navy Multispectrum Energized Membrane
+Imperial Navy Multispectrum Energized Membrane
+Magnetic Field Stabilizer II
+Magnetic Field Stabilizer II
+Magnetic Field Stabilizer II
+
+Imperial Navy Cap Recharger
+Republic Fleet Large Cap Battery
+'Marketeer' Tracking Computer
+'Marketeer' Tracking Computer
+Large Micro Jump Drive
+
+'Notos' Compact Large Proton Smartbomb
+425mm Railgun II
+425mm Railgun II
+425mm Railgun II
+425mm Railgun II
+Bastion Module I
+Improved Cloaking Device II
+
+Large Capacitor Control Circuit II
+Large Capacitor Control Circuit II
+
+Infiltrator II x5
+Praetor I x2
+Acolyte II x5
+Javelin L x4108
+Spike L x6323
+Caldari Navy Antimatter Charge L x9620
+Tracking Speed Script x2
+";
+
+        #[test]
+        fn a_stored_kronos_matches_eves_fitting_window() {
+            let Some(e) = engine() else { return };
+            let sim = e.simulation(LANCER).unwrap();
+            let named = |n: &str| &sim.items[index_of(&sim, n)];
+            // The ammo the cargo holds most of, the cloak only online next to Bastion, and the
+            // two Praetors filling the bandwidth.
+            assert_eq!(
+                named("425mm Railgun II").charge,
+                Some(type_id(e, "Caldari Navy Antimatter Charge L"))
+            );
+            assert_eq!(named("Improved Cloaking Device II").state, State::Online);
+            assert_eq!(named("Bastion Module I").state, State::Active);
+            assert_eq!(named("Praetor I").launched, Some(2));
+            assert_eq!(named("Infiltrator II").launched, Some(0));
+            assert_eq!(named("Acolyte II").launched, Some(0));
+
+            let s = e.stats(&sim.fit(), &e.all_skills_v());
+            // EVE: 84 drone DPS from the two Praetors.
+            close(s.drone_dps.round(), 84.0, "drone dps");
+            close(s.shield.hp, 9125.0, "shield");
+            close(s.armor.hp, 10625.0, "armor");
+            close(s.hull.hp, 11125.0, "hull");
+            close(s.capacitor, 12275.0, "capacitor");
+            close((s.align_time * 100.0).round() / 100.0, 10.25, "align");
+            close(s.lock_range, 146_250.0, "lock range");
+            close(s.scan_resolution, 120.0, "scan resolution");
+            close(s.signature_radius, 1050.0, "signature");
+            close(s.cpu.used, 695.0, "cpu");
+            close(s.cpu.total, 725.0, "cpu total");
+            close(s.powergrid.used, 12_296.0, "powergrid");
+            close(s.powergrid.total, 17_500.0, "powergrid total");
+            assert!(s.problems.is_empty(), "{:?}", s.problems);
+        }
+
         #[test]
         fn unknown_items_are_reported() {
             let Some(e) = engine() else { return };
