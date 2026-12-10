@@ -55,6 +55,8 @@ PUBLIC = [
     r"^/api/v1/sign-in/disclosure$",  # shown on the sign-in page, before a session exists
     r"^/api/v1/local-admin/login$",  # the local admin sign-in itself (docs/design/admin-mfa.md)
     r"^/api/v1/local-admin/logout$",  # ends the local session if there is one; 204 either way
+    r"^/api/v1/recruitment$",  # open recruiting pages, listed at /join before sign-in (docs/design/recruitment.md)
+    r"^/api/v1/recruitment/\{[^}]+\}$",  # one open recruiting page and its questions, also before sign-in
 ]
 
 METHODS = ("get", "post", "put", "patch", "delete")

@@ -268,13 +268,16 @@ async fn require_leader(
     if lead { Ok(()) } else { Err(not_found("Page")) }
 }
 
+/// is_open, headline, body, requirements, recruiter_group_id, updated_at
+type PageRow = (bool, String, String, String, Option<Uuid>, DateTime<Utc>);
+
 async fn settings(
     State(state): State<AppState>,
     viewer: CurrentAccount,
     Path(unit): Path<Uuid>,
 ) -> Result<Json<SettingsView>, AdminError> {
     require_leader(&state, &viewer, unit).await?;
-    let row: Option<(bool, String, String, String, Option<Uuid>, DateTime<Utc>)> = sqlx::query_as(
+    let row: Option<PageRow> = sqlx::query_as(
         "SELECT is_open, headline, body, requirements, recruiter_group_id, updated_at
              FROM recruitment_pages WHERE org_unit_id = $1",
     )
@@ -875,7 +878,7 @@ async fn decide(
             .await
             .map_err(db_error)?;
     } else {
-        let to = next_status(action, &status).map_err(|e| conflict(e))?;
+        let to = next_status(action, &status).map_err(conflict)?;
         let decided = matches!(to, "approved" | "rejected");
         sqlx::query(
             "UPDATE hr_applications SET status = $2,
