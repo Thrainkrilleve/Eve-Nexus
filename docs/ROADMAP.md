@@ -16,8 +16,8 @@ Working roadmap for the repository.
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
 - **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
-  slice 2 (reminders for Requested categories, the Members & Compliance column) is built; the
-  HR snapshot is next.
+  slice 2 (reminders for Requested categories, the Members & Compliance column) and slice 3 (the
+  HR snapshot) are built, with [recruiting pages and applications](design/recruitment.md).
 - **Phase 4 operations, done:** [Structures](design/structures.md) and the
   [timer board](design/timers.md), [fleets and PAPs](design/fleets.md),
   [doctrines](design/doctrines.md), [SRP](design/srp.md) and [buyback](design/buyback.md) are
@@ -116,7 +116,7 @@ Three maps, kept separate: each has its own page, data and permissions.
 ### Wormies (wormhole mapper, added 2026-12-08)
 Wormies signs in through an outside OIDC provider today (Alliance Auth), reading groups, state,
 characters and a permission from the ID token. Sovrel is an OIDC provider, so:
-- [ ] Sign in to Wormies with Sovrel (Sovrel side built; Wormies needs settings for it): a
+- [x] Sign in to Wormies with Sovrel (tested 2026-12-09 on a Wormies test stack): a
       Sovrel OIDC client for Wormies, with the claims it
       reads (groups, State, characters, a "may use the mapper" permission). Wormies keeps its
       own map data.
@@ -290,6 +290,8 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Operations | Structures: fuel, timers, attack and fuel alerts to Discord ([design](design/structures.md)) | `/ops/structures` | done (Phase 4, first module) |
 | Operations | Fleets & PAPs: EVE fleet tracking, PAP links, statistics ([design](design/fleets.md)) | `/ops/fleets` | done (Phase 4) |
 | Operations | Doctrines & Fittings: EFT or in-game import, save to game, who can fly ([design](design/doctrines.md)) | `/ops/doctrines` | done (Phase 4) |
+| Personal | Recruitment: open recruiting pages, my applications ([design](design/recruitment.md)) | `/recruitment`, `/join` | done |
+| Management | Applications: per-corporation forms and recruiters, recruiting page editor ([design](design/recruitment.md)) | `/hr/applications` | done |
 | Management | HR Recruitment Queue | `/hr/queue` | 3 |
 | Management | Members & Compliance (was ESI Compliance Monitor) | `/leadership/members` | done (coalition step 5) |
 | Management | SRP Payout Queue: approve, reject, mark paid, CSV ([design](design/srp.md)) | `/manage/srp` | done (Phase 4) |

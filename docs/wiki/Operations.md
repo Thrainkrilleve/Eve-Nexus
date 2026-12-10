@@ -436,6 +436,32 @@ person who claimed them can approve, reject or release, and a second claim is re
 Notes are kept as a history, not overwritten. This records the decision; membership itself
 still follows the State rules. Every action, and each look at the queue, is audit-logged.
 
+### Recruitment and applications
+
+Each corporation can have a public **recruiting page**. Its leaders open **Management →
+Applications**, pick the corporation under *Recruiting pages*, and write a headline, an
+*About us*, requirements and up to 30 questions (short text, long text or a choice). Tick
+*Open* to list it at `/join` and on the sign-in page; the page link is shown next to the box.
+Holding corporations and alliance pages can't recruit.
+
+- **Recruiters:** pick a group as the corporation's recruiter group. Its members, the
+  corporation's leaders (by the usual rank rule), holders of `hr.audit.view` or
+  `hr.applications.act`, and superadmins see the corporation's applications. HR with only
+  `hr.audit.view` reads but can't decide.
+- **Applying:** the pilot signs in through the page (which asks for every category the
+  organisation uses), picks a character and answers the questions. One open application per
+  corporation. Categories not shared are listed on the application.
+- **Reviewing:** claim, release, approve or reject, with a note the pilot never sees. While an
+  application is open its reviewers may open the applicant's account, report and HR snapshot,
+  even though the pilot isn't in the corporation yet; the audit log says *Application to …*.
+  Approving records the decision only: invite the pilot in game, and membership follows the
+  State rules once they join.
+- **HR snapshot:** if an applicant switches a category off, the data Sovrel held is copied to a
+  read-only snapshot (at most 5,000 rows per table) before it is deleted, shown on the
+  account's **HR snapshot** tab to anyone who may read the account, never to the pilot. It is
+  deleted when the category is shared again, or after the report retention under *Thresholds*.
+- **Audit log:** `recruitment.page_saved`, `application.*` and `hr.snapshot_frozen`.
+
 ### Corporation wallets
 
 **Corp Wallets** (under Management) appears for anyone who leads a page. A corporation page

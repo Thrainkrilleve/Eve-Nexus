@@ -15,8 +15,10 @@ import { SourceLink } from "./SourceLink";
 import { MfaNag } from "./StepUp";
 import { LanguagePicker } from "./LanguagePicker";
 import { useT } from "../i18n";
+import { useResumeApply } from "../pages/Recruitment";
 
 export function AppShell() {
+  useResumeApply();
   const { t } = useT();
   const { state } = useMe();
   const me = state.status === "ready" ? state.me : null;

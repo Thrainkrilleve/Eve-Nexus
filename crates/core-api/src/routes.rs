@@ -407,6 +407,48 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "require(",
     },
     GuardedRoute {
+        file: "hr_snapshot.rs",
+        path: "/accounts/{id}/hr-snapshots",
+        handler: "list",
+        guard: "access(",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/recruitment/{unit}/settings",
+        handler: "settings",
+        guard: "require_leader(",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/recruitment/{unit}/settings",
+        handler: "save_settings",
+        guard: "require_leader(",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/applications",
+        handler: "list",
+        guard: "reviewer_units(",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/applications",
+        handler: "submit",
+        guard: "viewer.account_id",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/applications/{id}",
+        handler: "detail",
+        guard: "reviewable(",
+    },
+    GuardedRoute {
+        file: "recruitment.rs",
+        path: "/applications/{id}",
+        handler: "decide",
+        guard: "reviewable(",
+    },
+    GuardedRoute {
         file: "reporter/api.rs",
         path: "/hr/applicants",
         handler: "applicants",
@@ -633,6 +675,26 @@ pub const GUARDED: &[GuardedRoute] = &[
 /// Routes that live next to the guarded ones and do not return another pilot's data.
 pub const EXEMPT: &[ExemptRoute] = &[
     ExemptRoute {
+        file: "recruitment.rs",
+        path: "/recruitment",
+        reason: "public recruiting pages a corporation chose to publish, no pilot data",
+    },
+    ExemptRoute {
+        file: "recruitment.rs",
+        path: "/recruitment/{unit}",
+        reason: "one public recruiting page and its questions, no pilot data",
+    },
+    ExemptRoute {
+        file: "recruitment.rs",
+        path: "/applications/mine",
+        reason: "the caller's own applications",
+    },
+    ExemptRoute {
+        file: "recruitment.rs",
+        path: "/applications/{id}/withdraw",
+        reason: "the caller's own application (matched on account_id)",
+    },
+    ExemptRoute {
         file: "account.rs",
         path: "/skills/{id}",
         reason: "public skill graph from the SDE, not a pilot's skills",
@@ -687,6 +749,8 @@ mod tests {
         "doctrines.rs",
         "srp.rs",
         "buyback.rs",
+        "hr_snapshot.rs",
+        "recruitment.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -704,6 +768,8 @@ mod tests {
             "doctrines.rs" => include_str!("doctrines.rs"),
             "srp.rs" => include_str!("srp.rs"),
             "buyback.rs" => include_str!("buyback.rs"),
+            "hr_snapshot.rs" => include_str!("hr_snapshot.rs"),
+            "recruitment.rs" => include_str!("recruitment.rs"),
             other => panic!("no source for {other}"),
         }
     }

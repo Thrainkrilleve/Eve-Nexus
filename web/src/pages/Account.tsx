@@ -10,6 +10,7 @@ import { PAGE_SIZE, Pager } from "../components/Pager";
 import { PilotView } from "./Pilot";
 import { ContactsTab, ContractsTab, HistoryTab, KillsTab, MailTab, MarketTab, NotificationsTab } from "./AccountActivity";
 import { ReportTab } from "./Report";
+import { HrSnapshotTab } from "./HrSnapshot";
 import { useMe } from "../lib/me";
 import { StructureHint } from "../components/StructureHint";
 
@@ -113,6 +114,8 @@ const TABS = [
   { key: "history", label: "History" },
   // Leaders, HR and superadmins only: never on the pilot's own account.
   { key: "report", label: "Report" },
+  // What a pilot who applied shared before switching it off; leaders only.
+  { key: "hr_snapshot", label: "HR snapshot" },
 ] as const;
 type TabKey = (typeof TABS)[number]["key"];
 
@@ -237,7 +240,7 @@ export function Account() {
       </nav>
 
       <nav className="flex gap-1 overflow-x-auto border-b border-line" aria-label="Sections">
-        {TABS.filter((t) => t.key !== "report" || showReport).map((t) => (
+        {TABS.filter((t) => (t.key !== "report" || showReport) && (t.key !== "hr_snapshot" || !data.own)).map((t) => (
           <button
             key={t.key}
             onClick={() => go({ tab: t.key === "overview" ? null : t.key })}
@@ -262,6 +265,7 @@ export function Account() {
       {tab === "kills" && <KillsTab account={data} character={character} params={params} go={go} />}
       {tab === "history" && <HistoryTab account={data} character={character} />}
       {tab === "report" && showReport && <ReportTab accountId={data.account_id} />}
+      {tab === "hr_snapshot" && !data.own && <HrSnapshotTab accountId={data.account_id} />}
     </div>
   );
 }

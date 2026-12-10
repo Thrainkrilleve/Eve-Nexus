@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { LogIn } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { LogIn, Megaphone } from "lucide-react";
 import { typeRender } from "../lib/eveImages";
 import { prefersReducedMotion } from "../lib/motion";
 import { Disclosure } from "./Disclosure";
@@ -30,6 +30,14 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
   const [disclosing, setDisclosing] = useState(false);
   const [ships, setShips] = useState<ShowcaseShip[]>([]);
   const [index, setIndex] = useState(0);
+  const [recruiting, setRecruiting] = useState(0);
+
+  useEffect(() => {
+    fetch("/api/v1/recruitment")
+      .then((r) => (r.ok ? r.json() : []))
+      .then((list: unknown[]) => setRecruiting(list.length))
+      .catch(() => setRecruiting(0));
+  }, []);
 
   useEffect(() => {
     fetch("/api/v1/showcase")
@@ -97,6 +105,15 @@ export function SignInShowcase({ ssoCancelled }: { ssoCancelled: boolean }) {
           >
             <LogIn className="h-4 w-4" /> {t("signIn.button")}
           </button>
+          {recruiting > 0 && !continuing && (
+            <Link
+              to="/join"
+              className="nx-rise mt-4 flex items-center gap-2 text-sm text-slate-300 hover:text-white"
+              style={{ "--i": 3 } as React.CSSProperties}
+            >
+              <Megaphone className="h-4 w-4" /> {t("signIn.recruiting", { count: recruiting })}
+            </Link>
+          )}
           {disclosing && <Disclosure link={false} hrApply={hrApply} onClose={() => setDisclosing(false)} />}
         </div>
       </main>

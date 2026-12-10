@@ -20,6 +20,7 @@ mod fitsim;
 mod fleets;
 mod groups;
 mod home;
+mod hr_snapshot;
 mod jobs;
 mod leadership;
 mod local_admin;
@@ -29,6 +30,7 @@ mod oidc;
 mod org;
 mod pilot;
 mod rbac;
+mod recruitment;
 mod reporter;
 mod routes;
 mod scopes;
@@ -317,6 +319,8 @@ async fn async_main(
         .merge(users::router())
         .merge(account::router())
         .merge(account_activity::router())
+        .merge(hr_snapshot::router())
+        .merge(recruitment::router())
         .merge(corp_wallet::router())
         .merge(structures::router())
         .merge(timers::router())

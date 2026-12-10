@@ -53,6 +53,7 @@
   "signIn.introOidc": "有应用请求 Sovrel 为你登录。请通过 EVE Online 继续，之后会询问你是否允许该应用查看你的账户。",
   "signIn.cancelled": "EVE SSO 登录已取消。",
   "signIn.button": "通过 EVE Online 登录",
+  "signIn.recruiting_other": "{{count}} 个军团正在招募",
   "signIn.ccp": "© 2014 CCP hf. 保留所有权利。“EVE”、“EVE Online”、“CCP”以及所有相关标志和图像均为 CCP hf. 的商标或注册商标。本材料经 CCP hf. 有限许可使用。Sovrel 未获得 CCP 认可。",
 
   "nav.section.personal": "个人",
@@ -73,6 +74,10 @@
   "nav.security.title": "安全：通行密钥与身份验证器",
   "nav.srp": "我的 SRP",
   "nav.srp.title": "我的 SRP 申请",
+  "nav.recruitment": "招募",
+  "nav.recruitment.title": "招募与我的申请",
+  "nav.applications": "申请",
+  "nav.applications.title": "申请与招募页面",
   "nav.timers": "计时板",
   "nav.timers.title": "主权与建筑计时板",
   "nav.structures": "建筑",
