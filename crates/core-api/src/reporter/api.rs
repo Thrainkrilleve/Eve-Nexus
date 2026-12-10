@@ -1460,7 +1460,7 @@ async fn applicants(
                 (SELECT character_name FROM characters c WHERE c.account_id = r.claimed_by
                  ORDER BY c.is_main DESC LIMIT 1) AS claimed_by,
                 COALESCE(r.note, '') AS note, r.updated_at AS reviewed_at,
-                r.claimed_by = $2 AS claimed_by_me
+                COALESCE(r.claimed_by = $2, FALSE) AS claimed_by_me
          FROM accounts a
          LEFT JOIN states st ON st.id = a.state_id
          LEFT JOIN characters m ON m.account_id = a.id AND m.is_main
