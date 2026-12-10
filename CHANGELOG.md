@@ -140,6 +140,8 @@
 
 ### Fixed
 
+- Updated `p521` for RUSTSEC-2026-0662. Only the passkey library uses it, to verify
+  signatures; Sovrel never signs with a P-521 key.
 - **HR Audit Queue** no longer fails (500) when it lists an applicant nobody has claimed.
 - The sign-in page no longer asks Google for fonts that the Content Security Policy blocked
   anyway; pages use system fonts as before.
