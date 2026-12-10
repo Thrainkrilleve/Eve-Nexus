@@ -89,13 +89,13 @@ pub fn router() -> Router<AppState> {
         .route("/admin/groups/{id}", put(update_group).delete(delete_group))
 }
 
-fn require_read(account: &CurrentAccount) -> Result<(), AdminError> {
+pub(crate) fn require_read(account: &CurrentAccount) -> Result<(), AdminError> {
     account
         .require(PERMISSION)
         .map_err(|(s, m)| (s, m.to_string()))
 }
 
-fn require_write(
+pub(crate) fn require_write(
     state: &AppState,
     account: &CurrentAccount,
     headers: &HeaderMap,
@@ -162,7 +162,7 @@ fn allowed_categories(entity_type: &str) -> &'static [&'static str] {
     }
 }
 
-const GROUP_KINDS: [&str; 3] = ["open", "requestable", "hidden"];
+const GROUP_KINDS: [&str; 4] = ["open", "requestable", "hidden", "auto"];
 
 fn parse_discord_role(raw: Option<&str>) -> Result<Option<i64>, AdminError> {
     match raw.map(str::trim).filter(|s| !s.is_empty()) {
@@ -966,6 +966,7 @@ fn must_hold(account: &CurrentAccount, perms: &[String]) -> Result<(), AdminErro
 }
 
 /// Open and requestable groups are joined without an admin, so they cannot carry permissions.
+/// Hidden groups are filled by managers and automatic groups by rules an admin wrote.
 /// A permission can be attached only by someone who already holds it (a superadmin holds all).
 async fn permissions_for_group(
     account: &CurrentAccount,
@@ -974,9 +975,9 @@ async fn permissions_for_group(
     tx: &mut Tx<'_>,
 ) -> Result<Vec<String>, AdminError> {
     let perms = check_permissions(tx, requested).await?;
-    if kind != "hidden" && !perms.is_empty() {
+    if !matches!(kind, "hidden" | "auto") && !perms.is_empty() {
         return Err(bad(
-            "Open and requestable groups can't grant permissions. Use a hidden group.",
+            "Open and requestable groups can't grant permissions. Use a hidden or automatic group.",
         ));
     }
     must_hold(account, &perms)?;
@@ -985,7 +986,7 @@ async fn permissions_for_group(
 
 fn clean_group(input: &GroupInput) -> Result<CleanGroup, AdminError> {
     if !GROUP_KINDS.contains(&input.kind.as_str()) {
-        return Err(bad("Kind must be open, requestable or hidden"));
+        return Err(bad("Kind must be open, requestable, hidden or automatic"));
     }
     let description = input.description.trim().to_string();
     if description.chars().count() > 500 {

@@ -197,6 +197,9 @@ pub async fn evaluate_account_state(
         .await?;
     }
 
+    // Smart groups follow the State and everything else their rules read.
+    crate::smart_groups::check_account(&mut tx, account_id, client_ip).await?;
+
     tx.commit().await?;
 
     Ok(StateTransition {
@@ -385,6 +388,7 @@ pub async fn write_override(
     .bind(ip.map(|i| i.to_string()))
     .execute(&mut **tx)
     .await?;
+    crate::smart_groups::check_account(tx, account_id, ip).await?;
     Ok(StateTransition {
         account_id,
         previous_state_id: previous,

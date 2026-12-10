@@ -36,6 +36,7 @@ mod reporter;
 mod routes;
 mod scopes;
 mod session;
+mod smart_groups;
 mod srp;
 mod sso;
 mod state_engine;
@@ -312,6 +313,7 @@ async fn async_main(
         .route("/showcase", get(api::showcase))
         .merge(admin::router())
         .merge(groups::router())
+        .merge(smart_groups::router())
         .merge(scopes::router())
         .merge(org::router())
         .merge(home::router())

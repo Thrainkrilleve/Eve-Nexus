@@ -36,7 +36,7 @@ interface Plan {
   character_conflicts: { character_id: number; name: string; reason: string }[];
   states: { name: string; priority: number; default: boolean; existing: boolean; rules: number; characters_not_ruled: number }[];
   states_removed: { name: string; accounts: number; app_rules: number; permissions: string[] }[];
-  groups: { name: string; kind: string; existing: boolean; members: number }[];
+  groups: { name: string; kind: string; existing: boolean; members: number; rules: string | null; rules_skipped: string[] }[];
   memberships: number;
   requests: number;
   discord_links: number;
@@ -321,13 +321,23 @@ function Preview({ id, onClose }: { id: string; onClose: () => void }) {
 
           <section className={card}>
             <h2 className={label}>Groups</h2>
+            {plan.groups.some((g) => g.rules) && (
+              <p className="mb-2 text-xs text-slate-500">
+                Groups with rules check their members right after applying. Imported pilots have no ESI tokens yet, so a rule like
+                &ldquo;every character shares all requested categories&rdquo; removes them until they share again.
+              </p>
+            )}
             <ul className="grid gap-1 text-sm sm:grid-cols-2">
               {plan.groups.map((g) => (
-                <li key={g.name} className="flex gap-2">
-                  <span className="text-slate-100">{g.name}</span>
-                  <span className="text-xs text-slate-500">
-                    {g.kind} · {g.members} members · {g.existing ? "joins the Sovrel group" : "new"}
-                  </span>
+                <li key={g.name}>
+                  <div className="flex gap-2">
+                    <span className="text-slate-100">{g.name}</span>
+                    <span className="text-xs text-slate-500">
+                      {g.kind === "auto" ? "automatic" : g.kind} · {g.members} members · {g.existing ? "joins the Sovrel group" : "new"}
+                    </span>
+                  </div>
+                  {g.rules && <p className="text-xs text-slate-400">Rules: {g.rules}</p>}
+                  {g.rules_skipped.length > 0 && <p className="text-xs text-warn">Not imported: {g.rules_skipped.join("; ")}</p>}
                 </li>
               ))}
             </ul>

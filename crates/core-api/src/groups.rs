@@ -303,6 +303,11 @@ pub struct GroupCard {
     can_manage: bool,
     /// Pending requests, for groups you manage.
     pending_count: i64,
+    /// You stopped passing the group's rules and leave it then.
+    grace_until: Option<DateTime<Utc>>,
+    /// The group's rules in plain words, if it has any.
+    #[sqlx(skip)]
+    rules: Option<String>,
 }
 
 pub async fn list(
@@ -323,7 +328,9 @@ pub async fn list(
                 (COALESCE(m.is_manager, FALSE) OR $3 OR $4) AS can_manage,
                 CASE WHEN COALESCE(m.is_manager, FALSE) OR $3 OR $4
                      THEN (SELECT COUNT(*) FROM group_requests r WHERE r.group_id = g.id AND r.status = 'pending')
-                     ELSE 0 END AS pending_count
+                     ELSE 0 END AS pending_count,
+                (SELECT gr.expires_at FROM group_rule_grace gr
+                 WHERE gr.group_id = g.id AND gr.account_id = $1) AS grace_until
          FROM groups g
          LEFT JOIN group_memberships m ON m.group_id = g.id AND m.account_id = $1
          WHERE g.kind <> 'hidden' OR m.account_id IS NOT NULL OR $3 OR $4
@@ -336,6 +343,13 @@ pub async fn list(
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
+    let rules = crate::smart_groups::descriptions(&state.db)
+        .await
+        .map_err(db_error)?;
+    let mut cards = cards;
+    for c in &mut cards {
+        c.rules = rules.get(&c.id).cloned();
+    }
     Ok(Json(cards))
 }
 
@@ -388,6 +402,21 @@ pub async fn join(
             StatusCode::FORBIDDEN,
             "An admin removed you from this group. A manager has to add you back.".into(),
         ));
+    }
+    if g.kind == "auto" {
+        return Err((
+            StatusCode::FORBIDDEN,
+            "Sovrel adds members to this group by its rules".into(),
+        ));
+    }
+    if !crate::smart_groups::account_passes(&mut tx, id, account.account_id)
+        .await
+        .map_err(db_error)?
+    {
+        let parts = crate::smart_groups::failing_parts(&mut tx, id, account.account_id)
+            .await
+            .map_err(db_error)?;
+        return Err(crate::smart_groups::refused(&parts));
     }
     let outcome = match g.kind.as_str() {
         "open" => {
@@ -524,6 +553,11 @@ struct MemberView {
     /// "automatic" or "manual".
     source: String,
     added_by_name: Option<String>,
+    /// When a member who stopped passing the group's rules is removed.
+    grace_until: Option<DateTime<Utc>>,
+    /// Passes the group's rules; None when the group has none.
+    #[sqlx(skip)]
+    matches_rules: Option<bool>,
 }
 
 #[derive(Serialize, sqlx::FromRow)]
@@ -546,6 +580,8 @@ pub struct ManageView {
     requests: Vec<RequestView>,
     /// Only admins can make or unmake managers.
     can_set_managers: bool,
+    /// The group's rules in plain words, if it has any.
+    rules: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -592,8 +628,10 @@ pub async fn manage_view(
     let members: Vec<MemberView> = sqlx::query_as(
         "SELECT m.account_id, c.character_id, c.character_name,
                 cn.name AS corporation_name, an.name AS alliance_name, s.name AS state_name,
-                m.is_manager, m.joined_at, m.source, ab.character_name AS added_by_name
+                m.is_manager, m.joined_at, m.source, ab.character_name AS added_by_name,
+                gr.expires_at AS grace_until
          FROM group_memberships m
+         LEFT JOIN group_rule_grace gr ON gr.group_id = m.group_id AND gr.account_id = m.account_id
          LEFT JOIN characters c ON c.account_id = m.account_id AND c.is_main
          LEFT JOIN eve_entity_names cn ON cn.id = c.corporation_id AND cn.category = 'corporation'
          LEFT JOIN eve_entity_names an ON an.id = c.alliance_id AND an.category = 'alliance'
@@ -614,6 +652,18 @@ pub async fn manage_view(
     .fetch_all(&mut *tx)
     .await
     .map_err(db_error)?;
+    let mut members = members;
+    if let Some(pass) = crate::smart_groups::passing_set(&mut tx, id)
+        .await
+        .map_err(db_error)?
+    {
+        for m in &mut members {
+            m.matches_rules = Some(pass.contains(&m.who.account_id));
+        }
+    }
+    let rules = crate::smart_groups::description(&mut tx, id)
+        .await
+        .map_err(db_error)?;
     let requests: Vec<RequestView> = sqlx::query_as(sqlx::AssertSqlSafe(format!(
         "SELECT r.id, p.*, r.note, r.created_at,
                 EXISTS (SELECT 1 FROM group_eligible_states e JOIN accounts x ON x.state_id = e.state_id
@@ -633,6 +683,7 @@ pub async fn manage_view(
         member_page: page,
         requests,
         can_set_managers: account.has_permission(admin::PERMISSION),
+        rules,
     }))
 }
 
@@ -737,6 +788,14 @@ pub async fn decide(
         if !account_eligible(&mut tx, id, applicant).await? {
             return Err(bad(
                 "This pilot's State can no longer join the group; reject the request instead",
+            ));
+        }
+        if !crate::smart_groups::account_passes(&mut tx, id, applicant)
+            .await
+            .map_err(db_error)?
+        {
+            return Err(bad(
+                "This pilot doesn't meet the group's rules. Reject the request, or add them by hand.",
             ));
         }
         add_membership(

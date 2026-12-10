@@ -12,7 +12,7 @@
 
 use crate::{
     AppState, affiliation, buyback, contacts, corp_wallet, discord, fleets, org, pilot, reporter,
-    state_engine, structures, timers, tokens,
+    smart_groups, state_engine, structures, timers, tokens,
 };
 use esi_engine::worker::{self, BackgroundJob};
 use std::time::Duration;
@@ -31,11 +31,12 @@ pub const CONTACTS_SWEEP_QUEUE: &str = "esi.contacts.sweep";
 pub const STATES_REEVALUATE_QUEUE: &str = "states.reevaluate_all";
 
 /// (queue, priority) for each periodic sweep. Affiliation decides access, so it goes first.
-const SWEEPS: [(&str, &str); 15] = [
+const SWEEPS: [(&str, &str); 16] = [
     (AFFILIATION_SWEEP_QUEUE, "standard"),
     (CONTACTS_SWEEP_QUEUE, "standard"),
     (org::SYNC_QUEUE, "background"),
     (discord::SWEEP_QUEUE, "background"),
+    (smart_groups::SWEEP_QUEUE, "background"),
     (pilot::SWEEP_QUEUE, "background"),
     (corp_wallet::SWEEP_QUEUE, "background"),
     // Structure attacks should reach Discord quickly.
@@ -162,6 +163,16 @@ async fn run_job(state: &AppState, job: BackgroundJob) {
             Some(account) => discord::sync_account(state, account).await,
             None => Err("discord sync job without a valid account_id".into()),
         },
+        smart_groups::SWEEP_QUEUE => smart_groups::sweep(state).await.map(|r| {
+            if r.added + r.removed > 0 {
+                tracing::info!(
+                    groups = r.groups,
+                    added = r.added,
+                    removed = r.removed,
+                    "Smart groups checked"
+                );
+            }
+        }),
         discord::SWEEP_QUEUE => discord::sweep(state).await.map(|r| {
             if r.synced + r.failed > 0 {
                 tracing::info!(synced = r.synced, failed = r.failed, "Discord sweep done");

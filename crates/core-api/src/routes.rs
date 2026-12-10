@@ -437,6 +437,24 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "require_superadmin(",
     },
     GuardedRoute {
+        file: "smart_groups.rs",
+        path: "/admin/groups/{id}/rules",
+        handler: "get_rules",
+        guard: "require_read(",
+    },
+    GuardedRoute {
+        file: "smart_groups.rs",
+        path: "/admin/groups/{id}/rules",
+        handler: "put_rules",
+        guard: "require_write(",
+    },
+    GuardedRoute {
+        file: "smart_groups.rs",
+        path: "/admin/groups/{id}/rules/preview",
+        handler: "preview",
+        guard: "require_write(",
+    },
+    GuardedRoute {
         file: "hr_snapshot.rs",
         path: "/accounts/{id}/hr-snapshots",
         handler: "list",
@@ -788,6 +806,7 @@ mod tests {
         "hr_snapshot.rs",
         "recruitment.rs",
         "aa_import.rs",
+        "smart_groups.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -807,6 +826,7 @@ mod tests {
             "buyback.rs" => include_str!("buyback.rs"),
             "hr_snapshot.rs" => include_str!("hr_snapshot.rs"),
             "aa_import.rs" => include_str!("aa_import.rs"),
+            "smart_groups.rs" => include_str!("smart_groups.rs"),
             "recruitment.rs" => include_str!("recruitment.rs"),
             other => panic!("no source for {other}"),
         }
