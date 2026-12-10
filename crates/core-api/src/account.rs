@@ -102,16 +102,23 @@ pub(crate) async fn access(
         }
         return Err(not_found("Account"));
     }
-    let Some(name) = led else {
-        return Err(not_found("Account"));
-    };
-    // A database error here is a denial (the caller returns it), never a grant.
-    let viewer_post = best_post(db, viewer.account_id).await.map_err(db_error)?;
-    let target_post = best_post(db, owner).await.map_err(db_error)?;
-    if !leader_may_read(viewer_post, target_post) {
-        return Err(not_found("Account"));
+    if let Some(name) = led {
+        // A database error here is a denial (the caller returns it), never a grant.
+        let viewer_post = best_post(db, viewer.account_id).await.map_err(db_error)?;
+        let target_post = best_post(db, owner).await.map_err(db_error)?;
+        if leader_may_read(viewer_post, target_post) {
+            return Ok(Some(name));
+        }
     }
-    Ok(Some(name))
+    // The reviewers of an open application read the applicant: applying shares everything
+    // with that corporation (docs/design/recruitment.md).
+    match crate::recruitment::application_access(db, viewer, owner)
+        .await
+        .map_err(db_error)?
+    {
+        Some(how) => Ok(Some(how)),
+        None => Err(not_found("Account")),
+    }
 }
 
 /// Whether a leader who is not the owner and not a superadmin may read this account.

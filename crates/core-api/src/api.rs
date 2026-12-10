@@ -318,6 +318,15 @@ pub async fn me(
     {
         permissions.push(crate::leadership::LEAD_MARKER.to_string());
     }
+    // Not a real permission either: the account reviews applications for some corporation.
+    if !account.local {
+        let reviews = crate::recruitment::reviewer_units(&state.db, &account)
+            .await
+            .map_err(db_error)?;
+        if reviews.is_none_or(|u| !u.is_empty()) {
+            permissions.push(crate::recruitment::REVIEW_MARKER.to_string());
+        }
+    }
     // Managing accounts includes seeing them; the nav checks the view permission.
     if account.permissions.contains(crate::users::MANAGE) {
         permissions.push(crate::users::VIEW.to_string());

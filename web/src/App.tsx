@@ -26,6 +26,7 @@ import { AuditLog } from "./pages/AuditLog";
 import { Tunnel } from "./pages/Tunnel";
 import { Emergency } from "./pages/Emergency";
 import { BlacklistPage, ChecksSettings, HrQueue } from "./pages/Checks";
+import { Applications, JoinList, JoinPage, MyRecruitment } from "./pages/Recruitment";
 import { OidcClients } from "./pages/OidcClients";
 import { OidcConsent } from "./pages/OidcConsent";
 import { OidcLogout } from "./pages/OidcLogout";
@@ -95,6 +96,8 @@ const PAGES: Record<string, React.ReactNode> = {
   "/admin/checks": <ChecksSettings />,
   "/admin/blacklist": <BlacklistPage />,
   "/hr/queue": <HrQueue />,
+  "/recruitment": <MyRecruitment />,
+  "/hr/applications": <Applications />,
   "/admin/tunnel": <Tunnel />,
   "/admin/emergency": <Emergency />,
   "/admin/states": <AccessControl />,
@@ -111,6 +114,9 @@ export function App() {
             {/* Public: the sign-in screen links here, so it must open without a session. */}
             <Route path="/privacy" element={<Privacy />} />
             <Route path="/admin-login" element={<AdminLogin />} />
+            {/* Public recruiting pages: open before signing in; the form needs a session. */}
+            <Route path="/join" element={<JoinList />} />
+            <Route path="/join/:unit" element={<JoinPage />} />
             <Route element={<AppShell />}>
               {NAV_ITEMS.map((item) => (
                 <Route

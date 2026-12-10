@@ -131,6 +131,8 @@ pub async fn purge_expired(db: &PgPool, config: &Config) -> Result<u64, sqlx::Er
     .await?
     .rows_affected();
     purge_orphans(db).await?;
+    // HR snapshots share the report retention, counted from the switch-off.
+    crate::hr_snapshot::purge(db, config.retention()).await?;
     Ok(removed)
 }
 

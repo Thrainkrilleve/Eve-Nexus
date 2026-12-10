@@ -7,6 +7,8 @@ import {
   Building2,
   House,
   ClipboardList,
+  Inbox,
+  Megaphone,
   Cloud,
   AlertTriangle,
   KeyRound,
@@ -61,6 +63,12 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.groups", to: "/groups", icon: UsersRound, live: true },
       { label: "nav.security", to: "/security", icon: Fingerprint, live: true },
       { label: "nav.srp", to: "/srp", icon: LifeBuoy, live: true },
+      {
+        label: "nav.recruitment",
+        to: "/recruitment",
+        icon: Megaphone,
+        live: true,
+      },
     ],
   },
   {
@@ -77,6 +85,8 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     title: "nav.section.management",
     items: [
+      // "hr.recruit" is added to /me for anyone who reviews applications; the server checks every request.
+      { label: "nav.applications", to: "/hr/applications", icon: Inbox, permission: "hr.recruit", live: true },
       { label: "nav.hrQueue", to: "/hr/queue", icon: ClipboardList, permission: "hr.applications.act", live: true },
       // "org.lead" is added to /me for anyone who leads a page; the server checks every request.
       { label: "nav.members", to: "/leadership/members", icon: ShieldCheck, permission: "org.lead", live: true },

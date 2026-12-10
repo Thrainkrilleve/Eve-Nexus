@@ -7,6 +7,19 @@
 
 ### New
 
+- **Recruitment and applications.** A corporation's leaders write a recruiting page (headline,
+  about us, requirements) with their own questions, and pick a recruiter group. Open pages are
+  listed at `/join` and on the sign-in page; pilots apply with a character and follow their
+  applications under **Recruitment**. Leaders and recruiters review under **Management →
+  Applications**: claim, approve, reject, keep a private note, and open the applicant's account
+  and report while the application is open. HR and superadmins see every corporation.
+- **HR snapshot.** If a pilot with an application switches a category off, Sovrel keeps a
+  read-only copy of what it held (at most 5,000 rows per table) for the people who may read
+  their account, shown on the **HR snapshot** tab. The pilot never sees it; it is deleted when
+  the category is shared again or after the report retention (180 days by default). The
+  privacy policy says so, so the consent version is now **4**: if your `.env` sets
+  `CONSENT_POLICY_VERSION`, raise it to 4 and pilots accept the policy again at their next
+  sign-in. Migration 0044. See [Recruitment](docs/design/recruitment.md).
 - **Fit simulator.** Each doctrine fit shows its ship stats: DPS and volley, EHP and
   resistances, capacitor, speed and align time, targeting and lock times, and CPU, powergrid
   and calibration use. Pick *All skills V* or one of your characters to see the fit with their

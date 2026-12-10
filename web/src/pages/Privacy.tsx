@@ -43,7 +43,8 @@ export function Privacy() {
         <Section title="What Sovrel reads">
           <p>
             Signing in reads only your identity and corporation roles. Everything else is read only after you share it, per character, from the page that
-            needs it. An HR application asks for all of it at once.
+            needs it. An HR application asks for all of it at once. When you apply to a corporation, its leaders and recruiters can see your
+            answers, your characters and what you share while the application is open.
           </p>
           <ul className="space-y-2">
             {info?.available.map((c) => (
@@ -80,6 +81,12 @@ export function Privacy() {
         <Section title="How long it is kept">
           <ul className="list-disc space-y-1 pl-5">
             <li>Character data is kept while you share it. Switching a category off deletes it at once.</li>
+            <li>
+              If you have applied to a corporation (and not withdrawn the application), switching a category off keeps a copy of
+              what was stored at that moment for HR and the leaders and recruiters who may read your account, labelled with its date.
+              Nothing new is read, you no longer see it, and nothing else uses it. The copy is deleted {days ?? "…"} days after
+              you switched the category off, or at once when you switch it back on.
+            </li>
             <li>If you remove Sovrel from your EVE account, the data goes within a few minutes.</li>
             <li>
               Background-check findings are kept for {days ?? "…"} days after they were last seen, then deleted. This also

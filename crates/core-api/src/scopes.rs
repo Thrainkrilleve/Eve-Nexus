@@ -874,6 +874,10 @@ async fn switch(
                 .execute(&mut *tx)
                 .await
                 .map_err(db_error)?;
+            // The live data replaces an HR snapshot.
+            crate::hr_snapshot::thaw(&mut tx, character_id, cat.key)
+                .await
+                .map_err(db_error)?;
         } else {
             sqlx::query(
                 "INSERT INTO scope_restrictions (character_id, category, client_ip)
@@ -885,6 +889,28 @@ async fn switch(
             .execute(&mut *tx)
             .await
             .map_err(db_error)?;
+            // A pilot who applied leaves leaders a snapshot of it (docs/design/recruitment.md).
+            if crate::hr_snapshot::freeze(
+                &mut tx,
+                account.account_id,
+                character_id,
+                cat.key,
+                &crate::pilot::category_sections(cat.key),
+            )
+            .await
+            .map_err(db_error)?
+            {
+                audit(
+                    &mut tx,
+                    account.account_id,
+                    ip,
+                    "hr.snapshot_frozen",
+                    "character",
+                    character_id,
+                    serde_json::json!({ "category": cat.key }),
+                )
+                .await?;
+            }
             // What was read with it goes at once, not at the next sweep.
             crate::pilot::forget_category(&mut *tx, character_id, cat.key)
                 .await

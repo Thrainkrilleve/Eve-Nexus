@@ -3,7 +3,7 @@
 
 # Scope model: ask for each category when it's needed
 
-Status: **agreed**. Slices 1 and 2 built; slice 3 (HR snapshot) next. Build order step 2
+Status: **agreed**. Slices 1, 2 and 3 built (slice 3: the HR snapshot, see [recruitment](recruitment.md)). Build order step 2
 ([roadmap](../ROADMAP.md)).
 
 ## Why

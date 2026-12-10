@@ -121,17 +121,22 @@ pub fn router() -> Router<AppState> {
         .route("/characters/{id}/refresh", post(refresh_now))
 }
 
+/// The stored sections a category feeds.
+pub fn category_sections(category: &str) -> Vec<&'static str> {
+    SECTIONS
+        .iter()
+        .filter(|s| s.category == Some(category))
+        .map(|s| s.key)
+        .collect()
+}
+
 /// Deletes the stored sections a category feeds (called when a pilot switches it off).
 pub async fn forget_category<'e, E: sqlx::PgExecutor<'e>>(
     db: E,
     character_id: i64,
     category: &str,
 ) -> Result<(), sqlx::Error> {
-    let keys: Vec<&str> = SECTIONS
-        .iter()
-        .filter(|s| s.category == Some(category))
-        .map(|s| s.key)
-        .collect();
+    let keys = category_sections(category);
     sqlx::query(sqlx::AssertSqlSafe(format!(
         "WITH s AS (DELETE FROM character_snapshots WHERE character_id = $1 AND section = ANY($2))
          {}SELECT 1",
@@ -981,6 +986,9 @@ async fn refresh_prices(state: &AppState) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 // Detail rows (migration 0015): what the account overview lists
 // ---------------------------------------------------------------------------
+
+#[cfg(test)]
+pub(crate) use details::TABLES as DETAIL_TABLES;
 
 mod details {
     use super::*;
