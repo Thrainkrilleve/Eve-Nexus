@@ -5,6 +5,16 @@
 
 ## Unreleased
 
+### New
+
+- **Import from Alliance Auth** (Admin → Import, superadmins). Export with the read-only
+  `aa-sovrel-export` app or its script (`integrations/allianceauth/`), upload the file, read the
+  preview, choose which Sovrel permissions stand in for AA's, then apply. Brings accounts,
+  characters (matched by owner hash), States (AA's replace Sovrel's), groups, memberships,
+  group requests and Discord links; importing a newer export later adds only what is new. No
+  ESI tokens: pilots sign in and share their categories again. Migration 0045. See
+  [Alliance Auth import](docs/design/aa-import.md).
+
 ## v0.3.0 (2026-12-10)
 
 ### Upgrading from v0.2.1
@@ -22,16 +32,6 @@
   the SDE. Without it, fits show no stats; everything else works.
 - **Cloudflare Web Analytics:** if it is on for your domain, its injected script is blocked by
   Sovrel's Content Security Policy and shows as console errors. Turn off its automatic setup.
-
-### New
-
-- **Import from Alliance Auth** (Admin → Import, superadmins). Export with the read-only
-  `aa-sovrel-export` app or its script (`integrations/allianceauth/`), upload the file, read the
-  preview, choose which Sovrel permissions stand in for AA's, then apply. Brings accounts,
-  characters (matched by owner hash), States (AA's replace Sovrel's), groups, memberships,
-  group requests and Discord links; importing a newer export later adds only what is new. No
-  ESI tokens: pilots sign in and share their categories again. Migration 0045. See
-  [Alliance Auth import](docs/design/aa-import.md).
 
 ### New
 
