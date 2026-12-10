@@ -238,6 +238,7 @@ pub async fn resolve(db: &PgPool, raw: &str) -> Result<Option<CurrentAccount>, S
         mfa_method: row.mfa_method,
         local: true,
         recovery: row.recovery,
+        guest: false,
     }))
 }
 

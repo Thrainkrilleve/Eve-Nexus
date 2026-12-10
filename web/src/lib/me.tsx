@@ -7,6 +7,8 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 export interface Me {
   account_id: string;
   is_superadmin: boolean;
+  /** In the default State (Guest): only personal pages and recruitment (opsec). */
+  guest: boolean;
   state: { slug: string; name: string } | null;
   permissions: string[];
   characters: CharacterInfo[];
@@ -88,6 +90,11 @@ export function useMe(): MeContextValue {
 /** Pages the local admin account can use: it has no characters, so only admin pages and Security. */
 export function localAllowed(path: string): boolean {
   return path === "/security" || path.startsWith("/admin/") || path === "/hr/queue";
+}
+
+/** Pages a Guest can use. The server refuses Guests everything else. */
+export function guestAllowed(path: string): boolean {
+  return ["/", "/characters", "/services", "/security", "/recruitment"].includes(path);
 }
 
 /** Superadmins bypass every permission check (matches CurrentAccount::has_permission). */

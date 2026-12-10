@@ -707,6 +707,20 @@ in Sovrel yet, so they share their categories again. AA States that list single 
 hand. Importing a newer export later adds what is new and leaves the rest. Audit log:
 `import.uploaded`, `import.applied`, `import.discarded`.
 
+## Guests
+
+A pilot in the default State (Guest, or no State yet) sees only their own pages and
+recruitment: **Overview, Characters, Services, Security and Recruitment**. Every other page is
+hidden, and the server refuses the rest of the API with "Not available to guests" (403). This
+is for opsec: someone outside the organisation can't see groups, timers, fleets, doctrines,
+SRP, buyback or the news feed, and can't ask to join groups.
+
+- Guests hold **no permissions**, even from a group they're in.
+- Superadmins are never treated as Guests.
+- Sign in with Sovrel (OIDC apps) is unchanged: each app's State rules decide.
+- The moment a pilot's State changes to a member State, the next request sees everything their
+  State and groups allow.
+
 ## Smart groups
 
 A group can follow rules (**Access Control → Groups → Rules**): a character in a corporation,

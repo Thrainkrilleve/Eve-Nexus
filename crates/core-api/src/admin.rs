@@ -1493,6 +1493,7 @@ mod tests {
             mfa_method: None,
             local: false,
             recovery: false,
+            guest: false,
         };
         assert!(must_hold(&account, &["hr.audit.view".into()]).is_ok());
         assert!(must_hold(&account, &["blacklist.manage".into()]).is_err());

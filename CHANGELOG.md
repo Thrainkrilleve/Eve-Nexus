@@ -5,6 +5,14 @@
 
 ## Unreleased
 
+### Changed
+
+- **Guests see only their own pages and recruitment.** A pilot in the default State (Guest),
+  unless a superadmin, now reaches only Overview, Characters, Services, Security and
+  Recruitment. Everything else (Home, Groups, SRP, timers, fleets, doctrines, buyback and every
+  management page) is hidden and refused by the server, and Guests hold no permissions, even
+  from a group they're in. Moving into a member State opens the rest on the next request.
+
 ### New
 
 - **Import from Alliance Auth** (Admin → Import, superadmins). Export with the read-only

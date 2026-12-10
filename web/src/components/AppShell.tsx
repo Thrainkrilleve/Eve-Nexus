@@ -7,7 +7,7 @@ import { ChevronDown, ChevronLeft, ChevronRight, Clock, LogOut, Search } from "l
 import { CommandPalette } from "./CommandPalette";
 import { LIVE_NAV_SECTIONS } from "../nav";
 import { useNavSectionState } from "../lib/navSections";
-import { hasPermission, localAllowed, useMe } from "../lib/me";
+import { guestAllowed, hasPermission, localAllowed, useMe } from "../lib/me";
 import { useAllianceAccent } from "../lib/palette";
 import { SignInShowcase } from "./SignInShowcase";
 import { apiSend } from "../lib/api";
@@ -50,7 +50,9 @@ export function AppShell() {
 
   const sections = LIVE_NAV_SECTIONS.map((s) => ({
     ...s,
-    items: s.items.filter((i) => hasPermission(me, i.permission) && (!me?.local || localAllowed(i.to))),
+    items: s.items.filter(
+      (i) => hasPermission(me, i.permission) && (!me?.local || localAllowed(i.to)) && (!me?.guest || guestAllowed(i.to)),
+    ),
   })).filter((s) => s.items.length > 0);
 
   if (state.status === "signed_out") {

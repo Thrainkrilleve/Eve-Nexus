@@ -36,6 +36,53 @@ pub struct CurrentAccount {
     pub local: bool,
     /// A local session opened with a recovery code: it can add a factor but not step up.
     pub recovery: bool,
+    /// In the default State (Guest) or no State, and not a superadmin. Guests hold no
+    /// permissions and reach only their own pages and recruitment: see [`guest_may`].
+    pub guest: bool,
+}
+
+/// API paths (under `/api/v1`) a Guest may use: their own account and characters, sign-in
+/// security, Discord and app links, and recruitment. Everything else (groups, the org feed,
+/// timers, fleets, doctrines, SRP, buyback, admin) is closed to Guests, for opsec.
+const GUEST_PATHS: &[&str] = &[
+    "/me",
+    "/universe/",
+    "/accounts/",
+    "/characters/",
+    "/skills/",
+    "/discord",
+    "/services/apps",
+    "/oauth/consent",
+    "/oauth/logout",
+    "/recruitment",
+    "/applications",
+    "/sign-in/disclosure",
+    "/health",
+    "/source",
+    "/showcase",
+];
+
+/// Whether a Guest may call `path` (the full request path). Paths outside `/api/v1` (sign-in,
+/// OIDC, the web app) are decided by their own handlers.
+pub fn guest_may(path: &str) -> bool {
+    let Some(rest) = path.strip_prefix("/api/v1") else {
+        return true;
+    };
+    GUEST_PATHS.iter().any(|p| {
+        rest == p.trim_end_matches('/')
+            || rest.starts_with(p) && (p.ends_with('/') || rest[p.len()..].starts_with('/'))
+    })
+}
+
+/// The 403 a Guest gets outside [`guest_may`].
+pub const GUEST_REFUSAL: &str = "Not available to guests. Apply to join first.";
+
+fn full_path(parts: &Parts) -> String {
+    parts
+        .extensions
+        .get::<axum::extract::OriginalUri>()
+        .map(|u| u.path().to_string())
+        .unwrap_or_else(|| parts.uri.path().to_string())
 }
 
 impl CurrentAccount {
@@ -209,13 +256,16 @@ async fn resolve_session(
         session_id: Uuid,
         mfa_at: Option<chrono::DateTime<Utc>>,
         mfa_method: Option<String>,
+        in_default_state: bool,
     }
     let account_row: Option<SessionAccount> = sqlx::query_as(
         "SELECT a.id, a.state_id, a.is_superadmin, a.is_active,
                 a.blacklisted_at IS NOT NULL AS blacklisted, s.authenticated_at,
-                s.id AS session_id, s.mfa_at, s.mfa_method
+                s.id AS session_id, s.mfa_at, s.mfa_method,
+                (a.state_id IS NULL OR COALESCE(st.is_default, TRUE)) AS in_default_state
          FROM sessions s
          JOIN accounts a ON a.id = s.account_id
+         LEFT JOIN states st ON st.id = a.state_id
          WHERE s.token_hash = $1 AND s.kind = 'eve' AND s.expires_at > NOW()
            AND s.last_seen_at > NOW() - INTERVAL '12 hours'",
     )
@@ -234,6 +284,7 @@ async fn resolve_session(
         session_id,
         mfa_at,
         mfa_method,
+        in_default_state,
     }) = account_row
     else {
         return Ok(None);
@@ -255,7 +306,9 @@ async fn resolve_session(
     .execute(db)
     .await;
 
-    // Load effective RBAC permissions from both the active State and all joined Groups
+    let guest = in_default_state && !is_superadmin;
+    // Load effective RBAC permissions from both the active State and all joined Groups.
+    // A Guest holds none, even from a group: opsec comes before a stray grant.
     let perms: Vec<(String,)> = sqlx::query_as(
         "SELECT permission_code FROM state_permissions WHERE state_id = $1
          UNION
@@ -274,13 +327,18 @@ async fn resolve_session(
         account_id,
         state_id,
         is_superadmin,
-        permissions: perms.into_iter().map(|(p,)| p).collect(),
+        permissions: if guest {
+            Default::default()
+        } else {
+            perms.into_iter().map(|(p,)| p).collect()
+        },
         authenticated_at,
         session_id,
         mfa_at,
         mfa_method,
         local: false,
         recovery: false,
+        guest,
     }))
 }
 
@@ -297,6 +355,9 @@ impl FromRequestParts<AppState> for CurrentAccount {
             .map_err(|_: Infallible| (StatusCode::INTERNAL_SERVER_ERROR, "Cookie error"))?;
 
         match resolve_session(&state.db, &jar, state.config.is_https()).await {
+            Ok(Some(account)) if account.guest && !guest_may(&full_path(parts)) => {
+                Err((StatusCode::FORBIDDEN, GUEST_REFUSAL))
+            }
             Ok(Some(account)) => Ok(account),
             Ok(None) => Err((StatusCode::UNAUTHORIZED, "Authentication required")),
             Err(code) => Err((code, "Session validation failed")),
@@ -317,9 +378,13 @@ impl OptionalFromRequestParts<AppState> for CurrentAccount {
             .await
             .map_err(|_: Infallible| (StatusCode::INTERNAL_SERVER_ERROR, "Cookie error"))?;
 
-        resolve_session(&state.db, &jar, state.config.is_https())
-            .await
-            .map_err(|code| (code, "Session validation failed"))
+        match resolve_session(&state.db, &jar, state.config.is_https()).await {
+            Ok(Some(account)) if account.guest && !guest_may(&full_path(parts)) => {
+                Err((StatusCode::FORBIDDEN, GUEST_REFUSAL))
+            }
+            Ok(account) => Ok(account),
+            Err(code) => Err((code, "Session validation failed")),
+        }
     }
 }
 
@@ -423,5 +488,49 @@ mod tests {
         assert!(!is_own_loopback("null", Some(8080)));
         // Before startup sets the port, nothing extra is allowed.
         assert!(!is_own_loopback("http://localhost:8080", None));
+    }
+}
+
+#[cfg(test)]
+mod guest_tests {
+    use super::guest_may;
+
+    #[test]
+    fn guests_reach_only_their_own_pages_and_recruitment() {
+        for ok in [
+            "/api/v1/me",
+            "/api/v1/me/mfa/totp/start",
+            "/api/v1/characters/123/categories",
+            "/api/v1/accounts/9e1c/skills",
+            "/api/v1/discord",
+            "/api/v1/discord/unlink",
+            "/api/v1/services/apps/abc/revoke",
+            "/api/v1/oauth/consent",
+            "/api/v1/recruitment",
+            "/api/v1/recruitment/unit-1",
+            "/api/v1/applications/mine",
+            "/sso/login",
+            "/oauth/authorize",
+        ] {
+            assert!(guest_may(ok), "{ok} should be open to guests");
+        }
+        for no in [
+            "/api/v1/groups",
+            "/api/v1/groups/1/join",
+            "/api/v1/timers",
+            "/api/v1/fleets",
+            "/api/v1/doctrines",
+            "/api/v1/srp",
+            "/api/v1/buyback/quotes",
+            "/api/v1/org/units/1/posts",
+            "/api/v1/admin/users",
+            "/api/v1/meta",
+            "/api/v1/mexico",
+            "/api/v1/discordx",
+            "/api/v1/recruitmentx",
+            "/api/v1/hr/applicants",
+        ] {
+            assert!(!guest_may(no), "{no} should be closed to guests");
+        }
     }
 }

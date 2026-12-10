@@ -6,7 +6,7 @@ import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 import { NAV_ITEMS, titleKey } from "../nav";
 import { useT } from "../i18n";
-import { hasPermission, localAllowed, useMe } from "../lib/me";
+import { guestAllowed, hasPermission, localAllowed, useMe } from "../lib/me";
 
 export function CommandPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [query, setQuery] = useState("");
@@ -26,7 +26,9 @@ export function CommandPalette({ open, onClose }: { open: boolean; onClose: () =
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return NAV_ITEMS.filter((c) => hasPermission(me, c.permission) && (!me?.local || localAllowed(c.to)))
+    return NAV_ITEMS.filter(
+      (c) => hasPermission(me, c.permission) && (!me?.local || localAllowed(c.to)) && (!me?.guest || guestAllowed(c.to)),
+    )
       .map((c) => ({ ...c, title: t(titleKey(c)), name: t(c.label), sectionName: t(c.section) }))
       .filter(
         (c) =>
