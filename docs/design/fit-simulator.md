@@ -61,9 +61,26 @@ No pilot data leaves the server: the download is a plain GET of a public package
 ## What is simulated
 
 - **The fit:** the stored EFT text, read by the engine's EFT importer, so a charge stays in the
-  module it is loaded in and `/OFFLINE` modules stay offline. Modules run the way EVE would put
-  them (weapons, propulsion and hardeners active). No fleet boosts, no implants, no boosters,
-  an even damage profile (25% of each type), high-security space.
+  module it is loaded in and `/OFFLINE` modules stay offline. It is then set up the way EVE sets
+  up an imported fit:
+  - Drones or fighters listed in a section with cargo go to their bay. EFT reads a section with
+    anything but drones in it as cargo, and fits read from the game used to put drones, ammo and
+    the rest of the hold in one section (they now get a section each).
+  - A module that takes charges and has none loads the charge the cargo holds most of, or, for
+    a weapon, its most damaging Tech I charge. Scripts are only loaded from the cargo.
+  - Modules run where they can (weapons, propulsion, hardeners, Bastion and other siege
+    modules); of a group with a limit, like two propulsion modules, the first one runs.
+  - Drones launch, the most damaging first, up to what the ship's bandwidth and *Drones V*
+    allow. Fighters launch a full squadron per tube, as far as the tubes for their class
+    allow.
+  No fleet boosts, no implants, no boosters, an even damage profile (25% of each type),
+  high-security space.
+- **Changing it:** the fit page lists every module and drone stack. Each module can be set
+  offline, online, active or overheated (as far as it can go), each weapon or other
+  charge-taking module can load any charge it takes, and each drone stack can have any number
+  of its drones in space, each fighter stack any number of squadrons (full ones first, then
+  what is left). Every change is sent back and the stats are worked out again for all
+  profiles. Changes are not saved: they last until the page is left or *Reset* is pressed.
 - **Skill profiles:**
   - *All skills V*: every published skill at level 5.
   - *Each of the viewer's characters* that shares *Skills & clones*: their active skill levels
@@ -76,11 +93,11 @@ No pilot data leaves the server: the download is a plain GET of a public package
 
 | Group | Stats |
 | --- | --- |
-| Damage | DPS (turrets, launchers and drones), volley |
-| Tank | EHP total and per layer (shield, armour, hull); resistances per layer (EM, thermal, kinetic, explosive) |
-| Capacitor | Capacity; stable at N% or lasts m:ss with everything running |
+| Damage | DPS (turrets, launchers, smartbombs, drones and fighters), volley; drones in space of how many can be controlled; drone bandwidth used; squadrons in space of the ship's tubes; fighter bay used by the fighters left in it (EVE doesn't count squadrons in space against the bay) |
+| Tank | EHP total; per layer (shield, armour, hull) its HP, EHP and resistances (EM, thermal, kinetic, explosive); shield boost, armour repair, hull repair and passive shield recharge (at its peak) in HP/s and EHP/s |
+| Capacitor | Capacity; stable at N% or lasts m:ss with the modules as set |
 | Navigation | Top speed, align time, signature radius |
-| Targeting | Lock range, scan resolution, max locked targets, lock time against a frigate (35 m), cruiser (125 m) and battleship (400 m) signature |
+| Targeting | Lock range, scan resolution, max locked targets (what the skills allow, and the ship's limit EVE's fitting window shows when that is more), lock time against a frigate (35 m), cruiser (125 m) and battleship (400 m) signature |
 | Fitting | CPU, powergrid and calibration used of available |
 
 Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` seconds.
@@ -88,11 +105,20 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
 ## API and UI
 
 - `GET /api/v1/doctrines/fits/{fit}/stats`: same access as the fit itself (members of the
-  doctrine's page and pages under it; 404 for anyone else). Returns the data version and one
-  entry per profile: *All skills V* first, then the viewer's characters. Read-only, not audited.
+  doctrine's page and pages under it; 404 for anyone else). Returns the data version, the fit's
+  modules and drone stacks as set up (`items`: name, slot, state, highest state, charge and the
+  charges it can load, drones in space), and one entry per profile: *All skills V* first, then
+  the viewer's characters. Read-only, not audited.
+- `POST /api/v1/doctrines/fits/{fit}/stats`, body `{"items": [{"state", "charge",
+  "launched"}]}`, one entry per item of the GET answer in the same order: the same answer for
+  the fit as set. A state above what a module can reach is lowered to it, a charge it can't
+  load unloads it, and a drone count is held to the stack. Nothing is stored. Skills stay on
+  the server: the page sends only the modules' settings.
 - The fit panel gets a **Ship stats** section under the EFT text, loaded after the rest of the
-  panel. A picker chooses the profile (*All skills V* by default); the stats show in a compact
-  grid, with fitting warnings below in amber.
+  panel. A picker chooses the profile (*All skills V* by default). Below it, *Modules, ammo and
+  drones* lists the fit by rack, with Off / On / Run / Heat buttons, an ammo picker per
+  charge-taking module and an "in space" count per drone stack, and *Reset* to go back to the
+  fit as set up. The stats show in a compact grid, with fitting warnings below in amber.
 
 ## Tests
 
@@ -100,8 +126,14 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
   attributes and the published skill bonuses: a bare Rifter untrained and at all skills V
   (speed, HP and EHP, CPU, powergrid, capacitor, recharge, lock range, align time), a Rifter
   with three 200mm AutoCannon IIs (volley and DPS, with only the hull skill and at all V), a
-  Vexor with five Hammerhead IIs (drone DPS), a Caracal with a shield extender, and a fit
-  that breaks slot, powergrid and one-per-ship rules. They need `sde.dat`, so they run when
+  Vexor with five Hammerhead IIs (drone DPS), a Caracal with a shield extender, a fit
+  that breaks slot, powergrid and one-per-ship rules, and a Kronos as a fit read from the game
+  comes in (guns without ammo, drones listed with the cargo): ammo loaded from the cargo, drones
+  launched, layer HP as EVE shows it (9,125 / 10,625 / 11,125 at all V), and settings that
+  turn Bastion off, unload the guns, recall the drones and are held to what each item can do.
+  A Kronos and a Thanatos as stored from live doctrines are checked against EVE's fitting
+  window: the Thanatos launches two squadrons of each fighter into its four tubes, and its
+  fighter bay reads 76,000 m³ as in EVE. They need `sde.dat`, so they run when
   `SOVREL_ESF_SDE` points at a copy; `scripts/fetch_esf_sde.py` fetches one, and CI runs it.
 - Without the data file: lock time, picking the npm version, the integrity check, and taking
   the file out of the tarball.
@@ -110,5 +142,6 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
 ## Not in this slice
 
 - Implants and boosters from the character's active clone.
-- Choosing module states, damage profiles, fleet boosts or a target to apply damage to.
+- Damage profiles, fleet boosts, a target to apply damage to, and reload time.
+- Saving a set of module states, ammo and drones with the fit.
 - Stats in the "Who can fly it" list for leaders, and comparing fits side by side.

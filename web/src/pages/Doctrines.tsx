@@ -1,7 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { type ReactNode, useCallback, useEffect, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Check,
   ChevronDown,
@@ -92,6 +98,11 @@ interface Layer {
   /** EM, thermal, kinetic, explosive; 0 to 1. */
   resists: [number, number, number, number];
 }
+/** Hit points a second. */
+interface Rate {
+  hp: number;
+  ehp: number;
+}
 interface Use {
   used: number;
   total: number;
@@ -99,11 +110,18 @@ interface Use {
 interface ShipStats {
   dps: number;
   drone_dps: number;
+  fighter_dps: number;
   volley: number;
   ehp: number;
   shield: Layer;
   armor: Layer;
   hull: Layer;
+  repairs: {
+    shield_boost: Rate;
+    armor: Rate;
+    hull: Rate;
+    passive_shield: Rate;
+  };
   capacitor: number;
   capacitor_recharge: number;
   capacitor_stable: number | null;
@@ -114,17 +132,52 @@ interface ShipStats {
   lock_range: number;
   scan_resolution: number;
   max_targets: number;
+  ship_max_targets: number;
   lock_times: [number, number, number];
   cpu: Use;
   powergrid: Use;
   calibration: Use;
+  drones: Use;
+  drone_bandwidth: Use;
+  fighter_tubes: Use;
+  fighter_bay: Use;
   problems: string[];
+}
+type ModuleState = "offline" | "online" | "active" | "overload";
+interface SimItem {
+  name: string;
+  type_id: number;
+  slot:
+    | "high"
+    | "mid"
+    | "low"
+    | "rig"
+    | "subsystem"
+    | "service"
+    | "drone"
+    | "fighter";
+  quantity: number;
+  state: ModuleState;
+  max_state: ModuleState;
+  charge: number | null;
+  charges: { type_id: number; name: string }[];
+  /** Drones: how many are in space. Fighters: how many squadrons are. */
+  launched: number | null;
+  /** Fighters only: how many make a full squadron. */
+  squadron: number | null;
+}
+/** What the stats endpoint takes per item, index-parallel to `items`. */
+interface SimSetting {
+  state: ModuleState;
+  charge: number | null;
+  launched: number | null;
 }
 interface StatsView {
   available: boolean;
   data_version: string | null;
   error: string | null;
   lock_targets: [number, number, number];
+  items: SimItem[];
   profiles: {
     character_id: number | null;
     name: string;
@@ -980,14 +1033,22 @@ function Stat({ label, value }: { label: string; value: ReactNode }) {
   );
 }
 
-function UseStat({ label, use }: { label: string; use: Use }) {
+function UseStat({
+  label,
+  use,
+  fmt = one,
+}: {
+  label: string;
+  use: Use;
+  fmt?: (n: number) => string;
+}) {
   const over = use.used > use.total + 1e-6;
   return (
     <Stat
       label={label}
       value={
         <span className={over ? "text-amber-300" : undefined}>
-          {one(use.used)} / {one(use.total)}
+          {fmt(use.used)} / {fmt(use.total)}
         </span>
       }
     />
@@ -1007,7 +1068,15 @@ function LayerHeader() {
             {r}
           </span>
         ))}
-        <span className="w-16 text-right">EHP</span>
+        <span className="w-14 text-right" title="Hit points">
+          HP
+        </span>
+        <span
+          className="w-14 text-right"
+          title="Effective hit points: HP against even damage, after resists"
+        >
+          EHP
+        </span>
       </span>
     </div>
   );
@@ -1027,10 +1096,254 @@ function LayerRow({ name, layer }: { name: string; layer: Layer }) {
             {pct(r)}
           </span>
         ))}
-        <span className="w-16 text-right text-slate-200">
+        <span className="w-14 text-right text-slate-200">
+          {whole(layer.hp)}
+        </span>
+        <span className="w-14 text-right text-slate-400">
           {whole(layer.ehp)}
         </span>
       </dd>
+    </div>
+  );
+}
+
+/** Column labels for the repair rows below it. */
+function RepairHeader() {
+  return (
+    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+      <span>Repairs, per second</span>
+      <span className="flex gap-2">
+        <span className="w-14 text-right" title="Hit points a second">
+          HP/s
+        </span>
+        <span
+          className="w-14 text-right"
+          title="Effective hit points a second, against even damage"
+        >
+          EHP/s
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function RepairRow({
+  name,
+  rate,
+  title,
+}: {
+  name: string;
+  rate: Rate;
+  title?: string;
+}) {
+  const none = rate.hp <= 0;
+  return (
+    <div className="flex items-center justify-between gap-2" title={title}>
+      <dt className="text-slate-400">{name}</dt>
+      <dd className="flex gap-2 tabular-nums">
+        <span
+          className={`w-14 text-right ${none ? "text-slate-600" : "text-slate-200"}`}
+        >
+          {none ? "–" : one(rate.hp)}
+        </span>
+        <span className="w-14 text-right text-slate-400">
+          {none ? "–" : one(rate.ehp)}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
+const STATES: { state: ModuleState; label: string; title: string }[] = [
+  { state: "offline", label: "Off", title: "Offline" },
+  { state: "online", label: "On", title: "Online, not running" },
+  { state: "active", label: "Run", title: "Active" },
+  { state: "overload", label: "Heat", title: "Overheated" },
+];
+const RANK: Record<ModuleState, number> = {
+  offline: 0,
+  online: 1,
+  active: 2,
+  overload: 3,
+};
+const SLOT_TITLES: [SimItem["slot"], string][] = [
+  ["high", "High slots"],
+  ["mid", "Mid slots"],
+  ["low", "Low slots"],
+  ["rig", "Rigs"],
+  ["subsystem", "Subsystems"],
+  ["service", "Service slots"],
+  ["drone", "Drones"],
+  ["fighter", "Fighters"],
+];
+
+const settingsOf = (items: SimItem[]): SimSetting[] =>
+  items.map((i) => ({
+    state: i.state,
+    charge: i.charge,
+    launched: i.launched,
+  }));
+
+/** Drones a stack can put in space, or squadrons a fighter stack can. */
+const launchable = (item: SimItem) =>
+  item.squadron !== null
+    ? Math.ceil(item.quantity / item.squadron)
+    : item.quantity;
+
+/** One module, drone stack or fighter stack, with what can be changed about it. */
+function SimRow({
+  item,
+  setting,
+  onChange,
+}: {
+  item: SimItem;
+  setting: SimSetting;
+  onChange: (s: SimSetting) => void;
+}) {
+  const states = STATES.filter((s) => RANK[s.state] <= RANK[item.max_state]);
+  return (
+    <li className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-0.5">
+      <span className="flex min-w-0 items-center gap-1.5">
+        <img
+          src={typeIcon(item.type_id)}
+          alt=""
+          loading="lazy"
+          className="h-5 w-5 shrink-0 rounded"
+        />
+        <span
+          className={`truncate ${setting.state === "offline" || setting.launched === 0 ? "text-slate-500" : "text-slate-200"}`}
+        >
+          {item.name}
+        </span>
+      </span>
+      <span className="flex flex-wrap items-center gap-1.5">
+        {item.charges.length > 0 && (
+          <select
+            className={`${input} max-w-[14rem] py-0.5 text-xs`}
+            value={setting.charge ?? ""}
+            onChange={(e) =>
+              onChange({
+                ...setting,
+                charge: e.target.value === "" ? null : Number(e.target.value),
+              })
+            }
+            aria-label={`Charge in ${item.name}`}
+          >
+            <option value="">No charge</option>
+            {item.charges.map((c) => (
+              <option key={c.type_id} value={c.type_id}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+        )}
+        {item.launched !== null ? (
+          <label className="flex items-center gap-1 text-slate-400">
+            {item.squadron !== null ? "squadrons in space" : "in space"}
+            <select
+              className={`${input} py-0.5 text-xs`}
+              value={setting.launched ?? 0}
+              onChange={(e) =>
+                onChange({ ...setting, launched: Number(e.target.value) })
+              }
+              aria-label={`${item.name} ${item.squadron !== null ? "squadrons" : ""} in space`}
+            >
+              {Array.from({ length: launchable(item) + 1 }, (_, n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+            {item.squadron !== null
+              ? `of ${launchable(item)} (${item.quantity} fighters, ${item.squadron} a squadron)`
+              : `of ${item.quantity}`}
+          </label>
+        ) : (
+          states.length > 1 &&
+          item.slot !== "rig" && (
+            <span
+              className="inline-flex overflow-hidden rounded border border-slate-700"
+              role="group"
+              aria-label={`State of ${item.name}`}
+            >
+              {states.map((s) => (
+                <button
+                  key={s.state}
+                  type="button"
+                  title={s.title}
+                  aria-pressed={setting.state === s.state}
+                  onClick={() => onChange({ ...setting, state: s.state })}
+                  className={`px-1.5 py-0.5 text-[11px] ${
+                    setting.state === s.state
+                      ? s.state === "overload"
+                        ? "bg-amber-600/40 text-amber-100"
+                        : "bg-sky-600/40 text-sky-100"
+                      : "text-slate-400 hover:bg-slate-700/50"
+                  }`}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </span>
+          )
+        )}
+      </span>
+    </li>
+  );
+}
+
+/** The fit's modules and drones, set the way the stats are worked out. */
+function SimPanel({
+  items,
+  settings,
+  onChange,
+  onReset,
+  busy,
+}: {
+  items: SimItem[];
+  settings: SimSetting[];
+  onChange: (i: number, s: SimSetting) => void;
+  onReset: () => void;
+  busy: boolean;
+}) {
+  return (
+    <div className="space-y-1 rounded-lg bg-surface p-2 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+          Modules, ammo and drones
+        </h4>
+        <span className="flex items-center gap-2">
+          {busy && <span className="text-slate-500">Updating…</span>}
+          <button
+            type="button"
+            className="text-sky-300 hover:underline"
+            onClick={onReset}
+          >
+            Reset
+          </button>
+        </span>
+      </div>
+      {SLOT_TITLES.map(([slot, title]) => {
+        const rows = items
+          .map((item, i) => ({ item, i }))
+          .filter((r) => r.item.slot === slot);
+        if (rows.length === 0) return null;
+        return (
+          <div key={slot}>
+            <h5 className="mt-1 text-[11px] text-slate-500">{title}</h5>
+            <ul className="divide-y divide-slate-800">
+              {rows.map(({ item, i }) => (
+                <SimRow
+                  key={i}
+                  item={item}
+                  setting={settings[i]}
+                  onChange={(s) => onChange(i, s)}
+                />
+              ))}
+            </ul>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -1040,14 +1353,46 @@ function FitStats({ id }: { id: string }) {
   const [view, setView] = useState<StatsView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pick, setPick] = useState(0);
+  /** The fit as the simulator sets it up, for Reset. */
+  const [defaults, setDefaults] = useState<SimSetting[]>([]);
+  const [settings, setSettings] = useState<SimSetting[]>([]);
+  const [busy, setBusy] = useState(false);
+  const latest = useRef(0);
 
   useEffect(() => {
     setView(null);
     setPick(0);
+    setError(null);
+    latest.current += 1;
     apiGet<StatsView>(`/api/v1/doctrines/fits/${id}/stats`)
-      .then(setView)
+      .then((v) => {
+        setView(v);
+        setDefaults(settingsOf(v.items));
+        setSettings(settingsOf(v.items));
+      })
       .catch((e) => setError(errorMessage(e)));
   }, [id]);
+
+  /** Sends the settings; only the answer to the last one sent is shown. */
+  const simulate = (next: SimSetting[]) => {
+    setSettings(next);
+    const n = ++latest.current;
+    setBusy(true);
+    apiSend<StatsView>("POST", `/api/v1/doctrines/fits/${id}/stats`, {
+      items: next,
+    })
+      .then((v) => {
+        if (n !== latest.current || !v) return;
+        setView(v);
+        setSettings(settingsOf(v.items));
+      })
+      .catch((e) => {
+        if (n === latest.current) setError(errorMessage(e));
+      })
+      .finally(() => {
+        if (n === latest.current) setBusy(false);
+      });
+  };
 
   const heading = (
     <h3 className="text-xs font-medium uppercase tracking-wide text-slate-500">
@@ -1106,88 +1451,164 @@ function FitStats({ id }: { id: string }) {
           ))}
         </select>
         <span className="text-[11px] text-slate-500">
-          Everything running, no implants or boosts, even damage. Data{" "}
+          Modules as set below, no implants or boosts, even damage. Data{" "}
           {view.data_version}, by EVEShip.fit.
         </span>
       </div>
-      {!s ? (
-        <p className="text-xs text-slate-400">
-          {profile?.name} doesn't share Skills & clones, so there's nothing to
-          simulate with.
-        </p>
-      ) : (
-        <>
-          <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            <StatGroup title="Damage">
-              <Stat label="DPS" value={one(s.dps)} />
-              {s.drone_dps > 0 && (
-                <Stat label="of which drones" value={one(s.drone_dps)} />
-              )}
-              <Stat label="Volley" value={whole(s.volley)} />
-            </StatGroup>
-            <StatGroup title="Tank">
-              <Stat label="EHP" value={whole(s.ehp)} />
-              <LayerHeader />
-              <LayerRow name="Shield" layer={s.shield} />
-              <LayerRow name="Armour" layer={s.armor} />
-              <LayerRow name="Hull" layer={s.hull} />
-            </StatGroup>
-            <StatGroup title="Capacitor">
-              <Stat label="Capacity" value={`${whole(s.capacitor)} GJ`} />
-              <Stat label="Recharge" value={minSec(s.capacitor_recharge)} />
-              <Stat
-                label="Running everything"
-                value={
-                  s.capacitor_stable !== null ? (
-                    <span className="text-emerald-300">
-                      stable at {Math.round(s.capacitor_stable)}%
-                    </span>
-                  ) : (
-                    <span className="text-amber-300">
-                      lasts {minSec(s.capacitor_lasts ?? 0)}
-                    </span>
-                  )
-                }
-              />
-            </StatGroup>
-            <StatGroup title="Navigation">
-              <Stat label="Top speed" value={`${whole(s.max_velocity)} m/s`} />
-              <Stat label="Align time" value={`${one(s.align_time)} s`} />
-              <Stat
-                label="Signature"
-                value={`${whole(s.signature_radius)} m`}
-              />
-            </StatGroup>
-            <StatGroup title="Targeting">
-              <Stat label="Lock range" value={km(s.lock_range)} />
-              <Stat
-                label="Scan resolution"
-                value={`${whole(s.scan_resolution)} mm`}
-              />
-              <Stat label="Max targets" value={whole(s.max_targets)} />
-              {view.lock_targets.map((sig, i) => (
-                <Stat
-                  key={sig}
-                  label={`Lock time, ${LOCK_LABELS[i]} (${sig} m)`}
-                  value={`${one(s.lock_times[i])} s`}
-                />
-              ))}
-            </StatGroup>
-            <StatGroup title="Fitting">
-              <UseStat label="CPU" use={s.cpu} />
-              <UseStat label="Powergrid" use={s.powergrid} />
-              <UseStat label="Calibration" use={s.calibration} />
-            </StatGroup>
-          </div>
-          {s.problems.length > 0 && (
-            <ul className="space-y-0.5 text-xs text-amber-300">
-              {s.problems.map((p, i) => (
-                <li key={i}>{p}</li>
-              ))}
-            </ul>
+      <div className="@container">
+        <div className="grid items-start gap-2 @4xl:grid-cols-2">
+          {view.items.length > 0 && settings.length === view.items.length && (
+            <SimPanel
+              items={view.items}
+              settings={settings}
+              busy={busy}
+              onChange={(i, next) =>
+                simulate(settings.map((s, j) => (j === i ? next : s)))
+              }
+              onReset={() => simulate(defaults)}
+            />
           )}
-        </>
-      )}
+          {!s ? (
+            <p className="text-xs text-slate-400">
+              {profile?.name} doesn't share Skills & clones, so there's nothing
+              to simulate with.
+            </p>
+          ) : (
+            <div className="space-y-2">
+              <div className="grid gap-2 sm:grid-cols-2">
+                <StatGroup title="Damage">
+                  <Stat label="DPS" value={one(s.dps)} />
+                  {s.drone_dps > 0 && (
+                    <Stat label="of which drones" value={one(s.drone_dps)} />
+                  )}
+                  {s.fighter_dps > 0 && (
+                    <Stat
+                      label="of which fighters"
+                      value={one(s.fighter_dps)}
+                    />
+                  )}
+                  <Stat label="Volley" value={whole(s.volley)} />
+                  {s.drone_bandwidth.total > 0 && (
+                    <>
+                      <UseStat
+                        label="Drones in space"
+                        use={s.drones}
+                        fmt={whole}
+                      />
+                      <UseStat
+                        label="Drone bandwidth"
+                        use={s.drone_bandwidth}
+                        fmt={whole}
+                      />
+                    </>
+                  )}
+                  {s.fighter_tubes.total > 0 && (
+                    <>
+                      <UseStat
+                        label="Squadrons in space"
+                        use={s.fighter_tubes}
+                        fmt={whole}
+                      />
+                      <UseStat
+                        label="Fighter bay, m³"
+                        use={s.fighter_bay}
+                        fmt={whole}
+                      />
+                    </>
+                  )}
+                </StatGroup>
+                <StatGroup title="Tank">
+                  <Stat label="EHP" value={whole(s.ehp)} />
+                  <LayerHeader />
+                  <LayerRow name="Shield" layer={s.shield} />
+                  <LayerRow name="Armour" layer={s.armor} />
+                  <LayerRow name="Hull" layer={s.hull} />
+                  <RepairHeader />
+                  <RepairRow
+                    name="Shield boost"
+                    rate={s.repairs.shield_boost}
+                  />
+                  <RepairRow name="Armour repair" rate={s.repairs.armor} />
+                  <RepairRow name="Hull repair" rate={s.repairs.hull} />
+                  <RepairRow
+                    name="Passive shield"
+                    rate={s.repairs.passive_shield}
+                    title="The shield's own recharge at its fastest, around a quarter full"
+                  />
+                </StatGroup>
+                <StatGroup title="Capacitor">
+                  <Stat label="Capacity" value={`${whole(s.capacitor)} GJ`} />
+                  <Stat label="Recharge" value={minSec(s.capacitor_recharge)} />
+                  <Stat
+                    label="As set"
+                    value={
+                      s.capacitor_stable !== null ? (
+                        <span className="text-emerald-300">
+                          stable at {Math.round(s.capacitor_stable)}%
+                        </span>
+                      ) : (
+                        <span className="text-amber-300">
+                          lasts {minSec(s.capacitor_lasts ?? 0)}
+                        </span>
+                      )
+                    }
+                  />
+                </StatGroup>
+                <StatGroup title="Navigation">
+                  <Stat
+                    label="Top speed"
+                    value={`${whole(s.max_velocity)} m/s`}
+                  />
+                  <Stat label="Align time" value={`${one(s.align_time)} s`} />
+                  <Stat
+                    label="Signature"
+                    value={`${whole(s.signature_radius)} m`}
+                  />
+                </StatGroup>
+                <StatGroup title="Targeting">
+                  <Stat label="Lock range" value={km(s.lock_range)} />
+                  <Stat
+                    label="Scan resolution"
+                    value={`${whole(s.scan_resolution)} mm`}
+                  />
+                  <Stat
+                    label="Max targets"
+                    value={
+                      s.max_targets < s.ship_max_targets ? (
+                        <span title="What these skills can lock; EVE's fitting window shows the ship's limit">
+                          {whole(s.max_targets)} (ship{" "}
+                          {whole(s.ship_max_targets)})
+                        </span>
+                      ) : (
+                        whole(s.ship_max_targets)
+                      )
+                    }
+                  />
+                  {view.lock_targets.map((sig, i) => (
+                    <Stat
+                      key={sig}
+                      label={`Lock time, ${LOCK_LABELS[i]} (${sig} m)`}
+                      value={`${one(s.lock_times[i])} s`}
+                    />
+                  ))}
+                </StatGroup>
+                <StatGroup title="Fitting">
+                  <UseStat label="CPU" use={s.cpu} />
+                  <UseStat label="Powergrid" use={s.powergrid} />
+                  <UseStat label="Calibration" use={s.calibration} />
+                </StatGroup>
+              </div>
+              {s.problems.length > 0 && (
+                <ul className="space-y-0.5 text-xs text-amber-300">
+                  {s.problems.map((p, i) => (
+                    <li key={i}>{p}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
