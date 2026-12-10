@@ -558,6 +558,7 @@ dependencies = [
  "esf-dogma-engine",
  "esf-format",
  "esi-engine",
+ "flate2",
  "hex",
  "hmac",
  "jsonwebtoken",

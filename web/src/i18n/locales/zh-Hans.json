@@ -109,6 +109,8 @@
   "nav.audit": "审计日志",
   "nav.audit.title": "审计日志",
   "nav.tunnel": "隧道",
+  "nav.import": "导入",
+  "nav.import.title": "从 Alliance Auth 导入",
   "nav.tunnel.title": "Cloudflare 隧道",
   "nav.emergency": "紧急",
   "nav.emergency.title": "紧急撤销",

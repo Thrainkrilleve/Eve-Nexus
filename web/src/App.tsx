@@ -24,6 +24,7 @@ import { Fleets, PapClaim } from "./pages/Fleets";
 import { UserDetail, Users } from "./pages/Users";
 import { AuditLog } from "./pages/AuditLog";
 import { Tunnel } from "./pages/Tunnel";
+import { Import } from "./pages/Import";
 import { Emergency } from "./pages/Emergency";
 import { BlacklistPage, ChecksSettings, HrQueue } from "./pages/Checks";
 import { Applications, JoinList, JoinPage, MyRecruitment } from "./pages/Recruitment";
@@ -99,6 +100,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/recruitment": <MyRecruitment />,
   "/hr/applications": <Applications />,
   "/admin/tunnel": <Tunnel />,
+  "/admin/import": <Import />,
   "/admin/emergency": <Emergency />,
   "/admin/states": <AccessControl />,
   "/admin/oidc": <OidcClients />,

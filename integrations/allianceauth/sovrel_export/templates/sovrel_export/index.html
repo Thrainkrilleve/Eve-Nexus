@@ -1,0 +1,27 @@
+{% extends "allianceauth/base-bs5.html" %}
+{% comment %}SPDX-FileCopyrightText: 2026 Thrainkrilleve
+SPDX-License-Identifier: AGPL-3.0-only{% endcomment %}
+
+{% block page_title %}Export to Sovrel{% endblock %}
+
+{% block content %}
+<div class="card">
+  <div class="card-body">
+    <h4 class="card-title">Export to Sovrel</h4>
+    <p>
+      Downloads one file with this install's users, characters (with owner hashes), States, groups,
+      memberships, group requests and Discord links, for Sovrel's <strong>Admin → Import</strong>.
+    </p>
+    <p>
+      It only reads. Nothing in Alliance Auth changes, and ESI is not called. It never contains ESI
+      tokens, passwords, sessions, secrets or mail bodies. It does contain character names, owner
+      hashes and Discord IDs: keep it private and delete it once imported.
+    </p>
+    <p class="text-body-secondary">Read from: {{ exported|join:", " }}</p>
+    <form method="post" action="{% url 'sovrel_export:download' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn btn-primary">Download export</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

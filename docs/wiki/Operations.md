@@ -681,6 +681,29 @@ also see the pages below theirs and the member list. Updates use a small Markdow
 italic, links, lists, headings, quotes, code); raw HTML is never rendered, and links only go to
 `http(s)`, `mailto` or this site. Every change is audit-logged (`home.*`).
 
+## Importing from Alliance Auth
+
+**Admin → Import** (superadmins) moves an Alliance Auth install into Sovrel. Back up first.
+
+1. **Export** on the AA server, either with the `aa-sovrel-export` app (**Export to Sovrel** in
+   AA's menu, or `python manage.py sovrel_export export.json.gz`) or without installing anything
+   (see `integrations/allianceauth/README.md`). The export only reads, and has no ESI tokens,
+   passwords or secrets. It does have character names, owner hashes and Discord IDs: keep it
+   private.
+2. **Upload** it. Nothing changes yet.
+3. **Read the preview:** new accounts and characters, characters that are already elsewhere or
+   have changed hands (skipped), AA's States and which Sovrel States they remove, groups, and
+   the AA permissions in use. Tick the Sovrel permission that stands in for each; nothing is
+   granted unless ticked.
+4. **Apply**, or discard. Applying asks for your second factor if you have one, runs in one
+   transaction, and places every account by the new States.
+
+Pilots sign in with EVE as before and land in their imported account. They have no ESI tokens
+in Sovrel yet, so they share their categories again. AA States that list single characters
+(often a *Blacklist* State) have no Sovrel equivalent: add those characters to the blacklist by
+hand. Importing a newer export later adds what is new and leaves the rest. Audit log:
+`import.uploaded`, `import.applied`, `import.discarded`.
+
 ## OIDC clients (Sign in with Sovrel)
 
 Another app (a wiki, a forum, a mapper) can send pilots here instead of running its own EVE

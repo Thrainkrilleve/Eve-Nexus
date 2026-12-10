@@ -16,6 +16,7 @@ import {
   LifeBuoy,
   Link2,
   HandCoins,
+  Import,
   ListChecks,
   Network,
   ScrollText,
@@ -106,6 +107,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.audit", to: "/admin/audit", icon: ScrollText, permission: "admin.audit.view", live: true },
       // Only superadmins: no permission grants it (hasPermission lets superadmins through).
       { label: "nav.tunnel", to: "/admin/tunnel", icon: Cloud, permission: "superadmin", live: true },
+      { label: "nav.import", to: "/admin/import", icon: Import, permission: "superadmin", live: true },
       { label: "nav.emergency", to: "/admin/emergency", icon: AlertTriangle, permission: "admin.emergency.revoke", live: true },
       { label: "nav.health", to: "/admin/health", icon: Activity, permission: "admin.system.view", live: true },
     ],
