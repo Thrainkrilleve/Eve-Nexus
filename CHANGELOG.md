@@ -5,6 +5,24 @@
 
 ## Unreleased
 
+## v0.3.0 (2026-12-10)
+
+### Upgrading from v0.2.1
+
+- **Back up first.** Twelve migrations (0033 to 0044) run automatically at start: the local
+  admin account, structures, timers, holding corporations, fleets, doctrines, SRP, buyback,
+  the fit simulator's data file, the ESI token loan, and recruitment with the HR snapshot.
+- Then `docker compose up -d --build` (or pull `ghcr.io/thrainkrilleve/sovrel:v0.3.0`).
+- **Consent version 4.** The privacy policy now covers the HR snapshot. If your `.env` sets
+  `CONSENT_POLICY_VERSION`, raise it to 4; pilots accept the policy again at their next
+  sign-in.
+- **New `backup` service** in Docker Compose: daily dumps into `BACKUP_DIR` (`./backups` by
+  default). Copy that folder off the server. Optional settings in `.env.example`.
+- **Outbound HTTPS to `registry.npmjs.org`** for the fit simulator's data file, fetched with
+  the SDE. Without it, fits show no stats; everything else works.
+- **Cloudflare Web Analytics:** if it is on for your domain, its injected script is blocked by
+  Sovrel's Content Security Policy and shows as console errors. Turn off its automatic setup.
+
 ### New
 
 - **Recruitment and applications.** A corporation's leaders write a recruiting page (headline,
@@ -122,6 +140,11 @@
 
 ### Fixed
 
+- Updated `p521` for RUSTSEC-2026-0662. Only the passkey library uses it, to verify
+  signatures; Sovrel never signs with a P-521 key.
+- **HR Audit Queue** no longer fails (500) when it lists an applicant nobody has claimed.
+- The sign-in page no longer asks Google for fonts that the Content Security Policy blocked
+  anyway; pages use system fonts as before.
 - The startup warning about requests without a client IP sharing one rate-limit bucket no
   longer shows on every start. Sovrel still warns when `TRUSTED_PROXIES` isn't set, or when a
   request really arrives without a client IP.
