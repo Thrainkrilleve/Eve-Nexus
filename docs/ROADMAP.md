@@ -2,9 +2,13 @@
 
 Working roadmap for the repository.
 
-## Where things stand (2026-12-08)
+## Where things stand (2026-12-10)
 
-- **Released:** [v0.2.1](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.1): required
+- **Released:** [v0.3.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.3.0): Phase 4
+  operations (structures, timer board, fleets and PAPs, doctrines with a fit simulator, SRP,
+  buyback), holding corporations, the ESI token loan for apps, recruiting pages and
+  applications with the HR snapshot, a local admin account, automatic backups and languages.
+  Before it, [v0.2.1](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.2.1): required
   settings checked at startup, a smaller sign-in (each other category is shared when a page needs
   it), an update notice on System Health, `TELEMETRY_URL` in Compose and faster release builds.
   Before it,
@@ -30,6 +34,7 @@ Working roadmap for the repository.
 | v0.1.0: multi-arch image on GHCR, signed with cosign (keyless), SBOM and provenance attached, immutable release | Done |
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
 | v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose), scope model slice 1 (identity-only sign-in, per-category sharing) and a faster multi-arch release build | Done |
+| v0.3.0: Phase 4 operations, holding corporations, ESI token loan, recruitment and the HR snapshot (scope model slices 2 and 3), local admin account, automatic backups, languages | Done |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
