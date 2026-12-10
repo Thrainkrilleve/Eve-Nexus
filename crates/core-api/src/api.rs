@@ -193,6 +193,8 @@ pub struct MeResponse {
     is_superadmin: bool,
     /// In the default State (or none): only personal pages and recruitment.
     guest: bool,
+    /// Modules turned off on Admin → Organisation: their pages are hidden.
+    modules_off: Vec<&'static str>,
     state: Option<StateInfo>,
     permissions: Vec<String>,
     characters: Vec<CharacterInfo>,
@@ -340,6 +342,9 @@ pub async fn me(
         account_id: account.account_id,
         is_superadmin: account.is_superadmin,
         guest: account.guest,
+        modules_off: crate::modules::off(&state.db)
+            .await
+            .map_err(|_| (StatusCode::INTERNAL_SERVER_ERROR, "Database error"))?,
         state: state_info,
         permissions,
         characters,

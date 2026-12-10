@@ -9,6 +9,8 @@ export interface Me {
   is_superadmin: boolean;
   /** In the default State (Guest): only personal pages and recruitment (opsec). */
   guest: boolean;
+  /** Modules turned off on Admin → Organisation. */
+  modules_off: string[];
   state: { slug: string; name: string } | null;
   permissions: string[];
   characters: CharacterInfo[];
@@ -90,6 +92,23 @@ export function useMe(): MeContextValue {
 /** Pages the local admin account can use: it has no characters, so only admin pages and Security. */
 export function localAllowed(path: string): boolean {
   return path === "/security" || path.startsWith("/admin/") || path === "/hr/queue";
+}
+
+/** The module a page belongs to (crates/core-api/src/modules.rs). */
+const PAGE_MODULE: Record<string, string> = {
+  "/ops/structures": "structures",
+  "/ops/timers": "structures",
+  "/ops/fleets": "fleets",
+  "/ops/doctrines": "doctrines",
+  "/srp": "srp",
+  "/manage/srp": "srp",
+  "/ops/buyback": "buyback",
+};
+
+/** Whether a page's module is turned off. */
+export function moduleOff(me: Me | null, path: string): boolean {
+  const m = PAGE_MODULE[path] ?? (path.startsWith("/ops/fleets/") ? "fleets" : undefined);
+  return !!m && !!me?.modules_off?.includes(m);
 }
 
 /** Pages a Guest can use. The server refuses Guests everything else. */

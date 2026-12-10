@@ -143,12 +143,16 @@ characters and a permission from the ID token. Sovrel is an OIDC provider, so:
 ### Scopes follow features (added 2026-12-08)
 Too much about scopes is set by hand today. The rule from now on: what's installed decides the
 scopes, and an admin only adjusts.
-- [ ] **Apps declare their scopes.** An OIDC client (and later an add-on) carries the ESI
+
+Built 2026-12-10 ([design](design/scopes-follow-features.md)): module switches, Automatic
+category levels, app manifests and one-time setup links.
+
+- [x] **Apps declare their scopes.** An OIDC client (and later an add-on) carries the ESI
       scopes it needs. Adding it grants them; no ticking per scope.
-- [ ] **Modules declare their categories.** Turning a module on (structures, doctrines,
+- [x] **Modules declare their categories.** Turning a module on (structures, doctrines,
       buyback, Wormies) sets the categories it needs to Requested; turning it off sets them
       back, unless an admin chose a level by hand.
-- [ ] **Manual override stays.** Admin → Organisation and the app's page show what was set
+- [x] **Manual override stays.** Admin → Organisation and the app's page show what was set
       automatically and why, and any level or scope can be changed there. A hand-set value
       isn't overwritten by automation.
 

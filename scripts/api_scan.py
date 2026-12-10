@@ -57,6 +57,7 @@ PUBLIC = [
     r"^/api/v1/local-admin/logout$",  # ends the local session if there is one; 204 either way
     r"^/api/v1/recruitment$",  # open recruiting pages, listed at /join before sign-in (docs/design/recruitment.md)
     r"^/api/v1/recruitment/\{[^}]+\}$",  # one open recruiting page and its questions, also before sign-in
+    r"^/ext/v1/app-setup$",  # an app redeems its one-time setup code; the code is the credential
 ]
 
 METHODS = ("get", "post", "put", "patch", "delete")
