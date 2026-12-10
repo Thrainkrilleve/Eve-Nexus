@@ -8,6 +8,7 @@ import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { ListSearch, PAGE_SIZE, Pager } from "../components/Pager";
 import { evePortrait } from "../lib/eveImages";
 import { useMe } from "../lib/me";
+import { GroupRules } from "../components/GroupRules";
 
 /* ── API shapes (mirror crates/core-api/src/admin.rs) ─────────────────────────── */
 
@@ -774,7 +775,7 @@ const KIND_INFO: Record<GroupDef["kind"], string> = {
   open: "Anyone in an eligible State can join",
   requestable: "Pilots ask to join; a group manager approves",
   hidden: "Not listed; members are added by managers",
-  auto: "Assigned automatically (not editable yet)",
+  auto: "Sovrel adds and removes members by the group’s rules",
 };
 
 function GroupsTab({
@@ -859,7 +860,6 @@ function GroupEditor({ group, data, onSaved }: { group?: GroupDef; data: Access;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
-  const locked = group?.kind === "auto";
 
   const save = async () => {
     setBusy(true);
@@ -926,9 +926,7 @@ function GroupEditor({ group, data, onSaved }: { group?: GroupDef; data: Access;
         )}
       </div>
 
-      {locked && <ErrorNote message="This is an automatic group. Editing automatic groups isn't supported yet." />}
-
-      <fieldset disabled={locked} className="space-y-5">
+      <fieldset className="space-y-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Name">
             <input
@@ -961,14 +959,14 @@ function GroupEditor({ group, data, onSaved }: { group?: GroupDef; data: Access;
         </Field>
 
         <Section title="How pilots join">
-          <div className="grid gap-2 sm:grid-cols-3">
-            {(["open", "requestable", "hidden"] as const).map((k) => (
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            {(["open", "requestable", "hidden", "auto"] as const).map((k) => (
               <label
                 key={k}
                 className={`cursor-pointer rounded-lg border px-3 py-2 ${kind === k ? "border-accent/50 bg-accent/[0.07]" : "border-line hover:border-slate-600"}`}
               >
                 <input type="radio" name="kind" className="sr-only" checked={kind === k} onChange={() => setKind(k)} />
-                <span className="block text-sm font-semibold text-slate-100 capitalize">{k}</span>
+                <span className="block text-sm font-semibold text-slate-100 capitalize">{k === "auto" ? "automatic" : k}</span>
                 <span className="block text-xs text-slate-400">{KIND_INFO[k]}</span>
               </label>
             ))}
@@ -1009,11 +1007,27 @@ function GroupEditor({ group, data, onSaved }: { group?: GroupDef; data: Access;
             <Check className="h-3.5 w-3.5" /> Saved
           </span>
         )}
-        <button onClick={save} disabled={busy || locked || !name.trim() || (isNew && !slug)} className={primaryBtn}>
+        <button onClick={save} disabled={busy || !name.trim() || (isNew && !slug)} className={primaryBtn}>
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {isNew ? "Create Group" : "Save changes"}
         </button>
       </div>
+
+      {!isNew && (
+        <Section
+          title="Rules"
+          hint={kind === "auto" ? "Who Sovrel puts in this group." : "Optional: what pilots must pass to join and to stay."}
+        >
+          {kind !== group.kind && <p className="text-xs text-amber-300">Save the change of how pilots join first.</p>}
+          <GroupRules
+            key={`${group.id}-${group.kind}`}
+            groupId={group.id}
+            kind={group.kind}
+            groups={data.groups.map((g) => ({ id: g.id, name: g.name }))}
+            states={data.states.map((s) => ({ id: s.id, name: s.name }))}
+          />
+        </Section>
+      )}
     </div>
   );
 }

@@ -91,6 +91,43 @@ pub struct Body {
     pub permissions: BTreeMap<String, String>,
     #[serde(default)]
     pub discord: Vec<AaDiscord>,
+    #[serde(default)]
+    pub smart_groups: Vec<AaSmartGroup>,
+    #[serde(default)]
+    pub smart_filters: Vec<AaSmartFilter>,
+    /// Names of the EVE IDs the smart filters point at, by ID.
+    #[serde(default)]
+    pub smart_filter_names: BTreeMap<String, AaName>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct AaSmartGroup {
+    pub group_id: i64,
+    #[serde(default)]
+    pub auto_group: bool,
+    #[serde(default = "yes")]
+    pub enabled: bool,
+    #[serde(default)]
+    pub can_grace: bool,
+    #[serde(default)]
+    pub filters: Vec<i64>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct AaSmartFilter {
+    pub id: i64,
+    pub app: String,
+    pub model: String,
+    #[serde(default)]
+    pub grace_period: i64,
+    /// None when AA's filter row is gone.
+    pub fields: Option<serde_json::Map<String, Value>>,
+}
+
+#[derive(Deserialize, Debug)]
+pub struct AaName {
+    pub category: String,
+    pub name: Option<String>,
 }
 
 #[derive(Deserialize, Debug)]
@@ -350,6 +387,10 @@ pub struct GroupPlan {
     pub kind: &'static str,
     pub existing: bool,
     pub members: usize,
+    /// The smart group's rules in plain words, if it has any Sovrel can follow.
+    pub rules: Option<String>,
+    /// AA filters Sovrel has no rule for (left out).
+    pub rules_skipped: Vec<String>,
 }
 
 #[derive(Serialize, Debug)]
@@ -505,14 +546,29 @@ async fn plan(tx: &mut Tx<'_>, body: &Body) -> Result<Plan, AdminError> {
             .fetch_all(&mut **tx)
             .await
             .map_err(db_error)?;
+    // AA group IDs stand in for the Sovrel groups the preview hasn't made yet.
+    let stand_in = |aa: i64| Some(Uuid::from_u128(aa as u128));
+    let names = smart_names(body, |aa| Uuid::from_u128(aa as u128));
     for g in &body.groups {
         let existing = group_links.contains_key(&g.id)
             || sovrel_groups
                 .iter()
                 .any(|(_, n, s)| n.eq_ignore_ascii_case(&g.name) || *s == slugify(&g.name));
+        let smart = body.smart_groups.iter().find(|s| s.group_id == g.id);
+        let (rule, rules_skipped) = match smart {
+            Some(s) => smart_rule(s, &body.smart_filters, &stand_in),
+            None => (None, vec![]),
+        };
+        let kind = if rule.is_some() && smart.is_some_and(|s| s.auto_group) {
+            "auto"
+        } else {
+            group_kind(g)
+        };
         p.groups.push(GroupPlan {
             name: g.name.clone(),
-            kind: group_kind(g),
+            kind,
+            rules: rule.as_ref().map(|r| r.describe(&names)),
+            rules_skipped,
             existing,
             members: body
                 .group_memberships
@@ -600,6 +656,7 @@ pub struct Report {
     pub requests_added: usize,
     pub discord_linked: usize,
     pub permissions_granted: usize,
+    pub group_rules_imported: usize,
 }
 
 async fn link(
@@ -903,7 +960,14 @@ async fn run(
         };
         link(tx, "group", g.id, id, import).await?;
         group_ids.insert(g.id, id);
-        for state in &g.states {
+        // In AA a group without States is open to every State.
+        let all_states: Vec<String> = state_ids.keys().cloned().collect();
+        let states = if g.states.is_empty() {
+            &all_states
+        } else {
+            &g.states
+        };
+        for state in states {
             if let Some(s) = state_ids.get(&state.to_lowercase()) {
                 sqlx::query(
                     "INSERT INTO group_eligible_states (group_id, state_id) VALUES ($1, $2)
@@ -929,6 +993,17 @@ async fn run(
             r.permissions_granted += done.rows_affected() as usize;
         }
     }
+    r.group_rules_imported = import_smart_groups(tx, body, &group_ids).await?;
+    // Groups whose members follow rules: automatic groups are filled by the rules alone, and
+    // members of checked groups are automatic so the rules can remove them.
+    let ruled: HashMap<Uuid, bool> = sqlx::query_as::<_, (Uuid, bool)>(
+        "SELECT id, kind = 'auto' FROM groups WHERE auto_rule IS NOT NULL",
+    )
+    .fetch_all(&mut **tx)
+    .await
+    .map_err(db_error)?
+    .into_iter()
+    .collect();
     let leaders: HashSet<(i64, i64)> = body
         .groups
         .iter()
@@ -939,16 +1014,21 @@ async fn run(
         else {
             continue;
         };
+        let source = match ruled.get(group) {
+            Some(true) => continue,
+            Some(false) => "automatic",
+            // Manual: an admin granted it in AA, and it stays whatever the State.
+            None => "manual",
+        };
         let done = sqlx::query(
-            // Manual: an admin granted it in AA. Automatic memberships are swept when the
-            // account's State can't join the group, which AA groups without States would hit.
             "INSERT INTO group_memberships (group_id, account_id, is_manager, source)
-             VALUES ($1, $2, $3, 'manual')
+             VALUES ($1, $2, $3, $4)
              ON CONFLICT (group_id, account_id) DO NOTHING",
         )
         .bind(group)
         .bind(account)
         .bind(leaders.contains(&(m.group_id, m.user_id)))
+        .bind(source)
         .execute(&mut **tx)
         .await
         .map_err(db_error)?;
@@ -1212,6 +1292,263 @@ async fn discard(
     Ok(StatusCode::NO_CONTENT)
 }
 
+// ---------------------------------------------------------------------------
+// Smart groups (AA Secure Groups) to Sovrel rules
+// ---------------------------------------------------------------------------
+
+use crate::smart_groups::{Leaf, Rule, Which};
+
+fn ids(fields: &serde_json::Map<String, Value>, key: &str) -> Vec<i64> {
+    match fields.get(key) {
+        Some(Value::Array(a)) => a.iter().filter_map(Value::as_i64).collect(),
+        Some(v) => v.as_i64().into_iter().collect(),
+        None => vec![],
+    }
+}
+
+fn flag(fields: &serde_json::Map<String, Value>, key: &str) -> bool {
+    fields.get(key).and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn negate(rule: Rule, yes: bool) -> Rule {
+    if yes {
+        Rule::Not {
+            not: Box::new(rule),
+        }
+    } else {
+        rule
+    }
+}
+
+/// AA's exempt lists: a pilot whose main is in one of them passes anyway.
+fn with_exempt(rule: Rule, fields: &serde_json::Map<String, Value>) -> Rule {
+    let corporations = ids(fields, "exempt_corporations");
+    let alliances = ids(fields, "exempt_alliances");
+    if corporations.is_empty() && alliances.is_empty() {
+        return rule;
+    }
+    Rule::Any {
+        any: vec![
+            rule,
+            Rule::Leaf(Leaf::Affiliation {
+                characters: Which::Main,
+                corporations,
+                alliances,
+                factions: vec![],
+            }),
+        ],
+    }
+}
+
+/// One AA smart filter as a Sovrel rule. `Ok(None)`: it always passes. `Err`: no Sovrel rule.
+fn map_filter(
+    f: &AaSmartFilter,
+    all: &[AaSmartFilter],
+    group_of: &dyn Fn(i64) -> Option<Uuid>,
+    depth: usize,
+) -> Result<Option<Rule>, String> {
+    let label = || {
+        let name = f
+            .fields
+            .as_ref()
+            .and_then(|x| x.get("name"))
+            .and_then(Value::as_str)
+            .unwrap_or("");
+        format!("{}.{} {name}", f.app, f.model).trim().to_string()
+    };
+    let Some(fields) = &f.fields else {
+        return Err(format!("{} (its settings are gone in AA)", label()));
+    };
+    let affiliation = |corporations, alliances, factions| {
+        Rule::Leaf(Leaf::Affiliation {
+            characters: Which::Any,
+            corporations,
+            alliances,
+            factions,
+        })
+    };
+    let rule = match (f.app.as_str(), f.model.as_str()) {
+        ("securegroups", "altcorpfilter") => {
+            with_exempt(affiliation(ids(fields, "alt_corp"), vec![], vec![]), fields)
+        }
+        ("securegroups", "altalliancefilter") => {
+            with_exempt(affiliation(vec![], ids(fields, "alt_alli"), vec![]), fields)
+        }
+        ("securegroups", "altfactionfilter") => {
+            affiliation(vec![], vec![], ids(fields, "alt_faction"))
+        }
+        ("securegroups", "useringroupfilter") => {
+            let groups: Vec<Rule> = ids(fields, "groups")
+                .into_iter()
+                .filter_map(group_of)
+                .map(|group| Rule::Leaf(Leaf::InGroup { group }))
+                .collect();
+            if groups.is_empty() {
+                return Err(format!("{} (its groups weren't imported)", label()));
+            }
+            let any = with_exempt(Rule::Any { any: groups }, fields);
+            negate(any, flag(fields, "reversed_logic"))
+        }
+        ("securegroups", "discordactivefilter") => Rule::Leaf(Leaf::Discord),
+        ("charlink", "compliancefilter") => {
+            negate(Rule::Leaf(Leaf::FullyShared), flag(fields, "negate"))
+        }
+        ("afat", "fatsintimefilter") => {
+            let count = fields
+                .get("fats_needed")
+                .and_then(Value::as_i64)
+                .unwrap_or(0);
+            let days = fields.get("days").and_then(Value::as_i64).unwrap_or(30);
+            if count <= 0 {
+                return Ok(None);
+            }
+            Rule::Leaf(Leaf::Paps {
+                count: count.clamp(1, 1000) as i32,
+                days: days.clamp(1, 365) as i32,
+            })
+        }
+        ("securegroups", "filterexpression") if depth < 3 => {
+            let term = |key: &str| -> Result<Option<Rule>, String> {
+                let id = fields.get(key).and_then(Value::as_i64);
+                match id.and_then(|id| all.iter().find(|x| x.id == id)) {
+                    Some(t) => map_filter(t, all, group_of, depth + 1),
+                    None => Err(format!("{} (a term is missing)", label())),
+                }
+            };
+            let (a, b) = (term("first_term")?, term("second_term")?);
+            let op = fields.get("operator").and_then(Value::as_str).unwrap_or("");
+            let rule = match (op.to_lowercase().as_str(), a, b) {
+                ("and", Some(a), Some(b)) => Rule::All { all: vec![a, b] },
+                ("and", Some(x), None) | ("and", None, Some(x)) => x,
+                ("or", Some(a), Some(b)) => Rule::Any { any: vec![a, b] },
+                ("and", None, None) | ("or", _, _) => return Ok(None),
+                _ => return Err(format!("{} (operator {op})", label())),
+            };
+            negate(rule, flag(fields, "negate_result"))
+        }
+        _ => return Err(label()),
+    };
+    rule.validate().map_err(|e| format!("{} ({e})", label()))?;
+    Ok(Some(rule))
+}
+
+/// A smart group's rules (all its filters must pass), and the filters left out.
+fn smart_rule(
+    g: &AaSmartGroup,
+    filters: &[AaSmartFilter],
+    group_of: &dyn Fn(i64) -> Option<Uuid>,
+) -> (Option<Rule>, Vec<String>) {
+    if !g.enabled {
+        return (None, vec!["disabled in Alliance Auth".into()]);
+    }
+    let mut rules = Vec::new();
+    let mut skipped = Vec::new();
+    for id in &g.filters {
+        match filters.iter().find(|f| f.id == *id) {
+            Some(f) => match map_filter(f, filters, group_of, 0) {
+                Ok(Some(r)) => rules.push(r),
+                Ok(None) => {}
+                Err(e) => skipped.push(e),
+            },
+            None => skipped.push(format!("filter {id} (missing from the export)")),
+        }
+    }
+    let rule = (!rules.is_empty()).then_some(Rule::All { all: rules });
+    (rule, skipped)
+}
+
+fn smart_grace(g: &AaSmartGroup, filters: &[AaSmartFilter]) -> i16 {
+    if !g.can_grace {
+        return 0;
+    }
+    let days = g
+        .filters
+        .iter()
+        .filter_map(|id| filters.iter().find(|f| f.id == *id))
+        .map(|f| f.grace_period)
+        .max()
+        .unwrap_or(0);
+    days.clamp(0, i64::from(crate::smart_groups::MAX_GRACE_DAYS)) as i16
+}
+
+/// Names for describing imported rules: AA group names and the exported EVE names.
+fn smart_names(body: &Body, uuid_of: impl Fn(i64) -> Uuid) -> crate::smart_groups::Names {
+    let entities = body
+        .smart_filter_names
+        .iter()
+        .filter_map(|(id, n)| Some((id.parse().ok()?, n.name.clone()?)))
+        .collect();
+    let groups = body
+        .groups
+        .iter()
+        .map(|g| (uuid_of(g.id), g.name.clone()))
+        .collect();
+    crate::smart_groups::Names::new(entities, groups, HashMap::new())
+}
+
+/// Sets the rules of smart groups that have none in Sovrel yet, before members are imported.
+/// Returns how many groups got rules.
+async fn import_smart_groups(
+    tx: &mut Tx<'_>,
+    body: &Body,
+    group_ids: &HashMap<i64, Uuid>,
+) -> Result<usize, AdminError> {
+    for (id, n) in &body.smart_filter_names {
+        let (Ok(id), Some(name)) = (id.parse::<i64>(), &n.name) else {
+            continue;
+        };
+        if !matches!(n.category.as_str(), "corporation" | "alliance" | "faction") {
+            continue;
+        }
+        sqlx::query(
+            "INSERT INTO eve_entity_names (id, category, name) VALUES ($1, $2, $3)
+             ON CONFLICT DO NOTHING",
+        )
+        .bind(id)
+        .bind(&n.category)
+        .bind(name)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+    }
+    let group_of = |aa: i64| group_ids.get(&aa).copied();
+    let mut done = 0;
+    for s in &body.smart_groups {
+        let Some(group) = group_ids.get(&s.group_id) else {
+            continue;
+        };
+        let (Some(rule), _) = smart_rule(s, &body.smart_filters, &group_of) else {
+            continue;
+        };
+        let set = sqlx::query(
+            "UPDATE groups SET auto_rule = $2, grace_days = $3,
+                    kind = CASE WHEN $4 THEN 'auto'::group_kind ELSE kind END, updated_at = NOW()
+             WHERE id = $1 AND auto_rule IS NULL",
+        )
+        .bind(group)
+        .bind(serde_json::to_value(&rule).map_err(|e| bad(e.to_string()))?)
+        .bind(smart_grace(s, &body.smart_filters))
+        .bind(s.auto_group)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+        if set.rows_affected() == 0 {
+            continue;
+        }
+        // Members imported earlier, before the group had rules.
+        sqlx::query(
+            "UPDATE group_memberships SET source = 'automatic'
+             WHERE group_id = $1 AND added_by IS NULL",
+        )
+        .bind(group)
+        .execute(&mut **tx)
+        .await
+        .map_err(db_error)?;
+        done += 1;
+    }
+    Ok(done)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1228,6 +1565,92 @@ mod tests {
             leaders: vec![],
             permissions: vec![],
         }
+    }
+
+    #[test]
+    fn smart_filters_become_rules() {
+        let f = |id, app: &str, model: &str, fields: Value| AaSmartFilter {
+            id,
+            app: app.into(),
+            model: model.into(),
+            grace_period: 5,
+            fields: fields.as_object().cloned(),
+        };
+        let filters = vec![
+            f(
+                1,
+                "securegroups",
+                "altcorpfilter",
+                json!({ "alt_corp": 98641682, "exempt_alliances": [99000001], "exempt_corporations": [] }),
+            ),
+            f(2, "charlink", "compliancefilter", json!({ "negate": true })),
+            f(
+                3,
+                "afat",
+                "fatsintimefilter",
+                json!({ "days": 30, "fats_needed": 0 }),
+            ),
+            f(
+                4,
+                "securegroups",
+                "useringroupfilter",
+                json!({ "groups": [7], "reversed_logic": true }),
+            ),
+            f(5, "memberaudit", "skillfilter", json!({ "name": "Caps" })),
+            f(
+                6,
+                "securegroups",
+                "filterexpression",
+                json!({ "first_term": 2, "second_term": 1, "operator": "xor" }),
+            ),
+        ];
+        let group = Uuid::from_u128(7);
+        let group_of = |aa: i64| (aa == 7).then_some(group);
+        let g = AaSmartGroup {
+            group_id: 1,
+            auto_group: true,
+            enabled: true,
+            can_grace: true,
+            filters: vec![1, 2, 3, 4, 5, 6],
+        };
+        let (rule, skipped) = smart_rule(&g, &filters, &group_of);
+        let rule = rule.expect("rules");
+        let Rule::All { all } = &rule else {
+            panic!("all of")
+        };
+        assert_eq!(
+            all.len(),
+            3,
+            "corp, not shared, not in group; PAPs 0 always pass"
+        );
+        assert!(
+            matches!(&all[0], Rule::Any { .. }),
+            "exempt alliance makes an any-of"
+        );
+        assert!(matches!(&all[1], Rule::Not { .. }));
+        assert!(matches!(&all[2], Rule::Not { .. }));
+        assert_eq!(skipped.len(), 2, "{skipped:?}");
+        assert!(skipped[0].starts_with("memberaudit.skillfilter"));
+        assert!(skipped[1].contains("xor"));
+        assert_eq!(smart_grace(&g, &filters), 5);
+        assert_eq!(
+            smart_grace(
+                &AaSmartGroup {
+                    can_grace: false,
+                    ..g
+                },
+                &filters
+            ),
+            0
+        );
+        let off = AaSmartGroup {
+            group_id: 2,
+            auto_group: false,
+            enabled: false,
+            can_grace: false,
+            filters: vec![1],
+        };
+        assert!(smart_rule(&off, &filters, &group_of).0.is_none());
     }
 
     #[test]

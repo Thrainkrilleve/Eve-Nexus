@@ -698,11 +698,34 @@ italic, links, lists, headings, quotes, code); raw HTML is never rendered, and l
 4. **Apply**, or discard. Applying asks for your second factor if you have one, runs in one
    transaction, and places every account by the new States.
 
+Alliance Auth's Secure Groups come over as smart group rules (see below); filters Sovrel has no
+rule for are listed in the preview and left out.
+
 Pilots sign in with EVE as before and land in their imported account. They have no ESI tokens
 in Sovrel yet, so they share their categories again. AA States that list single characters
 (often a *Blacklist* State) have no Sovrel equivalent: add those characters to the blacklist by
 hand. Importing a newer export later adds what is new and leaves the rest. Audit log:
 `import.uploaded`, `import.applied`, `import.discarded`.
+
+## Smart groups
+
+A group can follow rules (**Access Control → Groups → Rules**): a character in a corporation,
+alliance or faction, every character fully shared, in or not in another group, in a State, a
+number of PAPs in the last days, or Discord linked. Choose *all of* or *any of*, and *must not*
+for any condition. **Preview** shows who'd be added, removed or given grace before you save.
+
+- **Automatic** groups ("How pilots join" → Automatic): Sovrel adds every pilot who passes and
+  whose State is eligible, and removes those who stop passing. Nobody can join or ask.
+- **Open, requestable and hidden** groups with rules: pilots must pass to join or be approved,
+  and are removed when they stop passing.
+- **Grace** (0 to 30 days): a member who stops passing sees a notice on the Groups page and
+  leaves when it runs out.
+- Members a manager **added by hand** stay whatever the rules say; the member list flags them.
+
+Rules are checked when you save them, when a pilot's State is re-checked (sign-in, affiliation
+or scope changes), and about hourly for every group. Changes are audited as
+`group.member_added`, `group.member_removed` and `group.rules_grace_started` with reason
+`rules`, and rule edits as `group.rules_updated`.
 
 ## OIDC clients (Sign in with Sovrel)
 

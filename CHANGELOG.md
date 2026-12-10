@@ -14,6 +14,13 @@
   group requests and Discord links; importing a newer export later adds only what is new. No
   ESI tokens: pilots sign in and share their categories again. Migration 0045. See
   [Alliance Auth import](docs/design/aa-import.md).
+- **Smart groups.** A group can have rules: a character in a corporation, alliance or faction,
+  every character fully shared, in (or not in) another group, in a State, PAPs in the last N
+  days, Discord linked. **Automatic** groups are filled by their rules; other groups with rules
+  need them to pass to join or be approved. A member who stops passing gets 0 to 30 days of
+  grace, then leaves; members added by hand stay and are flagged. Rules are edited under
+  Access Control → Groups, with a preview. The Alliance Auth import brings Secure Groups over
+  as rules. Migration 0046. See [Smart groups](docs/design/smart-groups.md).
 
 ## v0.3.0 (2026-12-10)
 

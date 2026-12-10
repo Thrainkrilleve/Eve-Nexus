@@ -32,6 +32,7 @@ EXPORTED_APPS = {
     "allianceauth.eveonline",
     "allianceauth.groupmanagement",
     "allianceauth.services.modules.discord",
+    "securegroups",
 }
 
 
@@ -214,6 +215,84 @@ def _discord():
     ]
 
 
+# Related models a smart filter may point at, and the EVE (or AA) ID to export for each.
+_REF = {
+    "EveCorporationInfo": "corporation_id",
+    "EveAllianceInfo": "alliance_id",
+    "EveFactionInfo": "faction_id",
+    "Group": "pk",
+    "SmartFilter": "pk",
+}
+
+
+_NAME = {
+    "EveCorporationInfo": ("corporation", "corporation_name"),
+    "EveAllianceInfo": ("alliance", "alliance_name"),
+    "EveFactionInfo": ("faction", "faction_name"),
+}
+
+
+def _ref(obj, names=None):
+    if obj is None:
+        return None
+    kind = type(obj).__name__
+    value = getattr(obj, _REF[kind], None)
+    if names is not None and kind in _NAME and value is not None:
+        category, attr = _NAME[kind]
+        names[str(value)] = {"category": category, "name": getattr(obj, attr, None)}
+    return value
+
+
+def _filter_fields(obj, names):
+    """A smart filter's settings: plain fields as they are, links as IDs, nothing else."""
+    out = {}
+    for f in obj._meta.get_fields():
+        if f.auto_created and not f.concrete:
+            continue
+        rel = getattr(f, "related_model", None)
+        if f.many_to_many:
+            if rel is not None and rel.__name__ in _REF:
+                out[f.name] = [_ref(o, names) for o in getattr(obj, f.name).all()]
+        elif f.is_relation:
+            if rel is not None and rel.__name__ in _REF:
+                out[f.name] = _ref(getattr(obj, f.name, None), names)
+        elif f.concrete:
+            value = getattr(obj, f.attname, None)
+            out[f.name] = value.isoformat() if hasattr(value, "isoformat") else value
+    return out
+
+
+def _smart_groups():
+    """Secure Groups: which groups are smart, their filters and grace settings."""
+    try:
+        from securegroups.models import SmartFilter, SmartGroup
+    except Exception:  # noqa: BLE001
+        return {}
+    filters = []
+    names = {}
+    for sf in SmartFilter.objects.select_related("content_type"):
+        obj = sf.filter_object
+        filters.append({
+            "id": sf.pk,
+            "app": sf.content_type.app_label,
+            "model": sf.content_type.model,
+            "grace_period": sf.grace_period,
+            "fields": _filter_fields(obj, names) if obj is not None else None,
+        })
+    groups = [
+        {
+            "group_id": g.group_id,
+            "description": g.description,
+            "auto_group": g.auto_group,
+            "enabled": g.enabled,
+            "can_grace": g.can_grace,
+            "filters": [f.pk for f in g.filters.all()],
+        }
+        for g in SmartGroup.objects.all()
+    ]
+    return {"smart_groups": groups, "smart_filters": filters, "smart_filter_names": names}
+
+
 def build():
     """Reads everything in one read-only transaction. Returns (header, body bytes)."""
     import django
@@ -231,6 +310,8 @@ def build():
             installed = _installed()
             if "allianceauth.services.modules.discord" in installed:
                 body["discord"] = _discord()
+            if "securegroups" in installed:
+                body.update(_smart_groups())
     finally:
         if connection.vendor == "mysql":
             with connection.cursor() as cur:
@@ -251,7 +332,7 @@ def build():
             for a in installed
             if a not in EXPORTED_APPS and a not in PLUMBING and not a.startswith("allianceauth.theme")
         ),
-        "counts": {k: len(v) for k, v in body.items()},
+        "counts": {k: len(v) for k, v in body.items() if k != "smart_filter_names"},
         "body_sha256": hashlib.sha256(raw).hexdigest(),
     }
     return header, raw

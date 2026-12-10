@@ -34,6 +34,10 @@ interface GroupCard {
   status: "member" | "manager" | "pending" | "none";
   can_manage: boolean;
   pending_count: number;
+  /** You stopped passing the rules and leave the group then. */
+  grace_until: string | null;
+  /** The group's rules in plain words. */
+  rules: string | null;
 }
 
 interface Person {
@@ -50,6 +54,9 @@ interface Member extends Person {
   joined_at: string;
   source: "automatic" | "manual";
   added_by_name: string | null;
+  grace_until: string | null;
+  /** Null when the group has no rules. */
+  matches_rules: boolean | null;
 }
 
 interface PilotHit {
@@ -77,6 +84,7 @@ interface ManageView {
   member_page: number;
   requests: JoinRequest[];
   can_set_managers: boolean;
+  rules: string | null;
 }
 
 /* ── Shared bits ───────────────────────────────────────────────────────────────── */
@@ -285,6 +293,17 @@ function Card({
       <p className="mt-1.5 line-clamp-3 flex-1 text-xs text-slate-400">
         {g.description || "No description."}
       </p>
+      {g.rules && (
+        <p className="mt-1.5 text-xs text-slate-400">
+          <span className="font-semibold text-slate-300">Rules:</span> {g.rules}
+        </p>
+      )}
+      {g.grace_until && (
+        <p className="mt-1.5 rounded-md bg-warn/10 px-2 py-1 text-xs text-warn">
+          You no longer meet this group&apos;s rules. You leave it on {new Date(g.grace_until).toLocaleDateString()} unless you meet them
+          again.
+        </p>
+      )}
 
       <div className="mt-3 flex items-center gap-3 text-xs text-slate-500">
         <span className="flex items-center gap-1">
@@ -376,6 +395,10 @@ function Card({
               >
                 Ask to join
               </button>
+            ) : g.kind === "auto" ? (
+              <span className="text-xs text-slate-500">
+                Added by its rules
+              </span>
             ) : (
               <span className="text-xs text-slate-500">
                 Managers add members
@@ -766,6 +789,16 @@ function ManageDrawer({
                               ? `Manual${m.added_by_name ? ` by ${m.added_by_name}` : ""} · ${when(m.joined_at)}`
                               : `Automatic · since ${when(m.joined_at)}`}
                           </div>
+                          {m.grace_until && (
+                            <div className="text-xs text-warn">
+                              Doesn&apos;t meet the rules · leaves {when(m.grace_until)}
+                            </div>
+                          )}
+                          {m.matches_rules === false && m.source === "manual" && (
+                            <div className="text-xs text-warn">
+                              Added by hand, doesn&apos;t meet the rules
+                            </div>
+                          )}
                         </div>
                         {view.can_set_managers && (
                           <button
