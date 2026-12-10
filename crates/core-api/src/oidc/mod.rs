@@ -5,6 +5,7 @@
 
 mod crypto;
 mod esi_loan;
+mod manifest;
 pub use crypto::reseal_signing_keys;
 pub use esi_loan::LoanCache;
 mod model;
@@ -46,6 +47,7 @@ pub use protocol::purge_expired;
 pub fn api_router() -> Router<AppState> {
     Router::new()
         .merge(registry::router())
+        .merge(manifest::admin_router())
         .route("/oauth/consent", get(consent_get).post(consent_post))
         .route("/oauth/logout", get(logout_get).post(logout_post))
         .route("/services/apps", get(apps))
@@ -93,6 +95,7 @@ pub fn limited_router() -> Router<AppState> {
         .route("/oauth/token", post(token))
         .route("/oauth/revoke", post(revoke))
         .layer(axum::middleware::from_fn(cors_headers))
+        .merge(manifest::ext_router())
 }
 
 pub async fn discovery(State(state): State<AppState>) -> Response {

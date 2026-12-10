@@ -6,6 +6,7 @@ import { Building2, Crown, Loader2, Plus, RefreshCw, Search, Trash2, Users } fro
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { OrgLogo as Logo } from "../components/OrgLogo";
 import type { ScopeCategory } from "../components/Disclosure";
+import { useMe } from "../lib/me";
 
 /** Mirrors `AdminOrg` in crates/core-api/src/org.rs. */
 interface Leader {
@@ -324,22 +325,51 @@ function CorpRow({ unit }: { unit: Unit }) {
 interface AdminScopes {
   categories: ScopeCategory[];
   enabled: string[];
+  /** Effective levels. */
   levels: Record<string, Level>;
+  /** Levels set by hand; every other category is automatic. */
+  manual: Record<string, Level>;
+  /** What makes each automatic category Requested. */
+  needed_by: Record<string, string[]>;
   requested_scopes: string[];
 }
 
 type Level = "off" | "optional" | "requested";
+type Setting = Level | "automatic";
 
-const LEVELS: { value: Level; label: string; hint: string }[] = [
-  { value: "off", label: "Off", hint: "Never asked for; its sections are hidden" },
-  { value: "optional", label: "Optional", hint: "Pilots can share it from its section" },
-  { value: "requested", label: "Requested", hint: "Pilots are also asked to share or decline it" },
+const LEVELS: { value: Setting; label: string; hint: string }[] = [
+  {
+    value: "automatic",
+    label: "Automatic",
+    hint: "Requested while a module or app needs it, otherwise optional",
+  },
+  {
+    value: "off",
+    label: "Off",
+    hint: "Never asked for; its sections are hidden",
+  },
+  {
+    value: "optional",
+    label: "Optional",
+    hint: "Pilots can share it from its section",
+  },
+  {
+    value: "requested",
+    label: "Requested",
+    hint: "Pilots are also asked to share or decline it",
+  },
 ];
 
-/** How much the organisation wants each scope category (docs/design/scope-model.md). */
-function ScopeSettings() {
+const LEVEL_LABEL: Record<Level, string> = {
+  off: "Off",
+  optional: "Optional",
+  requested: "Requested",
+};
+
+/** How much the organisation wants each scope category (docs/design/scopes-follow-features.md). */
+function ScopeSettings({ reloadKey }: { reloadKey: number }) {
   const [data, setData] = useState<AdminScopes | null>(null);
-  const [levels, setLevels] = useState<Record<string, Level>>({});
+  const [settings, setSettings] = useState<Record<string, Setting>>({});
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState(false);
   const [showScopes, setShowScopes] = useState(false);
@@ -349,21 +379,30 @@ function ScopeSettings() {
     apiGet<AdminScopes>("/api/v1/admin/org/scopes")
       .then((d) => {
         setData(d);
-        setLevels(d.levels);
+        setSettings(
+          Object.fromEntries(
+            d.categories
+              .filter((c) => !c.required)
+              .map((c) => [c.key, d.manual[c.key] ?? "automatic"]),
+          ),
+        );
       })
       .catch((e) => setError(errorMessage(e)));
   }, []);
-  useEffect(load, [load]);
+  useEffect(load, [load, reloadKey]);
 
-  if (!data) return error ? <p className="text-xs text-red-300">{error}</p> : null;
-  const dirty = data.categories.some((c) => data.levels[c.key] !== levels[c.key]);
+  if (!data)
+    return error ? <p className="text-xs text-red-300">{error}</p> : null;
+  const optional = data.categories.filter((c) => !c.required);
+  const dirty = optional.some(
+    (c) => (data.manual[c.key] ?? "automatic") !== settings[c.key],
+  );
 
   const save = async () => {
     setBusy(true);
     setError(null);
     try {
-      const chosen = Object.fromEntries(data.categories.filter((c) => !c.required).map((c) => [c.key, levels[c.key] ?? "optional"]));
-      await apiSend("PUT", "/api/v1/admin/org/scopes", { levels: chosen });
+      await apiSend("PUT", "/api/v1/admin/org/scopes", { levels: settings });
       setSaved(true);
       load();
     } catch (e) {
@@ -381,11 +420,17 @@ function ScopeSettings() {
           Signing in asks EVE only for identity and corporation roles. Everything else is shared per character, from the section that needs it, after a screen
           that explains it. An HR application asks for every category that isn&apos;t off. Pilots can switch any category off again; leaders see who did.
         </p>
+        <p className="mt-1 text-xs text-slate-400">
+          <span className="text-slate-200">Automatic</span> categories follow
+          what&apos;s turned on: a module or app that needs one makes it
+          Requested. A level you choose by hand stays until you set it back to
+          Automatic.
+        </p>
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs">
         <span className="text-slate-400">Set every category to</span>
         {LEVELS.map((l) => {
-          const already = data.categories.filter((c) => !c.required).every((c) => (levels[c.key] ?? "optional") === l.value);
+          const already = optional.every((c) => settings[c.key] === l.value);
           return (
             <button
               key={l.value}
@@ -393,7 +438,9 @@ function ScopeSettings() {
               disabled={already}
               onClick={() => {
                 setSaved(false);
-                setLevels((prev) => ({ ...prev, ...Object.fromEntries(data.categories.filter((c) => !c.required).map((c) => [c.key, l.value])) }));
+                setSettings(
+                  Object.fromEntries(optional.map((c) => [c.key, l.value])),
+                );
               }}
               className="rounded-full border border-line px-2.5 py-0.5 text-slate-300 hover:text-slate-100 disabled:opacity-40"
             >
@@ -404,37 +451,70 @@ function ScopeSettings() {
         <span className="text-[11px] text-slate-500">Nothing changes until you save.</span>
       </div>
       <div className="grid gap-2 sm:grid-cols-2">
-        {data.categories.map((c) => (
-          <div key={c.key} className={`flex gap-3 rounded-xl border border-line px-3 py-2 ${c.required ? "opacity-70" : ""}`}>
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-sm font-semibold text-slate-100">
-                {c.label}
-                {c.sensitive && <span className="rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">Private</span>}
+        {data.categories.map((c) => {
+          const setting = settings[c.key] ?? "automatic";
+          const needed = data.needed_by[c.key] ?? [];
+          const autoLevel: Level = needed.length > 0 ? "requested" : "optional";
+          return (
+            <div
+              key={c.key}
+              className={`flex gap-3 rounded-xl border border-line px-3 py-2 ${c.required ? "opacity-70" : ""}`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm font-semibold text-slate-100">
+                  {c.label}
+                  {c.sensitive && (
+                    <span className="rounded-full bg-warn/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+                      Private
+                    </span>
+                  )}
+                </span>
+                <span className="block text-xs text-slate-400">
+                  {c.description}
+                </span>
+                {!c.required && setting === "automatic" && (
+                  <span className="mt-0.5 block text-[11px] text-slate-500">
+                    {LEVEL_LABEL[autoLevel]}
+                    {needed.length > 0
+                      ? `: needed by ${needed.join(", ")}`
+                      : ": nothing needs it"}
+                  </span>
+                )}
+                {!c.required && setting === "off" && needed.length > 0 && (
+                  <span className="mt-0.5 block text-[11px] text-amber-300">
+                    Off, but needed by {needed.join(", ")}. They won&apos;t get
+                    it.
+                  </span>
+                )}
               </span>
-              <span className="block text-xs text-slate-400">{c.description}</span>
-            </span>
-            {c.required ? (
-              <span className="shrink-0 pt-0.5 text-[11px] text-slate-500">At sign-in</span>
-            ) : (
-              <select
-                aria-label={`${c.label}: level`}
-                value={levels[c.key] ?? "optional"}
-                title={LEVELS.find((l) => l.value === (levels[c.key] ?? "optional"))?.hint}
-                onChange={(e) => {
-                  setSaved(false);
-                  setLevels((prev) => ({ ...prev, [c.key]: e.target.value as Level }));
-                }}
-                className="h-7 shrink-0 rounded-md border border-line bg-canvas px-2 text-xs text-slate-200"
-              >
-                {LEVELS.map((l) => (
-                  <option key={l.value} value={l.value}>
-                    {l.label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </div>
-        ))}
+              {c.required ? (
+                <span className="shrink-0 pt-0.5 text-[11px] text-slate-500">
+                  At sign-in
+                </span>
+              ) : (
+                <select
+                  aria-label={`${c.label}: level`}
+                  value={setting}
+                  title={LEVELS.find((l) => l.value === setting)?.hint}
+                  onChange={(e) => {
+                    setSaved(false);
+                    setSettings((prev) => ({
+                      ...prev,
+                      [c.key]: e.target.value as Setting,
+                    }));
+                  }}
+                  className="h-7 shrink-0 rounded-md border border-line bg-canvas px-2 text-xs text-slate-200"
+                >
+                  {LEVELS.map((l) => (
+                    <option key={l.value} value={l.value}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+          );
+        })}
       </div>
       <p className="text-[11px] text-slate-500">{LEVELS.map((l) => `${l.label}: ${l.hint}.`).join(" ")}</p>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -458,12 +538,98 @@ function ScopeSettings() {
   );
 }
 
+interface ModuleView {
+  key: string;
+  label: string;
+  categories: string[];
+  on: boolean;
+}
+
+/** Module switches: off hides a module's pages and refuses its API. Its data stays. */
+function ModuleSettings({ onChanged }: { onChanged: () => void }) {
+  const [modules, setModules] = useState<ModuleView[] | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const { reload } = useMe();
+
+  const load = useCallback(() => {
+    apiGet<ModuleView[]>("/api/v1/admin/org/modules")
+      .then(setModules)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  if (!modules)
+    return error ? <p className="text-xs text-red-300">{error}</p> : null;
+
+  const toggle = async (m: ModuleView) => {
+    setBusy(m.key);
+    setError(null);
+    try {
+      await apiSend("PUT", "/api/v1/admin/org/modules", {
+        modules: { [m.key]: !m.on },
+      });
+      load();
+      onChanged();
+      reload();
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <section className="nx-rise space-y-3 rounded-2xl border border-line bg-surface p-5">
+      <div>
+        <h2 className="font-semibold text-slate-100">Modules</h2>
+        <p className="text-xs text-slate-400">
+          Turn off what your organisation doesn&apos;t use. Its pages disappear
+          and nothing asks pilots for its categories; its data stays, and
+          turning it back on brings everything back.
+        </p>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {modules.map((m) => (
+          <label
+            key={m.key}
+            className="flex cursor-pointer items-center gap-3 rounded-xl border border-line px-3 py-2"
+          >
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-semibold text-slate-100">
+                {m.label}
+              </span>
+              <span className="block text-[11px] text-slate-500">
+                {m.categories.length > 0
+                  ? `Needs from pilots: ${m.categories.join(", ")}`
+                  : "Needs nothing from pilots"}
+              </span>
+            </span>
+            {busy === m.key && (
+              <Loader2 size={14} className="animate-spin text-slate-400" />
+            )}
+            <input
+              type="checkbox"
+              checked={m.on}
+              disabled={busy !== null}
+              onChange={() => void toggle(m)}
+              aria-label={`${m.label}: on`}
+            />
+          </label>
+        ))}
+      </div>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+    </section>
+  );
+}
+
 /** Admin → Organisation: the coalition, its member alliances and their corporations. */
 export function Organisation() {
   const [data, setData] = useState<AdminOrg | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [scopesKey, setScopesKey] = useState(0);
 
   const load = useCallback(() => {
     apiGet<AdminOrg>("/api/v1/admin/org")
@@ -556,7 +722,8 @@ export function Organisation() {
               </UnitCard>
             ))}
 
-          <ScopeSettings />
+          <ModuleSettings onChanged={() => setScopesKey((k) => k + 1)} />
+          <ScopeSettings reloadKey={scopesKey} />
         </>
       )}
     </div>

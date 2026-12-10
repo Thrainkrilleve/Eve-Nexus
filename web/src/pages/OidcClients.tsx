@@ -2,7 +2,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useState } from "react";
-import { Check, Copy, KeyRound, Loader2, Plus, Trash2 } from "lucide-react";
+import {
+  Check,
+  Copy,
+  ExternalLink,
+  KeyRound,
+  Loader2,
+  Plus,
+  RefreshCw,
+  Trash2,
+} from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 
 interface Rule {
@@ -20,6 +29,21 @@ interface Client {
   enabled: boolean;
   rules: Rule[];
   esi_categories: string[];
+  manifest_url: string | null;
+  manifest_fetched_at: string | null;
+  setup_uri: string | null;
+}
+/** What an app's manifest proposes (crates/core-api/src/oidc/manifest.rs). */
+interface Proposal {
+  manifest_url: string;
+  name: string;
+  kind: "confidential" | "public";
+  redirect_uris: string[];
+  allowed_scopes: string[];
+  allow_refresh: boolean;
+  esi_categories: string[];
+  setup_uri: string | null;
+  notes: string[];
 }
 interface Named {
   id: string;
@@ -71,6 +95,12 @@ export function OidcClients() {
   const [error, setError] = useState<string | null>(null);
   const [secret, setSecret] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | "new" | null>(null);
+  const [draft, setDraft] = useState<Proposal | null>(null);
+  const [setupUrl, setSetupUrl] = useState<{ url: string; app: string } | null>(
+    null,
+  );
+  const [adding, setAdding] = useState(false);
+  const [reading, setReading] = useState<string | null>(null);
 
   const load = useCallback(() => {
     apiGet<Overview>("/api/v1/admin/oidc")
@@ -83,9 +113,19 @@ export function OidcClients() {
     setError(null);
     try {
       const result = await fn();
-      const shown = result as { client_secret?: string } | null;
+      const shown = result as {
+        client_secret?: string;
+        setup_url?: string;
+        client?: { name: string };
+      } | null;
       setSecret(shown?.client_secret ?? null);
+      setSetupUrl(
+        shown?.setup_url
+          ? { url: shown.setup_url, app: shown.client?.name ?? "the app" }
+          : null,
+      );
       setEditing(null);
+      setDraft(null);
       load();
     } catch (e) {
       setError(errorMessage(e));
@@ -101,10 +141,43 @@ export function OidcClients() {
             Apps that sign pilots in through Sovrel instead of their own EVE application.
           </p>
         </div>
-        <button onClick={() => { setEditing("new"); setSecret(null); }} className={primary}>
-          <Plus className="h-3.5 w-3.5" /> New client
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            onClick={() => {
+              setAdding(true);
+              setEditing(null);
+              setSecret(null);
+              setSetupUrl(null);
+            }}
+            className={primary}
+          >
+            <Plus className="h-3.5 w-3.5" /> Add an app
+          </button>
+          <button
+            onClick={() => {
+              setEditing("new");
+              setDraft(null);
+              setAdding(false);
+              setSecret(null);
+              setSetupUrl(null);
+            }}
+            className={ghost}
+          >
+            New client by hand
+          </button>
+        </div>
       </div>
+
+      {adding && (
+        <AddFromManifest
+          onCancel={() => setAdding(false)}
+          onRead={(p) => {
+            setAdding(false);
+            setDraft(p);
+            setEditing("new");
+          }}
+        />
+      )}
 
       {error && <p className="text-xs text-red-300">{error}</p>}
       {secret && (
@@ -114,6 +187,23 @@ export function OidcClients() {
             <input readOnly value={secret} onFocus={(e) => e.target.select()} className={`${input} font-mono-tabular`} />
             <CopyButton value={secret} label="secret" />
           </div>
+          {setupUrl && (
+            <div className="mt-3 border-t border-warn/30 pt-3">
+              <p className="text-xs text-amber-100">
+                Or let {setupUrl.app} pick up its client ID and secret by
+                itself. The link works once, for 15 minutes.
+              </p>
+              <a
+                href={setupUrl.url}
+                target="_blank"
+                rel="noreferrer"
+                className={`${primary} mt-2`}
+              >
+                <ExternalLink className="h-3.5 w-3.5" /> Finish setup in{" "}
+                {setupUrl.app}
+              </a>
+            </div>
+          )}
         </div>
       )}
 
@@ -149,8 +239,16 @@ export function OidcClients() {
       {editing && data && (
         <Editor
           overview={data}
-          existing={editing === "new" ? null : data.clients.find((c) => c.id === editing) ?? null}
-          onCancel={() => setEditing(null)}
+          existing={
+            editing === "new"
+              ? null
+              : (data.clients.find((c) => c.id === editing) ?? null)
+          }
+          draft={draft}
+          onCancel={() => {
+            setEditing(null);
+            setDraft(null);
+          }}
           onSave={(body, id) =>
             act(() =>
               id
@@ -176,7 +274,45 @@ export function OidcClients() {
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
-                <button className={ghost} onClick={() => { setEditing(c.id); setSecret(null); }}>Edit</button>
+                <button
+                  className={ghost}
+                  onClick={() => {
+                    setEditing(c.id);
+                    setDraft(null);
+                    setSecret(null);
+                  }}
+                >
+                  Edit
+                </button>
+                {c.manifest_url && (
+                  <button
+                    className={ghost}
+                    disabled={reading !== null}
+                    title={`Reads ${c.manifest_url} again and shows what changed`}
+                    onClick={() => {
+                      setReading(c.id);
+                      setError(null);
+                      apiSend<Proposal>(
+                        "POST",
+                        `/api/v1/admin/oidc/clients/${c.id}/manifest`,
+                      )
+                        .then((p) => {
+                          setDraft(p);
+                          setEditing(c.id);
+                          setSecret(null);
+                        })
+                        .catch((e) => setError(errorMessage(e)))
+                        .finally(() => setReading(null));
+                    }}
+                  >
+                    {reading === c.id ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    )}{" "}
+                    Update from app
+                  </button>
+                )}
                 {c.kind === "confidential" && (
                   <RotateSecret id={c.id} onDone={(result) => void act(async () => result)} />
                 )}
@@ -195,7 +331,17 @@ export function OidcClients() {
             <dl className="mt-3 grid gap-2 text-xs text-slate-400 sm:grid-cols-2">
               <div>{c.kind === "public" ? "Public client" : "Confidential client"} · {c.allow_refresh ? "refresh tokens on" : "no refresh tokens"}</div>
               <div>Scopes: {c.allowed_scopes.join(", ")}</div>
-              <div className="sm:col-span-2">Redirects: {c.redirect_uris.join(", ")}</div>
+              <div className="sm:col-span-2">
+                Redirects: {c.redirect_uris.join(", ")}
+              </div>
+              {c.manifest_url && (
+                <div className="sm:col-span-2">
+                  Manifest: {c.manifest_url}
+                  {c.manifest_fetched_at &&
+                    ` · read ${new Date(c.manifest_fetched_at).toLocaleString()}`}
+                  {c.setup_uri && " · setup page known"}
+                </div>
+              )}
               <div className="sm:col-span-2">
                 ESI token loan:{" "}
                 {c.esi_categories.length === 0
@@ -248,23 +394,41 @@ function RotateSecret({ id, onDone }: { id: string; onDone: (result: unknown) =>
 function Editor({
   overview,
   existing,
+  draft,
   onCancel,
   onSave,
 }: {
   overview: Overview;
   existing: Client | null;
+  /** Values read from the app's manifest; they replace the current ones until saved. */
+  draft: Proposal | null;
   onCancel: () => void;
   onSave: (body: unknown, id: string | null) => void;
 }) {
-  const [name, setName] = useState(existing?.name ?? "");
-  const [kind, setKind] = useState(existing?.kind ?? "confidential");
-  const [redirects, setRedirects] = useState(existing?.redirect_uris.join("\n") ?? "");
-  const [scopes, setScopes] = useState<string[]>(existing?.allowed_scopes ?? ["openid"]);
-  const [refresh, setRefresh] = useState(existing?.allow_refresh ?? false);
+  const [name, setName] = useState(draft?.name ?? existing?.name ?? "");
+  const [kind, setKind] = useState(
+    existing?.kind ?? draft?.kind ?? "confidential",
+  );
+  const [redirects, setRedirects] = useState(
+    (draft?.redirect_uris ?? existing?.redirect_uris ?? []).join("\n"),
+  );
+  const [scopes, setScopes] = useState<string[]>(
+    draft?.allowed_scopes ?? existing?.allowed_scopes ?? ["openid"],
+  );
+  const [refresh, setRefresh] = useState(
+    draft?.allow_refresh ?? existing?.allow_refresh ?? false,
+  );
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
-  const [states, setStates] = useState<string[]>(existing?.rules.flatMap((r) => (r.state_id ? [r.state_id] : [])) ?? []);
-  const [groups, setGroups] = useState<string[]>(existing?.rules.flatMap((r) => (r.group_id ? [r.group_id] : [])) ?? []);
-  const [esi, setEsi] = useState<string[]>(existing?.esi_categories ?? []);
+  const [states, setStates] = useState<string[]>(
+    existing?.rules.flatMap((r) => (r.state_id ? [r.state_id] : [])) ?? [],
+  );
+  const [groups, setGroups] = useState<string[]>(
+    existing?.rules.flatMap((r) => (r.group_id ? [r.group_id] : [])) ?? [],
+  );
+  const [esi, setEsi] = useState<string[]>(
+    draft?.esi_categories ?? existing?.esi_categories ?? [],
+  );
+  const changes = existing && draft ? diff(existing, draft, overview) : [];
   const [busy, setBusy] = useState(false);
 
   const toggle = (list: string[], set: (v: string[]) => void, id: string) =>
@@ -285,6 +449,12 @@ function Editor({
             allow_refresh: refresh,
             enabled,
             esi_categories: kind === "confidential" ? esi : [],
+            ...(draft
+              ? {
+                  manifest_url: draft.manifest_url,
+                  setup_uri: draft.setup_uri ?? "",
+                }
+              : {}),
             rules: [
               ...states.map((state_id) => ({ state_id, group_id: null })),
               ...groups.map((group_id) => ({ state_id: null, group_id })),
@@ -294,7 +464,45 @@ function Editor({
         );
       }}
     >
-      <h2 className="text-sm font-semibold text-slate-100">{existing ? `Edit ${existing.name}` : "New client"}</h2>
+      <h2 className="text-sm font-semibold text-slate-100">
+        {existing
+          ? draft
+            ? `Update ${existing.name} from its manifest`
+            : `Edit ${existing.name}`
+          : draft
+            ? `Add ${draft.name}`
+            : "New client"}
+      </h2>
+      {draft && (
+        <div className="space-y-1 rounded-lg border border-line bg-canvas px-3 py-2 text-xs text-slate-400">
+          <p>
+            Filled in from{" "}
+            <span className="font-mono-tabular text-slate-300">
+              {draft.manifest_url}
+            </span>
+            . Check it, choose who may sign in, then save.
+            {draft.setup_uri &&
+              " After saving you get a one-time link that hands the app its client ID and secret."}
+          </p>
+          {existing &&
+            (changes.length === 0 ? (
+              <p className="text-slate-300">
+                Nothing changed since it was added.
+              </p>
+            ) : (
+              <ul className="list-disc pl-4 text-slate-300">
+                {changes.map((c) => (
+                  <li key={c}>{c}</li>
+                ))}
+              </ul>
+            ))}
+          {draft.notes.map((n) => (
+            <p key={n} className="text-amber-300">
+              {n}
+            </p>
+          ))}
+        </div>
+      )}
       <label className="block text-xs text-slate-400">
         Name
         <input className={`${input} mt-1`} value={name} onChange={(e) => setName(e.target.value)} required maxLength={80} />
@@ -381,6 +589,85 @@ function Editor({
         <button type="button" className={ghost} onClick={onCancel}>Cancel</button>
         <button className={primary} disabled={busy}>
           {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Save
+        </button>
+      </div>
+    </form>
+  );
+}
+
+/** What a manifest would change on an existing client, in words. */
+function diff(c: Client, p: Proposal, overview: Overview): string[] {
+  const out: string[] = [];
+  const label = (k: string) =>
+    overview.esi_categories.find((e) => e.key === k)?.label ?? k;
+  const added = (a: string[], b: string[]) => b.filter((x) => !a.includes(x));
+  if (c.name !== p.name) out.push(`Name: ${c.name} → ${p.name}`);
+  for (const r of added(c.redirect_uris, p.redirect_uris))
+    out.push(`New redirect: ${r}`);
+  for (const r of added(p.redirect_uris, c.redirect_uris))
+    out.push(`Redirect removed: ${r}`);
+  for (const s of added(c.allowed_scopes, p.allowed_scopes))
+    out.push(`New scope: ${s}`);
+  for (const s of added(p.allowed_scopes, c.allowed_scopes))
+    out.push(`Scope removed: ${s}`);
+  for (const k of added(c.esi_categories, p.esi_categories))
+    out.push(`Borrows ${label(k)} (pilots are asked again)`);
+  for (const k of added(p.esi_categories, c.esi_categories))
+    out.push(`No longer borrows ${label(k)}`);
+  if (c.allow_refresh !== p.allow_refresh)
+    out.push(p.allow_refresh ? "Refresh tokens on" : "Refresh tokens off");
+  if ((c.setup_uri ?? null) !== (p.setup_uri ?? null))
+    out.push(`Setup page: ${p.setup_uri ?? "none"}`);
+  return out;
+}
+
+/** Reads an app's manifest from its address. */
+function AddFromManifest({
+  onCancel,
+  onRead,
+}: {
+  onCancel: () => void;
+  onRead: (p: Proposal) => void;
+}) {
+  const [url, setUrl] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <form
+      className="space-y-3 rounded-2xl border border-line bg-surface p-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        setBusy(true);
+        setError(null);
+        apiSend<Proposal>("POST", "/api/v1/admin/oidc/manifest", { url })
+          .then((p) => p && onRead(p))
+          .catch((err) => setError(errorMessage(err)))
+          .finally(() => setBusy(false));
+      }}
+    >
+      <h2 className="text-sm font-semibold text-slate-100">Add an app</h2>
+      <label className="block text-xs text-slate-400">
+        The app&apos;s address. Sovrel reads what the app needs from its
+        manifest (
+        <span className="font-mono-tabular">/.well-known/sovrel-app.json</span>)
+        and fills everything in; nothing is created until you save.
+        <input
+          className={`${input} mt-1`}
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://wormies.example.com"
+          required
+          autoFocus
+        />
+      </label>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+      <div className="flex justify-end gap-2">
+        <button type="button" className={ghost} onClick={onCancel}>
+          Cancel
+        </button>
+        <button className={primary} disabled={busy || !url.trim()}>
+          {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />} Read
+          manifest
         </button>
       </div>
     </form>

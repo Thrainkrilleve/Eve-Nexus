@@ -289,6 +289,16 @@ Directors are recognised only for pilots who granted
 `esi-characters.read_corporation_roles.v1`; a director whose roles haven't been re-read for 26
 hours stops counting. Every change on the page is written to the audit log (`org.*`).
 
+**Modules.** The same page has an on/off switch for Structures and timers, Fleets and PAPs,
+Doctrines, SRP and Buyback. Off hides the module's pages and its API answers 404; its data stays
+and comes back when you turn it on. Every module starts on.
+
+**What Sovrel asks pilots for.** Each EVE scope category is **Automatic** unless you pick a
+level by hand. Automatic means *Requested* while a module that's on, or an enabled app that
+borrows it, needs the category, and *Optional* otherwise; the page says what needs it. A level
+you choose by hand (Off, Optional or Requested) stays until you set it back to Automatic. See
+[Scopes follow features](../design/scopes-follow-features.md).
+
 ### Account overview
 
 Every account has an overview (`/account/<account id>`). Links to a character
@@ -746,7 +756,36 @@ or scope changes), and about hourly for every group. Changes are audited as
 Another app (a wiki, a forum, a mapper) can send pilots here instead of running its own EVE
 application. You need `admin.oidc.manage` (superadmins have it). Open **Admin → OIDC Clients**.
 
-1. **New client.** Name it, pick confidential (it has a secret) or public (PKCE only).
+**Adding an app that has a manifest (the easy way).** Click **Add an app** and enter the app's
+address. Sovrel reads `/.well-known/sovrel-app.json` from it and fills in the name, return
+URLs, scopes, refresh tokens and the EVE categories it borrows. Choose who may sign in, then
+save. If the manifest names a setup page, you get a **Finish setup in …** button: it opens the
+app once and hands it its client id and secret, so nothing is copied by hand (the link works
+once, for 15 minutes). **Update from app** on the client reads the manifest again and shows what
+changed before you save. Only public `https` addresses are read.
+
+For app authors, the manifest:
+
+```json
+{
+  "name": "Wormies",
+  "client_type": "confidential",
+  "redirect_uris": ["https://map.example.com/auth/sovrel/callback"],
+  "scopes": ["openid", "profile", "characters", "groups", "offline_access"],
+  "refresh_tokens": true,
+  "esi_categories": ["location"],
+  "setup_uri": "https://map.example.com/auth/sovrel/setup"
+}
+```
+
+The setup page is opened as `setup_uri?issuer=<Sovrel address>&code=svsu_…`. The app's server
+checks that `issuer` is a Sovrel it expects, then calls `POST <issuer>/ext/v1/app-setup` with
+`{"code": "…"}` and stores the `client_id` and `client_secret` it gets back. A code works once.
+Everything else comes from `<issuer>/.well-known/openid-configuration`.
+
+**Adding an app by hand:**
+
+1. **New client by hand.** Name it, pick confidential (it has a secret) or public (PKCE only).
 2. Paste the app's redirect URL, one per line. It must match exactly. `https` only, except
    `http://localhost` and `http://127.0.0.1` for a dev machine. No wildcards.
 3. Tick the scopes the app may ask for. `openid` is always on. Refresh tokens stay off unless

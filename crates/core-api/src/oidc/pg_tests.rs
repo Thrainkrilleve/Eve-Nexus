@@ -246,6 +246,8 @@ async fn code_pkce_refresh_and_denials() {
                 group_id: None,
             }],
             esi_categories: vec![],
+            manifest_url: None,
+            setup_uri: None,
         },
     )
     .await
@@ -267,6 +269,8 @@ async fn code_pkce_refresh_and_denials() {
                 enabled: true,
                 rules: vec![],
                 esi_categories: vec![],
+                manifest_url: None,
+                setup_uri: None,
             },
         )
         .await
@@ -553,6 +557,8 @@ async fn code_pkce_refresh_and_denials() {
             enabled: true,
             rules: vec![],
             esi_categories: vec![],
+            manifest_url: None,
+            setup_uri: None,
         },
     )
     .await
@@ -1136,6 +1142,8 @@ async fn read_api_scopes_and_revocation() {
                     group_id: None,
                 }],
                 esi_categories: vec![],
+                manifest_url: None,
+                setup_uri: None,
             },
         )
         .await

@@ -39,7 +39,7 @@ pub fn router() -> Router<AppState> {
         .route("/admin/oidc/keys/rotate", post(rotate_key))
 }
 
-fn require_write(
+pub(super) fn require_write(
     state: &AppState,
     account: &CurrentAccount,
     headers: &HeaderMap,
@@ -84,6 +84,9 @@ pub(crate) struct ClientOut {
     created_at: DateTime<Utc>,
     esi_categories: Vec<String>,
     rules: Vec<RuleOut>,
+    manifest_url: Option<String>,
+    manifest_fetched_at: Option<DateTime<Utc>>,
+    setup_uri: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -123,6 +126,12 @@ pub(crate) struct ClientBody {
     /// Scope categories the app may borrow ESI tokens for. Confidential clients only.
     #[serde(default)]
     pub esi_categories: Vec<String>,
+    /// Where the app's manifest was read from. Left out: unchanged.
+    #[serde(default)]
+    pub manifest_url: Option<String>,
+    /// The app's setup page, from its manifest. Left out: unchanged; empty: removed.
+    #[serde(default)]
+    pub setup_uri: Option<String>,
 }
 
 fn yes() -> bool {
@@ -134,6 +143,9 @@ pub(crate) struct Created {
     pub client: ClientOut,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub client_secret: Option<String>,
+    /// A one-time link that hands the id and secret to the app's setup page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub setup_url: Option<String>,
 }
 
 async fn overview(
@@ -188,7 +200,7 @@ async fn list_clients(db: &sqlx::PgPool) -> Result<Vec<ClientOut>, AdminError> {
             .fetch_all(db)
             .await
             .map_err(db_error)?;
-    Ok(rows
+    let mut out: Vec<ClientOut> = rows
         .into_iter()
         .map(|c| {
             let rules = rules
@@ -201,7 +213,9 @@ async fn list_clients(db: &sqlx::PgPool) -> Result<Vec<ClientOut>, AdminError> {
                 .collect();
             to_out(c, rules)
         })
-        .collect())
+        .collect();
+    with_manifest(db, &mut out).await?;
+    Ok(out)
 }
 
 fn to_out(c: ClientRow, rules: Vec<RuleOut>) -> ClientOut {
@@ -217,7 +231,87 @@ fn to_out(c: ClientRow, rules: Vec<RuleOut>) -> ClientOut {
         created_at: c.created_at,
         esi_categories: c.esi_categories,
         rules,
+        manifest_url: None,
+        manifest_fetched_at: None,
+        setup_uri: None,
     }
+}
+
+type ManifestRow = (Uuid, Option<String>, Option<DateTime<Utc>>, Option<String>);
+
+/// Fills in where each client's manifest and setup page are.
+async fn with_manifest(db: &sqlx::PgPool, clients: &mut [ClientOut]) -> Result<(), AdminError> {
+    let rows: Vec<ManifestRow> = sqlx::query_as(
+        "SELECT id, manifest_url, manifest_fetched_at, setup_uri FROM oidc_clients
+         WHERE manifest_url IS NOT NULL OR setup_uri IS NOT NULL",
+    )
+    .fetch_all(db)
+    .await
+    .map_err(db_error)?;
+    for c in clients.iter_mut() {
+        if let Some((_, url, at, setup)) = rows.iter().find(|r| r.0 == c.id) {
+            c.manifest_url = url.clone();
+            c.manifest_fetched_at = *at;
+            c.setup_uri = setup.clone();
+        }
+    }
+    Ok(())
+}
+
+/// Stores the manifest address and setup page from the client form. A setup page must be on
+/// the manifest's host.
+async fn store_manifest(
+    tx: &mut admin::Tx<'_>,
+    id: Uuid,
+    kind: &str,
+    body: &ClientBody,
+    created: bool,
+) -> Result<(), AdminError> {
+    if body.manifest_url.is_none() && body.setup_uri.is_none() {
+        return Ok(());
+    }
+    let current: (Option<String>, Option<String>) =
+        sqlx::query_as("SELECT manifest_url, setup_uri FROM oidc_clients WHERE id = $1")
+            .bind(id)
+            .fetch_one(&mut **tx)
+            .await
+            .map_err(db_error)?;
+    let manifest = match &body.manifest_url {
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => Some(crate::oidc::manifest::manifest_url(raw, true)?.to_string()),
+        None => current.0,
+    };
+    let setup = match &body.setup_uri {
+        Some(raw) if raw.trim().is_empty() => None,
+        Some(raw) => Some(raw.trim().to_string()),
+        None => current.1,
+    };
+    if let Some(s) = &setup {
+        if kind != "confidential" {
+            return Err(bad(
+                "Only a confidential app has a secret to hand to a setup page",
+            ));
+        }
+        let Some(m) = &manifest else {
+            return Err(bad("A setup page comes from the app's manifest"));
+        };
+        let m = url::Url::parse(m).map_err(|_| bad("Invalid manifest address"))?;
+        crate::oidc::manifest::check_setup_uri(s, &m)
+            .map_err(|e| bad(format!("Setup page: {e}")))?;
+    }
+    sqlx::query(
+        "UPDATE oidc_clients SET manifest_url = $2, setup_uri = $3,
+             manifest_fetched_at = CASE WHEN $4 AND $2 IS NOT NULL THEN NOW() ELSE manifest_fetched_at END
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(&manifest)
+    .bind(&setup)
+    .bind(created)
+    .execute(&mut **tx)
+    .await
+    .map_err(db_error)?;
+    Ok(())
 }
 
 async fn create(
@@ -228,7 +322,22 @@ async fn create(
     Json(body): Json<ClientBody>,
 ) -> Result<Json<Created>, AdminError> {
     require_write(&state, &account, &headers)?;
-    let created = create_client(&state.db, account.account_id, ip, &body).await?;
+    let mut created = create_client(&state.db, account.account_id, ip, &body).await?;
+    if let (Some(secret), Some(setup)) = (&created.client_secret, &created.client.setup_uri) {
+        let mut tx = state.db.begin().await.map_err(db_error)?;
+        let link = crate::oidc::manifest::setup_link(
+            &state,
+            &mut tx,
+            created.client.id,
+            account.account_id,
+            ip,
+            secret,
+            setup,
+        )
+        .await?;
+        tx.commit().await.map_err(db_error)?;
+        created.setup_url = Some(link);
+    }
     Ok(Json(created))
 }
 
@@ -280,6 +389,7 @@ pub(crate) async fn create_client(
     .await
     .map_err(db_error)?;
     write_rules(&mut tx, id, &rules).await?;
+    store_manifest(&mut tx, id, kind, body, true).await?;
     audit(
         &mut tx,
         actor,
@@ -304,6 +414,7 @@ pub(crate) async fn create_client(
     Ok(Created {
         client,
         client_secret: secret,
+        setup_url: None,
     })
 }
 
@@ -365,6 +476,7 @@ pub(crate) async fn update_client(
         .await
         .map_err(db_error)?;
     write_rules(&mut tx, id, &rules).await?;
+    store_manifest(&mut tx, id, &kind, body, false).await?;
     audit(
         &mut tx,
         actor,
@@ -430,6 +542,9 @@ async fn remove(
 #[derive(Serialize)]
 struct SecretOut {
     client_secret: String,
+    /// A one-time link that hands the new secret to the app's setup page.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    setup_url: Option<String>,
 }
 
 #[derive(Deserialize, Default)]
@@ -466,12 +581,14 @@ async fn rotate_secret(
             )
         })?;
     let mut tx = state.db.begin().await.map_err(db_error)?;
-    let kind: Option<String> = sqlx::query_scalar("SELECT kind FROM oidc_clients WHERE id = $1")
-        .bind(id)
-        .fetch_optional(&mut *tx)
-        .await
-        .map_err(db_error)?;
-    match kind.as_deref() {
+    let found: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT kind, setup_uri FROM oidc_clients WHERE id = $1")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(db_error)?;
+    let setup_uri = found.as_ref().and_then(|f| f.1.clone());
+    match found.as_ref().map(|f| f.0.as_str()) {
         Some("confidential") => {}
         Some("public") => return Err(bad("Public clients have no secret")),
         _ => return Err(admin::not_found("Client")),
@@ -510,9 +627,25 @@ async fn rotate_secret(
         json!({ "refresh_revoked": !keep_refresh }),
     )
     .await?;
+    let setup_url = match &setup_uri {
+        Some(setup) => Some(
+            crate::oidc::manifest::setup_link(
+                &state,
+                &mut tx,
+                id,
+                account.account_id,
+                ip,
+                &secret,
+                setup,
+            )
+            .await?,
+        ),
+        None => None,
+    };
     tx.commit().await.map_err(db_error)?;
     Ok(Json(SecretOut {
         client_secret: secret,
+        setup_url,
     }))
 }
 
@@ -570,13 +703,16 @@ async fn load_one(db: &sqlx::PgPool, id: Uuid) -> Result<ClientOut, AdminError> 
             .fetch_all(db)
             .await
             .map_err(db_error)?;
-    Ok(to_out(
+    let mut out = [to_out(
         row,
         rules
             .into_iter()
             .map(|(state_id, group_id)| RuleOut { state_id, group_id })
             .collect(),
-    ))
+    )];
+    with_manifest(db, &mut out).await?;
+    let [one] = out;
+    Ok(one)
 }
 
 fn clean_name(name: &str) -> Result<String, AdminError> {

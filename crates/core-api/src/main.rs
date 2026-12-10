@@ -27,6 +27,7 @@ mod leadership;
 mod local_admin;
 mod local_admin_cli;
 mod mfa;
+mod modules;
 mod oidc;
 mod org;
 mod pilot;
@@ -315,6 +316,7 @@ async fn async_main(
         .merge(groups::router())
         .merge(smart_groups::router())
         .merge(scopes::router())
+        .merge(modules::router())
         .merge(org::router())
         .merge(home::router())
         .merge(pilot::router())
@@ -357,6 +359,11 @@ async fn async_main(
         .nest("/sso", sso::router().layer(sign_in_limit.clone()))
         .nest("/discord", discord::oauth_router().layer(sign_in_limit))
         .fallback(serve_spa);
+    // Modules turned off on Admin → Organisation answer 404.
+    let app = app.layer(axum::middleware::from_fn_with_state(
+        state.clone(),
+        modules::gate,
+    ));
     // The maintenance gate sits inside the security headers, so a 503 still carries them.
     let app = app.layer(axum::middleware::from_fn_with_state(
         state.clone(),

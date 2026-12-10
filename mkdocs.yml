@@ -178,6 +178,7 @@ nav:
       - Holding corporations: design/holding-corps.md
       - Alliance Auth import: design/aa-import.md
       - Smart groups: design/smart-groups.md
+      - Scopes follow features: design/scopes-follow-features.md
       - Recruitment and applications: design/recruitment.md
       - Fleets and PAPs: design/fleets.md
       - Doctrines and fittings: design/doctrines.md

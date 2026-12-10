@@ -5,6 +5,19 @@
 
 ## Unreleased
 
+### New
+
+- **Scopes follow features.** EVE scope categories are now **Automatic** by default: a module
+  that's on or an app that borrows a category makes it Requested, and it drops back to Optional
+  when nothing needs it. Levels set by hand stay as set. Admin → Organisation shows what needs
+  each category.
+- **Module switches.** Structures and timers, Fleets and PAPs, Doctrines, SRP and Buyback can be
+  turned off on Admin → Organisation. Off hides the pages and refuses the API; the data stays.
+- **Add an app from its address.** Admin → OIDC Clients reads an app's
+  `/.well-known/sovrel-app.json` manifest and fills in the client. A one-time setup link hands
+  the app its client id and secret (`POST /ext/v1/app-setup`). **Update from app** shows what
+  the manifest changed before you save.
+
 ### Changed
 
 - **Guests see only their own pages and recruitment.** A pilot in the default State (Guest),

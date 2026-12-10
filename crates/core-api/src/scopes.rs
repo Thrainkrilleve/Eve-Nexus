@@ -241,13 +241,70 @@ pub fn parse_scope_choice(value: Option<&serde_json::Value>) -> ScopeChoice {
     }
 }
 
-pub async fn scope_choice(db: &PgPool) -> Result<ScopeChoice, sqlx::Error> {
+/// The levels an admin set by hand (`docs/design/scopes-follow-features.md`). A category missing
+/// from the map is automatic.
+pub async fn saved_choice<'e, E: sqlx::PgExecutor<'e>>(db: E) -> Result<ScopeChoice, sqlx::Error> {
     let stored: Option<serde_json::Value> =
         sqlx::query_scalar("SELECT value FROM system_config WHERE key = $1")
             .bind(CONFIG_KEY)
             .fetch_optional(db)
             .await?;
     Ok(parse_scope_choice(stored.as_ref()))
+}
+
+/// What needs each category now: modules that are on, and enabled apps that borrow it. Each
+/// reason is a name to show ("Fleets and PAPs module", "Wormies app").
+pub async fn needs(db: &PgPool) -> Result<BTreeMap<&'static str, Vec<String>>, sqlx::Error> {
+    let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+    let on = crate::modules::states(db).await?;
+    for m in crate::modules::MODULES {
+        if on.get(m.key) == Some(&true) {
+            for c in m.categories {
+                if let Some(cat) = category(c) {
+                    out.entry(cat.key)
+                        .or_default()
+                        .push(format!("{} module", m.label));
+                }
+            }
+        }
+    }
+    let apps: Vec<(String, Vec<String>)> = sqlx::query_as(
+        "SELECT name, esi_categories FROM oidc_clients
+         WHERE enabled AND cardinality(esi_categories) > 0 ORDER BY name",
+    )
+    .fetch_all(db)
+    .await?;
+    for (name, cats) in apps {
+        for c in cats {
+            if let Some(cat) = category(&c) {
+                out.entry(cat.key).or_default().push(format!("{name} app"));
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// The effective levels: hand-set ones as set, every other category Requested while something
+/// needs it and Optional otherwise.
+pub fn effective(saved: ScopeChoice, needed: &BTreeMap<&'static str, Vec<String>>) -> ScopeChoice {
+    let mut levels = match saved {
+        ScopeChoice::Saved(levels) => levels,
+        ScopeChoice::Unset => BTreeMap::new(),
+    };
+    for key in needed.keys() {
+        levels.entry((*key).to_string()).or_insert(Level::Requested);
+    }
+    if levels.is_empty() {
+        ScopeChoice::Unset
+    } else {
+        ScopeChoice::Saved(levels)
+    }
+}
+
+/// The effective level of every category: what sign-in, grants and reminders use.
+pub async fn scope_choice(db: &PgPool) -> Result<ScopeChoice, sqlx::Error> {
+    let saved = saved_choice(db).await?;
+    Ok(effective(saved, &needs(db).await?))
 }
 
 /// The level of one category. Required categories are always requested.
@@ -555,6 +612,10 @@ struct AdminScopes {
     /// Requested categories, including the required ones.
     enabled: Vec<&'static str>,
     levels: BTreeMap<&'static str, Level>,
+    /// Levels set by hand. Every other category is automatic.
+    manual: BTreeMap<&'static str, Level>,
+    /// What makes each automatic category Requested.
+    needed_by: BTreeMap<&'static str, Vec<String>>,
     /// Every scope Sovrel may ask for (each category that isn't off), plus the corporation
     /// wallet one; the EVE application must allow all of them.
     requested_scopes: Vec<String>,
@@ -567,7 +628,17 @@ async fn admin_get(
     account
         .require(crate::org::PERMISSION)
         .map_err(|(s, m)| (s, m.to_string()))?;
-    let choice = scope_choice(&state.db).await.map_err(db_error)?;
+    let saved = saved_choice(&state.db).await.map_err(db_error)?;
+    let manual: BTreeMap<&'static str, Level> = match &saved {
+        ScopeChoice::Saved(l) => CATEGORIES
+            .iter()
+            .filter(|c| !c.required)
+            .filter_map(|c| l.get(c.key).map(|v| (c.key, *v)))
+            .collect(),
+        ScopeChoice::Unset => BTreeMap::new(),
+    };
+    let needed_by = needs(&state.db).await.map_err(db_error)?;
+    let choice = effective(saved, &needed_by);
     let levels: BTreeMap<&'static str, Level> = CATEGORIES
         .iter()
         .map(|c| (c.key, level_of(&choice, c.key)))
@@ -586,6 +657,8 @@ async fn admin_get(
             .map(|c| c.key)
             .collect(),
         levels,
+        manual,
+        needed_by,
         requested_scopes: all,
     }))
 }
@@ -596,16 +669,30 @@ struct ScopesInput {
     /// Requested categories; every other one becomes optional.
     #[serde(default)]
     enabled: Option<Vec<String>>,
-    /// Each category's level. Categories left out are optional.
+    /// Each category's setting. Categories left out, or set to `automatic`, follow what
+    /// needs them.
     #[serde(default)]
-    levels: Option<BTreeMap<String, Level>>,
+    levels: Option<BTreeMap<String, Setting>>,
 }
 
-/// Known, non-required keys with their level, in catalogue order. Optional ones are left out.
+/// A category's setting on Admin → Organisation: automatic, or a level set by hand.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+enum Setting {
+    Automatic,
+    Off,
+    Optional,
+    Requested,
+}
+
+/// Known, non-required keys set by hand, in catalogue order. Automatic ones are left out.
 fn clean_levels(input: &ScopesInput) -> Result<BTreeMap<&'static str, Level>, AdminError> {
-    let levels: BTreeMap<String, Level> = match (&input.levels, &input.enabled) {
+    let levels: BTreeMap<String, Setting> = match (&input.levels, &input.enabled) {
         (Some(levels), None) => levels.clone(),
-        (None, Some(keys)) => keys.iter().map(|k| (k.clone(), Level::Requested)).collect(),
+        (None, Some(keys)) => keys
+            .iter()
+            .map(|k| (k.clone(), Setting::Requested))
+            .collect(),
         _ => return Err(bad("Send either levels or enabled")),
     };
     if let Some(unknown) = levels.keys().find(|k| category(k).is_none()) {
@@ -615,8 +702,10 @@ fn clean_levels(input: &ScopesInput) -> Result<BTreeMap<&'static str, Level>, Ad
         .iter()
         .filter(|c| !c.required)
         .filter_map(|c| match levels.get(c.key) {
-            Some(Level::Optional) | None => None,
-            Some(level) => Some((c.key, *level)),
+            Some(Setting::Automatic) | None => None,
+            Some(Setting::Off) => Some((c.key, Level::Off)),
+            Some(Setting::Optional) => Some((c.key, Level::Optional)),
+            Some(Setting::Requested) => Some((c.key, Level::Requested)),
         })
         .collect())
 }
@@ -640,14 +729,9 @@ async fn admin_put(
     )
     .await?;
     let chosen = clean_levels(&input)?;
-    let before: BTreeMap<&'static str, Level> = {
-        let choice = scope_choice(&state.db).await.map_err(db_error)?;
-        CATEGORIES
-            .iter()
-            .filter(|c| !c.required)
-            .map(|c| (c.key, level_of(&choice, c.key)))
-            .filter(|(_, l)| *l != Level::Optional)
-            .collect()
+    let before: BTreeMap<String, Level> = match saved_choice(&state.db).await.map_err(db_error)? {
+        ScopeChoice::Saved(l) => l,
+        ScopeChoice::Unset => BTreeMap::new(),
     };
     let mut tx = state.db.begin().await.map_err(db_error)?;
     sqlx::query(
@@ -1261,17 +1345,19 @@ mod tests {
             enabled: None,
             levels: Some(
                 [
-                    ("wallet".to_string(), Level::Off),
-                    ("mail".to_string(), Level::Optional),
-                    ("core".to_string(), Level::Off),
+                    ("wallet".to_string(), Setting::Off),
+                    ("mail".to_string(), Setting::Optional),
+                    ("skills".to_string(), Setting::Automatic),
+                    ("core".to_string(), Setting::Off),
                 ]
                 .into(),
             ),
         })
         .unwrap();
+        // Optional set by hand is kept; automatic is left out.
         assert_eq!(
             from_map.into_iter().collect::<Vec<_>>(),
-            vec![("wallet", Level::Off)]
+            vec![("mail", Level::Optional), ("wallet", Level::Off)]
         );
         assert!(
             clean_levels(&ScopesInput {
@@ -1286,6 +1372,32 @@ mod tests {
                 levels: None
             })
             .is_err()
+        );
+    }
+
+    #[test]
+    fn automatic_categories_follow_what_needs_them() {
+        let needed: BTreeMap<&'static str, Vec<String>> = [
+            ("fleets", vec!["Fleets and PAPs module".to_string()]),
+            ("location", vec!["Wormies app".to_string()]),
+        ]
+        .into();
+        let saved = ScopeChoice::Saved(
+            [
+                ("location".to_string(), Level::Off),
+                ("mail".to_string(), Level::Requested),
+            ]
+            .into(),
+        );
+        let eff = effective(saved, &needed);
+        assert_eq!(level_of(&eff, "fleets"), Level::Requested);
+        // Set by hand wins over what needs it.
+        assert_eq!(level_of(&eff, "location"), Level::Off);
+        assert_eq!(level_of(&eff, "mail"), Level::Requested);
+        assert_eq!(level_of(&eff, "wallet"), Level::Optional);
+        assert_eq!(
+            effective(ScopeChoice::Unset, &BTreeMap::new()),
+            ScopeChoice::Unset
         );
     }
 }
