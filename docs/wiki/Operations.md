@@ -583,8 +583,10 @@ but the chosen ping can mention anyone.
   ([design](../design/fit-simulator.md)). Pick *All skills V* or one of your characters to see
   the fit with their skills; anything they couldn't fit (CPU, powergrid, slots) shows in amber.
   Under *Modules, ammo and drones* you can turn each module off, on, running or overheated,
-  pick the ammo in each weapon and choose how many drones are out, as in EVE's own simulation;
-  the stats follow, and *Reset* goes back. Fits read from the game load the ammo in their cargo.
+  pick the ammo or script in each module and choose how many drones or fighter squadrons are
+  out, as in EVE's own simulation; the stats follow, and *Reset* goes back. Tank also shows
+  shield boost, armour and hull repair and passive shield recharge in HP/s. Fits read from the
+  game load the ammo in their cargo.
   No implants, boosts or fleet bonuses. The server fetches the engine's
   data from the npm registry with the SDE; until the first fetch finishes the section says so.
 - Creating, changing and deleting doctrines and fits are audit-logged.

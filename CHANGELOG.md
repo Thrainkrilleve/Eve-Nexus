@@ -11,9 +11,10 @@
   resistances, capacitor, speed and align time, targeting and lock times, and CPU, powergrid
   and calibration use. Pick *All skills V* or one of your characters to see the fit with their
   real skills, plus anything they couldn't fit. Turn each module off, on, running or
-  overheated (Bastion and siege modules too), pick the ammo in each weapon, and choose how many
-  drones are out; the stats follow. Fits read from the game load the ammo in their cargo and
-  keep their drones in the drone bay. Uses EVEShip.fit's dogma engine (MIT); the
+  overheated (Bastion and siege modules too), pick the ammo or script in each module, and
+  choose how many drones or fighter squadrons are out; the stats follow. Shield boost, armour
+  and hull repair and passive shield recharge show in HP/s and EHP/s. Fits read from the game
+  load the ammo in their cargo and keep their drones and fighters in their bays. Uses EVEShip.fit's dogma engine (MIT); the
   server fetches its data file (`@eveshipfit/sde` from the npm registry) with the SDE, so
   allow outbound HTTPS to `registry.npmjs.org`. Migration 0042. See
   [Operations → Doctrines and fittings](docs/wiki/Operations.md#doctrines-and-fittings).

@@ -71,13 +71,15 @@ No pilot data leaves the server: the download is a plain GET of a public package
   - Modules run where they can (weapons, propulsion, hardeners, Bastion and other siege
     modules); of a group with a limit, like two propulsion modules, the first one runs.
   - Drones launch, the most damaging first, up to what the ship's bandwidth and *Drones V*
+    allow. Fighters launch a full squadron per tube, as far as the tubes for their class
     allow.
   No fleet boosts, no implants, no boosters, an even damage profile (25% of each type),
   high-security space.
 - **Changing it:** the fit page lists every module and drone stack. Each module can be set
   offline, online, active or overheated (as far as it can go), each weapon or other
   charge-taking module can load any charge it takes, and each drone stack can have any number
-  of its drones in space. Every change is sent back and the stats are worked out again for all
+  of its drones in space, each fighter stack any number of squadrons (full ones first, then
+  what is left). Every change is sent back and the stats are worked out again for all
   profiles. Changes are not saved: they last until the page is left or *Reset* is pressed.
 - **Skill profiles:**
   - *All skills V*: every published skill at level 5.
@@ -91,11 +93,11 @@ No pilot data leaves the server: the download is a plain GET of a public package
 
 | Group | Stats |
 | --- | --- |
-| Damage | DPS (turrets, launchers, smartbombs and drones), volley; drones in space of how many can be controlled; drone bandwidth used |
-| Tank | EHP total; per layer (shield, armour, hull) its HP, EHP and resistances (EM, thermal, kinetic, explosive) |
+| Damage | DPS (turrets, launchers, smartbombs, drones and fighters), volley; drones in space of how many can be controlled; drone bandwidth used; squadrons in space of the ship's tubes; fighter bay used by the fighters left in it (EVE doesn't count squadrons in space against the bay) |
+| Tank | EHP total; per layer (shield, armour, hull) its HP, EHP and resistances (EM, thermal, kinetic, explosive); shield boost, armour repair, hull repair and passive shield recharge (at its peak) in HP/s and EHP/s |
 | Capacitor | Capacity; stable at N% or lasts m:ss with the modules as set |
 | Navigation | Top speed, align time, signature radius |
-| Targeting | Lock range, scan resolution, max locked targets, lock time against a frigate (35 m), cruiser (125 m) and battleship (400 m) signature |
+| Targeting | Lock range, scan resolution, max locked targets (what the skills allow, and the ship's limit EVE's fitting window shows when that is more), lock time against a frigate (35 m), cruiser (125 m) and battleship (400 m) signature |
 | Fitting | CPU, powergrid and calibration used of available |
 
 Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` seconds.
@@ -128,7 +130,10 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
   that breaks slot, powergrid and one-per-ship rules, and a Kronos as a fit read from the game
   comes in (guns without ammo, drones listed with the cargo): ammo loaded from the cargo, drones
   launched, layer HP as EVE shows it (9,125 / 10,625 / 11,125 at all V), and settings that
-  turn Bastion off, unload the guns, recall the drones and are held to what each item can do. They need `sde.dat`, so they run when
+  turn Bastion off, unload the guns, recall the drones and are held to what each item can do.
+  A Kronos and a Thanatos as stored from live doctrines are checked against EVE's fitting
+  window: the Thanatos launches two squadrons of each fighter into its four tubes, and its
+  fighter bay reads 76,000 m³ as in EVE. They need `sde.dat`, so they run when
   `SOVREL_ESF_SDE` points at a copy; `scripts/fetch_esf_sde.py` fetches one, and CI runs it.
 - Without the data file: lock time, picking the npm version, the integrity check, and taking
   the file out of the tarball.
@@ -138,6 +143,5 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
 
 - Implants and boosters from the character's active clone.
 - Damage profiles, fleet boosts, a target to apply damage to, and reload time.
-- Fighters: they launch as EVE would, but the page can't change them yet.
 - Saving a set of module states, ammo and drones with the fit.
 - Stats in the "Who can fly it" list for leaders, and comparing fits side by side.

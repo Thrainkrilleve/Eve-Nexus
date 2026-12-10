@@ -98,6 +98,11 @@ interface Layer {
   /** EM, thermal, kinetic, explosive; 0 to 1. */
   resists: [number, number, number, number];
 }
+/** Hit points a second. */
+interface Rate {
+  hp: number;
+  ehp: number;
+}
 interface Use {
   used: number;
   total: number;
@@ -105,11 +110,18 @@ interface Use {
 interface ShipStats {
   dps: number;
   drone_dps: number;
+  fighter_dps: number;
   volley: number;
   ehp: number;
   shield: Layer;
   armor: Layer;
   hull: Layer;
+  repairs: {
+    shield_boost: Rate;
+    armor: Rate;
+    hull: Rate;
+    passive_shield: Rate;
+  };
   capacitor: number;
   capacitor_recharge: number;
   capacitor_stable: number | null;
@@ -120,26 +132,39 @@ interface ShipStats {
   lock_range: number;
   scan_resolution: number;
   max_targets: number;
+  ship_max_targets: number;
   lock_times: [number, number, number];
   cpu: Use;
   powergrid: Use;
   calibration: Use;
   drones: Use;
   drone_bandwidth: Use;
+  fighter_tubes: Use;
+  fighter_bay: Use;
   problems: string[];
 }
 type ModuleState = "offline" | "online" | "active" | "overload";
 interface SimItem {
   name: string;
   type_id: number;
-  slot: "high" | "mid" | "low" | "rig" | "subsystem" | "service" | "drone";
+  slot:
+    | "high"
+    | "mid"
+    | "low"
+    | "rig"
+    | "subsystem"
+    | "service"
+    | "drone"
+    | "fighter";
   quantity: number;
   state: ModuleState;
   max_state: ModuleState;
   charge: number | null;
   charges: { type_id: number; name: string }[];
-  /** Drones only: how many are in space. */
+  /** Drones: how many are in space. Fighters: how many squadrons are. */
   launched: number | null;
+  /** Fighters only: how many make a full squadron. */
+  squadron: number | null;
 }
 /** What the stats endpoint takes per item, index-parallel to `items`. */
 interface SimSetting {
@@ -1082,6 +1107,53 @@ function LayerRow({ name, layer }: { name: string; layer: Layer }) {
   );
 }
 
+/** Column labels for the repair rows below it. */
+function RepairHeader() {
+  return (
+    <div className="flex items-center justify-between gap-2 pt-1 text-[11px] text-slate-500">
+      <span>Repairs, per second</span>
+      <span className="flex gap-2">
+        <span className="w-14 text-right" title="Hit points a second">
+          HP/s
+        </span>
+        <span
+          className="w-14 text-right"
+          title="Effective hit points a second, against even damage"
+        >
+          EHP/s
+        </span>
+      </span>
+    </div>
+  );
+}
+
+function RepairRow({
+  name,
+  rate,
+  title,
+}: {
+  name: string;
+  rate: Rate;
+  title?: string;
+}) {
+  const none = rate.hp <= 0;
+  return (
+    <div className="flex items-center justify-between gap-2" title={title}>
+      <dt className="text-slate-400">{name}</dt>
+      <dd className="flex gap-2 tabular-nums">
+        <span
+          className={`w-14 text-right ${none ? "text-slate-600" : "text-slate-200"}`}
+        >
+          {none ? "–" : one(rate.hp)}
+        </span>
+        <span className="w-14 text-right text-slate-400">
+          {none ? "–" : one(rate.ehp)}
+        </span>
+      </dd>
+    </div>
+  );
+}
+
 const STATES: { state: ModuleState; label: string; title: string }[] = [
   { state: "offline", label: "Off", title: "Offline" },
   { state: "online", label: "On", title: "Online, not running" },
@@ -1102,6 +1174,7 @@ const SLOT_TITLES: [SimItem["slot"], string][] = [
   ["subsystem", "Subsystems"],
   ["service", "Service slots"],
   ["drone", "Drones"],
+  ["fighter", "Fighters"],
 ];
 
 const settingsOf = (items: SimItem[]): SimSetting[] =>
@@ -1111,7 +1184,13 @@ const settingsOf = (items: SimItem[]): SimSetting[] =>
     launched: i.launched,
   }));
 
-/** One module or drone stack, with what can be changed about it. */
+/** Drones a stack can put in space, or squadrons a fighter stack can. */
+const launchable = (item: SimItem) =>
+  item.squadron !== null
+    ? Math.ceil(item.quantity / item.squadron)
+    : item.quantity;
+
+/** One module, drone stack or fighter stack, with what can be changed about it. */
 function SimRow({
   item,
   setting,
@@ -1160,22 +1239,24 @@ function SimRow({
         )}
         {item.launched !== null ? (
           <label className="flex items-center gap-1 text-slate-400">
-            in space
+            {item.squadron !== null ? "squadrons in space" : "in space"}
             <select
               className={`${input} py-0.5 text-xs`}
               value={setting.launched ?? 0}
               onChange={(e) =>
                 onChange({ ...setting, launched: Number(e.target.value) })
               }
-              aria-label={`${item.name} in space`}
+              aria-label={`${item.name} ${item.squadron !== null ? "squadrons" : ""} in space`}
             >
-              {Array.from({ length: item.quantity + 1 }, (_, n) => (
+              {Array.from({ length: launchable(item) + 1 }, (_, n) => (
                 <option key={n} value={n}>
                   {n}
                 </option>
               ))}
             </select>
-            of {item.quantity}
+            {item.squadron !== null
+              ? `of ${launchable(item)} (${item.quantity} fighters, ${item.squadron} a squadron)`
+              : `of ${item.quantity}`}
           </label>
         ) : (
           states.length > 1 &&
@@ -1400,6 +1481,12 @@ function FitStats({ id }: { id: string }) {
                   {s.drone_dps > 0 && (
                     <Stat label="of which drones" value={one(s.drone_dps)} />
                   )}
+                  {s.fighter_dps > 0 && (
+                    <Stat
+                      label="of which fighters"
+                      value={one(s.fighter_dps)}
+                    />
+                  )}
                   <Stat label="Volley" value={whole(s.volley)} />
                   {s.drone_bandwidth.total > 0 && (
                     <>
@@ -1415,6 +1502,20 @@ function FitStats({ id }: { id: string }) {
                       />
                     </>
                   )}
+                  {s.fighter_tubes.total > 0 && (
+                    <>
+                      <UseStat
+                        label="Squadrons in space"
+                        use={s.fighter_tubes}
+                        fmt={whole}
+                      />
+                      <UseStat
+                        label="Fighter bay, m³"
+                        use={s.fighter_bay}
+                        fmt={whole}
+                      />
+                    </>
+                  )}
                 </StatGroup>
                 <StatGroup title="Tank">
                   <Stat label="EHP" value={whole(s.ehp)} />
@@ -1422,6 +1523,18 @@ function FitStats({ id }: { id: string }) {
                   <LayerRow name="Shield" layer={s.shield} />
                   <LayerRow name="Armour" layer={s.armor} />
                   <LayerRow name="Hull" layer={s.hull} />
+                  <RepairHeader />
+                  <RepairRow
+                    name="Shield boost"
+                    rate={s.repairs.shield_boost}
+                  />
+                  <RepairRow name="Armour repair" rate={s.repairs.armor} />
+                  <RepairRow name="Hull repair" rate={s.repairs.hull} />
+                  <RepairRow
+                    name="Passive shield"
+                    rate={s.repairs.passive_shield}
+                    title="The shield's own recharge at its fastest, around a quarter full"
+                  />
                 </StatGroup>
                 <StatGroup title="Capacitor">
                   <Stat label="Capacity" value={`${whole(s.capacitor)} GJ`} />
@@ -1458,7 +1571,19 @@ function FitStats({ id }: { id: string }) {
                     label="Scan resolution"
                     value={`${whole(s.scan_resolution)} mm`}
                   />
-                  <Stat label="Max targets" value={whole(s.max_targets)} />
+                  <Stat
+                    label="Max targets"
+                    value={
+                      s.max_targets < s.ship_max_targets ? (
+                        <span title="What these skills can lock; EVE's fitting window shows the ship's limit">
+                          {whole(s.max_targets)} (ship{" "}
+                          {whole(s.ship_max_targets)})
+                        </span>
+                      ) : (
+                        whole(s.ship_max_targets)
+                      )
+                    }
+                  />
                   {view.lock_targets.map((sig, i) => (
                     <Stat
                       key={sig}

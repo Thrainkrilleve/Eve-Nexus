@@ -198,6 +198,16 @@ impl Engine {
             .iter()
             .filter(|i| i.slot == Slot::DroneBay)
             .collect();
+        // post_load launches fighters a full squadron per tube, stack by stack, into tubes it
+        // adds at the end.
+        let mut squadrons_out: HashMap<i32, u32> = HashMap::new();
+        for i in set_up
+            .items
+            .iter()
+            .filter(|i| matches!(i.slot, Slot::FighterTube(_)) && i.state >= State::Active)
+        {
+            *squadrons_out.entry(i.type_id).or_default() += 1;
+        }
         let (mut rack_n, mut drone_n) = (0, 0);
         let mut base = Vec::new();
         let mut items = Vec::new();
@@ -215,8 +225,21 @@ impl Engine {
                 charge: item.charge.as_ref().map(|c| c.type_id),
                 charges: vec![],
                 launched: None,
+                squadron: None,
             };
-            if item.slot == Slot::DroneBay {
+            if item.slot == Slot::FighterBay {
+                let size = self.squadron_size(item.type_id);
+                let left = squadrons_out.entry(item.type_id).or_default();
+                let launched = (*left).min(item.quantity.div_ceil(size));
+                *left -= launched;
+                sim.squadron = Some(size);
+                sim.launched = Some(launched);
+                sim.state = if launched > 0 {
+                    State::Active
+                } else {
+                    State::Offline
+                };
+            } else if item.slot == Slot::DroneBay {
                 let launched = match drones_after.get(drone_n) {
                     Some(d) if d.quantity == item.quantity => {
                         drone_n += 1;
@@ -250,7 +273,7 @@ impl Engine {
         let mut template = set_up;
         let rest = std::mem::take(&mut template.items)
             .into_iter()
-            .filter(|i| slot_label(i.slot).is_none())
+            .filter(|i| slot_label(i.slot).is_none() && !matches!(i.slot, Slot::FighterTube(_)))
             .collect();
         Ok(Sim {
             template,
@@ -269,6 +292,11 @@ impl Engine {
             .iter()
             .find(|a| a.attribute_id() == id)
             .map(|a| f64::from(a.value()))
+    }
+
+    /// Fighters in a full squadron of this type.
+    fn squadron_size(&self, type_id: i32) -> u32 {
+        (self.own(type_id, "fighterSquadronMaxSize").unwrap_or(1.0) as u32).max(1)
     }
 
     fn damage(&self, type_id: i32) -> f64 {
@@ -408,6 +436,25 @@ impl Engine {
             .attribute_name_to_id("maxActiveDrones")
             .and_then(|id| calc.character.attributes.get(&id))
             .map_or(0.0, |a| a.value);
+        // EVE counts only the fighters still in the bay against it, not the squadrons out in
+        // space; the engine counts them all, so the bay is worked out here.
+        let in_bay: f64 = fit
+            .items
+            .iter()
+            .filter(|i| i.slot == Slot::FighterBay)
+            .map(|i| {
+                let volume = self.sde.get_type(i.type_id).and_then(|t| t.volume());
+                volume.map_or(0.0, f64::from) * f64::from(i.quantity)
+            })
+            .sum();
+        let fighter_bay = Use {
+            used: in_bay,
+            total: a("fighterCapacity"),
+        };
+        let rate = |hp: &str, ehp: &str| Rate {
+            hp: a(hp),
+            ehp: a(ehp),
+        };
         let resists = |names: [&str; 4]| names.map(|n| 1.0 - self.attr(calc, n).unwrap_or(1.0));
         let layer = |hp: &str, ehp: &str, names: [&str; 4]| Layer {
             hp: a(hp),
@@ -419,9 +466,33 @@ impl Engine {
         let max_targets = self
             .attr(calc, "maxTargets")
             .unwrap_or_else(|| a("maxLockedTargets"));
+        let mut problems: Vec<String> = calc
+            .violations
+            .iter()
+            .flatten()
+            .filter(|v| {
+                !matches!(
+                    v.rule,
+                    Rule::Resource {
+                        resource: Resource::FighterBay,
+                        ..
+                    }
+                )
+            })
+            .filter_map(|v| self.problem(fit, v.target, &v.rule))
+            .collect();
+        if fighter_bay.used > fighter_bay.total * (1.0 + 1e-9) {
+            problems.push(format!(
+                "{} over the limit: {} of {} used",
+                resource_name(Resource::FighterBay),
+                round(fighter_bay.used),
+                round(fighter_bay.total)
+            ));
+        }
         Stats {
             dps: a("damagePerSecondWithoutReload"),
             drone_dps: a("droneDamagePerSecond"),
+            fighter_dps: a("fighterDamagePerSecond"),
             volley: a("damageAlpha"),
             ehp: a("ehp"),
             shield: layer(
@@ -454,6 +525,15 @@ impl Engine {
                     "explosiveDamageResonance",
                 ],
             ),
+            repairs: Repairs {
+                shield_boost: rate("shieldBoostRate", "shieldEffectiveBoostRate"),
+                armor: rate("armorRepairRate", "armorEffectiveRepairRate"),
+                hull: rate("hullRepairRate", "hullEffectiveRepairRate"),
+                passive_shield: rate(
+                    "passiveShieldRechargeRate",
+                    "passiveShieldEffectiveRechargeRate",
+                ),
+            },
             capacitor: a("capacitorCapacity"),
             capacitor_recharge: a("rechargeRate") / 1000.0,
             // The engine gives a negative "depletes in" when the capacitor is stable.
@@ -465,6 +545,7 @@ impl Engine {
             lock_range: a("maxTargetRange"),
             scan_resolution,
             max_targets,
+            ship_max_targets: a("maxLockedTargets"),
             lock_times: LOCK_TARGETS.map(|sig| lock_time(scan_resolution, sig)),
             cpu: Use {
                 used: a("cpuLoad"),
@@ -486,12 +567,12 @@ impl Engine {
                 used: a("droneBandwidthLoad"),
                 total: a("droneBandwidth"),
             },
-            problems: calc
-                .violations
-                .iter()
-                .flatten()
-                .filter_map(|v| self.problem(fit, v.target, &v.rule))
-                .collect(),
+            fighter_tubes: Use {
+                used: a("fighterTubesUsed"),
+                total: a("fighterTubes"),
+            },
+            fighter_bay,
+            problems,
         }
     }
 
@@ -567,7 +648,10 @@ fn resource_name(r: Resource) -> &'static str {
         Resource::FighterBay => "Fighter bay",
         Resource::CargoBay => "Cargo",
         Resource::ChargeCapacity => "Charge capacity",
-        _ => "Fighter tubes",
+        Resource::FighterTubes => "Fighter tubes",
+        Resource::LightFighterTubes => "Light fighter tubes",
+        Resource::SupportFighterTubes => "Support fighter tubes",
+        Resource::HeavyFighterTubes => "Heavy fighter tubes",
     }
 }
 
@@ -596,8 +680,8 @@ fn in_rack(slot: Slot) -> bool {
     )
 }
 
-/// The fit page's name for where an item sits; `None` for what it can't change (fighters,
-/// cargo, implants).
+/// The fit page's name for where an item sits; `None` for what it can't change (cargo,
+/// implants).
 fn slot_label(slot: Slot) -> Option<&'static str> {
     Some(match slot {
         Slot::High(_) => "high",
@@ -607,6 +691,7 @@ fn slot_label(slot: Slot) -> Option<&'static str> {
         Slot::Subsystem(_) => "subsystem",
         Slot::Service(_) => "service",
         Slot::DroneBay => "drone",
+        Slot::FighterBay => "fighter",
         _ => return None,
     })
 }
@@ -623,7 +708,7 @@ pub struct Choice {
 pub struct SimItem {
     pub name: String,
     pub type_id: i32,
-    /// high, mid, low, rig, subsystem, service or drone.
+    /// high, mid, low, rig, subsystem, service, drone or fighter.
     pub slot: &'static str,
     pub quantity: u32,
     /// offline, online, active or overload. For drones: active when any are in space.
@@ -633,12 +718,15 @@ pub struct SimItem {
     pub charge: Option<i32>,
     /// The charges it can load; empty for a module that takes none.
     pub charges: Vec<Choice>,
-    /// Drones only: how many of the stack are in space.
+    /// Drones: how many of the stack are in space. Fighters: how many squadrons are.
     pub launched: Option<u32>,
+    /// Fighters only: how many make a full squadron.
+    pub squadron: Option<u32>,
 }
 
 /// What the fit page asks for one item, index-parallel to [`Sim::items`]. A module takes
-/// `state` and `charge` (`None` unloads it); a drone stack takes `launched`.
+/// `state` and `charge` (`None` unloads it); a drone stack takes `launched` drones, a fighter
+/// stack `launched` squadrons.
 #[derive(Deserialize, Debug, Clone, Default)]
 pub struct Setting {
     #[serde(default)]
@@ -656,7 +744,7 @@ pub struct Sim {
     template: Fit,
     /// The fit's own item for each of `items`.
     base: Vec<FitItem>,
-    /// Items the page can't change: fighters, cargo.
+    /// Items the page can't change: cargo.
     rest: Vec<FitItem>,
     pub items: Vec<SimItem>,
 }
@@ -674,7 +762,11 @@ impl Sim {
         }
         for (item, s) in self.items.iter_mut().zip(settings) {
             if item.launched.is_some() {
-                let n = s.launched.unwrap_or(0).min(item.quantity);
+                let most = match item.squadron {
+                    Some(size) => item.quantity.div_ceil(size),
+                    None => item.quantity,
+                };
+                let n = s.launched.unwrap_or(0).min(most);
                 item.launched = Some(n);
                 item.state = if n > 0 { State::Active } else { State::Offline };
             } else {
@@ -692,15 +784,37 @@ impl Sim {
     /// The fit as set.
     pub fn fit(&self) -> Fit {
         let mut fit = self.template.clone();
+        let mut tube: u8 = 0;
         for (item, sim) in self.base.iter().zip(&self.items) {
             let mut it = item.clone();
-            match sim.launched {
-                None => {
+            match (sim.launched, sim.squadron) {
+                // Each squadron in space takes the next tube, full or with what is left.
+                (Some(n), Some(size)) => {
+                    let mut left = item.quantity;
+                    for _ in 0..n {
+                        if left == 0 {
+                            break;
+                        }
+                        let mut squad = it.clone();
+                        squad.slot = Slot::FighterTube(tube);
+                        squad.quantity = left.min(size);
+                        squad.state = State::Active;
+                        left -= squad.quantity;
+                        tube = tube.saturating_add(1);
+                        fit.items.push(squad);
+                    }
+                    if left > 0 {
+                        it.quantity = left;
+                        it.state = State::Offline;
+                        fit.items.push(it);
+                    }
+                }
+                (None, _) => {
                     it.state = sim.state;
                     it.charge = sim.charge.map(|type_id| Charge { type_id });
                     fit.items.push(it);
                 }
-                Some(n) => {
+                (Some(n), None) => {
                     let n = n.min(item.quantity);
                     if n > 0 {
                         let mut out = it.clone();
@@ -744,16 +858,36 @@ pub struct Layer {
     pub resists: [f64; 4],
 }
 
+/// Hit points a second.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+pub struct Rate {
+    pub hp: f64,
+    /// Against even damage, after resists.
+    pub ehp: f64,
+}
+
+/// What the running repair modules and the shield's own recharge put back, a second.
+#[derive(Serialize, Debug, Clone, Copy, PartialEq)]
+pub struct Repairs {
+    pub shield_boost: Rate,
+    pub armor: Rate,
+    pub hull: Rate,
+    /// The shield's own recharge at its best, around 25% of the shield.
+    pub passive_shield: Rate,
+}
+
 #[derive(Serialize, Debug, Clone, PartialEq)]
 pub struct Stats {
     /// Everything that deals damage: turrets, launchers, smartbombs, drones, fighters.
     pub dps: f64,
     pub drone_dps: f64,
+    pub fighter_dps: f64,
     pub volley: f64,
     pub ehp: f64,
     pub shield: Layer,
     pub armor: Layer,
     pub hull: Layer,
+    pub repairs: Repairs,
     pub capacitor: f64,
     /// Seconds.
     pub capacitor_recharge: f64,
@@ -766,7 +900,10 @@ pub struct Stats {
     pub signature_radius: f64,
     pub lock_range: f64,
     pub scan_resolution: f64,
+    /// What the character can lock with these skills, at most what the ship can.
     pub max_targets: f64,
+    /// What the ship can lock, as EVE's fitting window shows it.
+    pub ship_max_targets: f64,
     /// Seconds, against [`LOCK_TARGETS`].
     pub lock_times: [f64; 3],
     pub cpu: Use,
@@ -775,6 +912,10 @@ pub struct Stats {
     /// Drones in space, against how many the character can control.
     pub drones: Use,
     pub drone_bandwidth: Use,
+    /// Squadrons in space, against the ship's tubes.
+    pub fighter_tubes: Use,
+    /// What the fighters left in the bay take up, in m³.
+    pub fighter_bay: Use,
     /// Fitting rules the fit breaks with these skills.
     pub problems: Vec<String>,
 }
@@ -1277,6 +1418,121 @@ Tracking Speed Script x2
             close(s.powergrid.used, 12_296.0, "powergrid");
             close(s.powergrid.total, 17_500.0, "powergrid total");
             assert!(s.problems.is_empty(), "{:?}", s.problems);
+        }
+
+        /// A doctrine Thanatos as it was stored from the game: fighters listed with the cargo.
+        const THANATOS: &str = "[Thanatos, Carrier]
+Damage Control II
+Corpum C-Type Multispectrum Energized Membrane
+Corpum C-Type Multispectrum Energized Membrane
+Capital Armor Repairer II
+Drone Damage Amplifier II
+Drone Damage Amplifier II
+
+Federation Navy Omnidirectional Tracking Link
+Federation Navy Omnidirectional Tracking Link
+Capital Capacitor Booster II
+Drone Navigation Computer II
+Drone Navigation Computer II
+
+Integrated Sensor Array
+Fighter Support Unit I
+Fighter Support Unit I
+Fighter Support Unit I
+Armor Command Burst II
+
+Capital Auxiliary Nano Pump II
+Capital Auxiliary Nano Pump II
+Capital Auxiliary Nano Pump I
+
+
+
+
+Targeting Range Script x2
+Tracking Speed Script x4
+Optimal Range Script x2
+Armor Reinforcement Charge x1200
+Armor Energizing Charge x900
+Rapid Repair Charge x1500
+Navy Cap Booster 3200 x14
+Scan Resolution Script x2
+Sensor Booster II x2
+Heavy Gremlin Compact Energy Neutralizer x1
+
+Siren I x26
+Equite I x44
+";
+
+        #[test]
+        fn a_stored_thanatos_launches_its_fighters_like_eve() {
+            let Some(e) = engine() else { return };
+            let all_v = e.all_skills_v();
+            let mut sim = e.simulation(THANATOS).unwrap();
+            let siren = index_of(&sim, "Siren I");
+            let equite = index_of(&sim, "Equite I");
+            // Four tubes: two squadrons of each, as EVE launches them.
+            assert_eq!(sim.items[siren].slot, "fighter");
+            assert_eq!(
+                (sim.items[siren].launched, sim.items[siren].squadron),
+                (Some(2), Some(3))
+            );
+            assert_eq!(
+                (sim.items[equite].launched, sim.items[equite].squadron),
+                (Some(2), Some(12))
+            );
+
+            let s = e.stats(&sim.fit(), &all_v);
+            close(s.fighter_tubes.used, 4.0, "tubes used");
+            close(s.fighter_tubes.total, 4.0, "tubes");
+            // EVE: 76,000 m³ in the bay; the squadrons in space don't count.
+            close(s.fighter_bay.used, 76_000.0, "fighter bay");
+            assert!(s.problems.is_empty(), "{:?}", s.problems);
+            assert!(s.fighter_dps > 0.0);
+            close(s.dps, s.fighter_dps, "all the damage is the fighters'");
+            // EVE's fitting window shows the ship's 14; all skills V lock 12.
+            close(s.ship_max_targets, 14.0, "ship max targets");
+            close(s.max_targets, 12.0, "max targets");
+            // The capital armour repairer runs; nothing repairs shield or hull.
+            assert!(s.repairs.armor.hp > 1000.0, "{:?}", s.repairs);
+            assert!(s.repairs.armor.ehp > s.repairs.armor.hp);
+            assert_eq!(s.repairs.shield_boost.hp, 0.0);
+            assert_eq!(s.repairs.hull.hp, 0.0);
+            assert!(s.repairs.passive_shield.hp > 0.0);
+
+            // Three Equite squadrons and one Siren: half as much fighter damage again.
+            let mut settings: Vec<Setting> = sim
+                .items
+                .iter()
+                .map(|i| Setting {
+                    state: Some(i.state),
+                    charge: i.charge,
+                    launched: i.launched,
+                })
+                .collect();
+            settings[equite].launched = Some(3);
+            settings[siren].launched = Some(1);
+            sim.apply(&settings).unwrap();
+            let more = e.stats(&sim.fit(), &all_v);
+            close(
+                more.fighter_dps,
+                s.fighter_dps * 1.5,
+                "three Equite squadrons",
+            );
+            assert!(more.problems.is_empty(), "{:?}", more.problems);
+
+            // More squadrons than the stack holds are held to it; more than the tubes show.
+            settings[equite].launched = Some(9);
+            sim.apply(&settings).unwrap();
+            assert_eq!(sim.items[equite].launched, Some(4));
+            let over = e.stats(&sim.fit(), &all_v);
+            assert!(
+                over.problems
+                    .iter()
+                    .any(|p| p.contains("fighter tubes over the limit")
+                        || p.starts_with("Fighter tubes over the limit")),
+                "{:?}",
+                over.problems
+            );
         }
 
         #[test]
