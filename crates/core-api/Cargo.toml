@@ -17,6 +17,7 @@ csv.workspace = true
 esf-data.workspace = true
 esf-dogma-engine.workspace = true
 esf-format.workspace = true
+flate2.workspace = true
 hex.workspace = true
 hmac.workspace = true
 jsonwebtoken.workspace = true

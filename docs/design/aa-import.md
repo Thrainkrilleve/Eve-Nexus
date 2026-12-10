@@ -3,7 +3,7 @@
 
 # Alliance Auth import
 
-Status: **agreed** (2026-12-10). Build order step 4 ([roadmap](../ROADMAP.md)).
+Status: **agreed** (2026-12-10). Slice 1 (identity) built; tested on a real AA 5.6 export. Build order step 4 ([roadmap](../ROADMAP.md)).
 
 A corporation or alliance running Alliance Auth (AA) moves to Sovrel without starting over:
 the accounts, characters, States, groups and the history its apps hold come along. It also
@@ -37,7 +37,15 @@ AA is sensitive, so the plugin is built to change nothing:
   bot token, webhook URLs, OAuth client secrets, and mail bodies (Sovrel never stores mail text).
 
 Lives in this repository under `integrations/allianceauth/`, released with Sovrel, AGPL-3.0.
-Tested in CI against AA 4.x and 5.x with SQLite.
+The same `exporter.py` also runs without installing anything, through
+`python manage.py shell` (see its README), so an install can be exported before anyone decides
+to add the app.
+
+**Built (slice 1):** the exporter reads core AA (users, mains, characters and owner hashes,
+ownership records, States, groups, memberships, requests, permissions) and the Discord service.
+Groups imported from AA keep their members as *manual* memberships, so Sovrel's State sweep
+doesn't remove them from groups whose States they can't join. A Sovrel State with the same name
+as an AA State is updated in place, so the accounts, groups and app rules on it stay attached.
 
 ### The export file
 

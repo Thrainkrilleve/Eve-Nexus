@@ -1,6 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
+mod aa_import;
 mod account;
 mod account_activity;
 mod admin;
@@ -321,6 +322,7 @@ async fn async_main(
         .merge(account_activity::router())
         .merge(hr_snapshot::router())
         .merge(recruitment::router())
+        .merge(aa_import::router())
         .merge(corp_wallet::router())
         .merge(structures::router())
         .merge(timers::router())

@@ -115,6 +115,8 @@
   "nav.audit": "Журнал аудита",
   "nav.audit.title": "Журнал аудита",
   "nav.tunnel": "Туннель",
+  "nav.import": "Импорт",
+  "nav.import.title": "Импорт из Alliance Auth",
   "nav.tunnel.title": "Туннель Cloudflare",
   "nav.emergency": "Экстренно",
   "nav.emergency.title": "Экстренный отзыв",

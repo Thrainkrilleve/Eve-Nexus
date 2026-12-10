@@ -407,6 +407,36 @@ pub const GUARDED: &[GuardedRoute] = &[
         guard: "require(",
     },
     GuardedRoute {
+        file: "aa_import.rs",
+        path: "/admin/imports",
+        handler: "list",
+        guard: "require_superadmin(",
+    },
+    GuardedRoute {
+        file: "aa_import.rs",
+        path: "/admin/imports",
+        handler: "upload",
+        guard: "require_superadmin(",
+    },
+    GuardedRoute {
+        file: "aa_import.rs",
+        path: "/admin/imports/{id}",
+        handler: "preview",
+        guard: "require_superadmin(",
+    },
+    GuardedRoute {
+        file: "aa_import.rs",
+        path: "/admin/imports/{id}/apply",
+        handler: "apply",
+        guard: "require_superadmin(",
+    },
+    GuardedRoute {
+        file: "aa_import.rs",
+        path: "/admin/imports/{id}/discard",
+        handler: "discard",
+        guard: "require_superadmin(",
+    },
+    GuardedRoute {
         file: "hr_snapshot.rs",
         path: "/accounts/{id}/hr-snapshots",
         handler: "list",
@@ -757,6 +787,7 @@ mod tests {
         "buyback.rs",
         "hr_snapshot.rs",
         "recruitment.rs",
+        "aa_import.rs",
     ];
 
     fn source(file: &str) -> &'static str {
@@ -775,6 +806,7 @@ mod tests {
             "srp.rs" => include_str!("srp.rs"),
             "buyback.rs" => include_str!("buyback.rs"),
             "hr_snapshot.rs" => include_str!("hr_snapshot.rs"),
+            "aa_import.rs" => include_str!("aa_import.rs"),
             "recruitment.rs" => include_str!("recruitment.rs"),
             other => panic!("no source for {other}"),
         }

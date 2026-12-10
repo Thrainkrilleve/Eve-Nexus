@@ -7,6 +7,16 @@
 
 ### New
 
+- **Import from Alliance Auth** (Admin → Import, superadmins). Export with the read-only
+  `aa-sovrel-export` app or its script (`integrations/allianceauth/`), upload the file, read the
+  preview, choose which Sovrel permissions stand in for AA's, then apply. Brings accounts,
+  characters (matched by owner hash), States (AA's replace Sovrel's), groups, memberships,
+  group requests and Discord links; importing a newer export later adds only what is new. No
+  ESI tokens: pilots sign in and share their categories again. Migration 0045. See
+  [Alliance Auth import](docs/design/aa-import.md).
+
+### New
+
 - **Recruitment and applications.** A corporation's leaders write a recruiting page (headline,
   about us, requirements) with their own questions, and pick a recruiter group. Open pages are
   listed at `/join` and on the sign-in page; pilots apply with a character and follow their

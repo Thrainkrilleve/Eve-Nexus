@@ -111,6 +111,8 @@
   "nav.audit": "Audit-Log",
   "nav.audit.title": "Audit-Log",
   "nav.tunnel": "Tunnel",
+  "nav.import": "Import",
+  "nav.import.title": "Import aus Alliance Auth",
   "nav.tunnel.title": "Cloudflare-Tunnel",
   "nav.emergency": "Notfall",
   "nav.emergency.title": "Notfall-Sperre",

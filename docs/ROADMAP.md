@@ -223,7 +223,8 @@ What comes after the OIDC provider, in this order:
 4. **Alliance Auth import,** moved up from Phase 5. Export from a live Alliance Auth
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    [Design](design/aa-import.md) agreed 2026-12-10: an AA plugin exports (read only, no
-   tokens), Sovrel imports identity first, then app data, then held pilot history.
+   tokens), Sovrel imports identity first, then app data, then held pilot history. Slice 1
+   (identity) is built and tested on a real AA 5.6 export (123 users, 341 characters).
 5. **Add-ons (decided 2026-12-07).** Both paths, in this order. First, separate apps that
    integrate through OIDC and the read API; that works now, and proving it comes first. Then
    add-ons that anyone can write and admins install from inside Sovrel, like Alliance Auth
