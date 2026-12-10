@@ -62,7 +62,10 @@ pub fn router() -> Router<AppState> {
             get(fit_detail).put(update_fit).delete(remove_fit),
         )
         .route("/doctrines/fits/{fit}/pilots", get(fit_pilots))
-        .route("/doctrines/fits/{fit}/stats", get(fit_stats))
+        .route(
+            "/doctrines/fits/{fit}/stats",
+            get(fit_stats).post(fit_stats_with),
+        )
         .route("/doctrines/fits/{fit}/save", post(save_to_game))
 }
 
@@ -243,9 +246,15 @@ fn to_eft(ship: &str, name: &str, items: &[(String, String, i32)]) -> String {
         }
         s.push('\n');
     }
-    for (n, f, q) in items {
-        if ["DroneBay", "FighterBay", "Cargo"].contains(&f.as_str()) {
+    // One section per bay: EFT reads a section with anything but drones in it as cargo.
+    for bay in ["DroneBay", "FighterBay", "Cargo"] {
+        let mut any = false;
+        for (n, _, q) in items.iter().filter(|(_, f, _)| f == bay) {
             s.push_str(&format!("{n} x{q}\n"));
+            any = true;
+        }
+        if any {
+            s.push('\n');
         }
     }
     s.trim_end().to_string()
@@ -999,7 +1008,8 @@ async fn fit_detail(
 }
 
 // ---------------------------------------------------------------------------
-// GET /api/v1/doctrines/fits/{fit}/stats: the fit simulated (docs/design/fit-simulator.md)
+// GET  /api/v1/doctrines/fits/{fit}/stats: the fit simulated (docs/design/fit-simulator.md)
+// POST /api/v1/doctrines/fits/{fit}/stats: the same with modules, charges and drones as set
 // ---------------------------------------------------------------------------
 
 #[derive(Serialize)]
@@ -1020,7 +1030,15 @@ struct StatsView {
     /// Set when the engine can't read the fit.
     error: Option<String>,
     lock_targets: [f64; 3],
+    /// The modules and drone stacks as simulated; what POST takes settings for.
+    items: Vec<fitsim::SimItem>,
     profiles: Vec<StatsProfile>,
+}
+
+#[derive(Deserialize)]
+struct SimInput {
+    /// Index-parallel to `StatsView::items`.
+    items: Vec<fitsim::Setting>,
 }
 
 async fn fit_stats(
@@ -1030,11 +1048,38 @@ async fn fit_stats(
 ) -> Result<Json<StatsView>, AdminError> {
     let reach = reach_of(&state, &viewer).await?;
     fit_unit(&state, &reach, fit).await?;
+    simulate(&state, viewer.account_id, fit, None).await
+}
+
+async fn fit_stats_with(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Path(fit): Path<Uuid>,
+    Json(input): Json<SimInput>,
+) -> Result<Json<StatsView>, AdminError> {
+    // A battleship has fewer than 30 modules and drone stacks; this only stops abuse.
+    if input.items.len() > 200 {
+        return Err(bad("Too many settings"));
+    }
+    let reach = reach_of(&state, &viewer).await?;
+    fit_unit(&state, &reach, fit).await?;
+    simulate(&state, viewer.account_id, fit, Some(input.items)).await
+}
+
+/// The stats of a fit the caller has checked the viewer may see, for "All skills V" and each
+/// of the viewer's characters.
+async fn simulate(
+    state: &AppState,
+    account_id: Uuid,
+    fit: Uuid,
+    settings: Option<Vec<fitsim::Setting>>,
+) -> Result<Json<StatsView>, AdminError> {
     let mut view = StatsView {
         available: false,
         data_version: None,
         error: None,
         lock_targets: fitsim::LOCK_TARGETS,
+        items: vec![],
         profiles: vec![],
     };
     let Some(engine) = fitsim::engine(&state.db).await.map_err(db_error)? else {
@@ -1052,7 +1097,7 @@ async fn fit_stats(
                 EXISTS (SELECT 1 FROM character_skills s WHERE s.character_id = c.character_id)
          FROM characters c WHERE c.account_id = $1 ORDER BY c.is_main DESC, c.character_name",
     )
-    .bind(viewer.account_id)
+    .bind(account_id)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -1070,16 +1115,22 @@ async fn fit_stats(
         skills.entry(c).or_default().insert(s, l.clamp(0, 5) as u8);
     }
     // A few milliseconds per profile; off the async threads all the same.
-    let (error, profiles) = tokio::task::spawn_blocking(move || {
-        let parsed = match engine.load_eft(&eft) {
-            Ok(f) => f,
+    type Outcome = (Option<String>, Vec<fitsim::SimItem>, Vec<StatsProfile>);
+    let outcome = tokio::task::spawn_blocking(move || -> Result<Outcome, String> {
+        let mut sim = match engine.simulation(&eft) {
+            Ok(s) => s,
             Err(e) => {
-                return (
+                return Ok((
                     Some(format!("The simulator can't read this fit: {e}")),
                     vec![],
-                );
+                    vec![],
+                ));
             }
         };
+        if let Some(settings) = settings {
+            sim.apply(&settings)?;
+        }
+        let parsed = sim.fit();
         let mut out = vec![StatsProfile {
             character_id: None,
             name: "All skills V".into(),
@@ -1096,7 +1147,7 @@ async fn fit_stats(
                 stats,
             });
         }
-        (None, out)
+        Ok((None, sim.items, out))
     })
     .await
     .map_err(|e| {
@@ -1106,7 +1157,9 @@ async fn fit_stats(
             "The fit simulator failed".to_string(),
         )
     })?;
+    let (error, items, profiles) = outcome.map_err(bad)?;
     view.error = error;
+    view.items = items;
     view.profiles = profiles;
     Ok(Json(view))
 }
@@ -1458,6 +1511,8 @@ Spike L x2000
             ("250mm Railgun II".to_string(), "HiSlot1".to_string(), 1),
             ("Damage Control II".to_string(), "LoSlot0".to_string(), 1),
             ("250mm Railgun II".to_string(), "HiSlot0".to_string(), 1),
+            ("Antimatter Charge M".to_string(), "Cargo".to_string(), 500),
+            ("Hobgoblin II".to_string(), "DroneBay".to_string(), 2),
         ];
         let eft = to_eft("Ferox", "Fleet", &items);
         assert_eq!(
@@ -1472,7 +1527,10 @@ Damage Control II
 
 [Empty Rig slot]
 
-Hammerhead II x5"
+Hammerhead II x5
+Hobgoblin II x2
+
+Antimatter Charge M x500"
         );
         // Pasted back, every item lands in the same rack.
         let racks: Vec<Rack> = parse_eft(&eft)
@@ -1481,7 +1539,17 @@ Hammerhead II x5"
             .iter()
             .map(|l| l.rack)
             .collect();
-        assert_eq!(racks, vec![Rack::Low, Rack::High, Rack::High, Rack::Bay]);
+        assert_eq!(
+            racks,
+            vec![
+                Rack::Low,
+                Rack::High,
+                Rack::High,
+                Rack::Bay,
+                Rack::Bay,
+                Rack::Bay
+            ]
+        );
     }
 
     #[test]

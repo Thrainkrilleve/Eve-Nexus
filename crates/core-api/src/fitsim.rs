@@ -7,21 +7,41 @@
 //!
 //! - **Data:** `sde.dat` from `sde_dogma_file`, which the SDE sync fills. It is loaded once and
 //!   kept in memory; a new stored version is loaded on the next request that sees it.
-//! - **Fit:** the stored EFT text, read by the engine's EFT importer, which puts modules in the
-//!   states EVE would (weapons, propulsion and hardeners running).
+//! - **Fit:** the stored EFT text, read by the engine's EFT importer and then set up the way EVE
+//!   sets up an imported fit ([`Engine::simulation`]): drones launched up to what the ship can
+//!   control, one of each limited group running, ammo loaded. The fit page can then change any
+//!   module's state, charge or drone count ([`Sim::apply`]).
 //! - **Stats:** read from the engine's attributes by name, including the ones EVEShip.fit adds
 //!   (DPS, volley, EHP, align time, capacitor stability).
 
 use esf_data::{InfoNameSde, Sde};
-use esf_dogma_engine::{Calculation, Fit, Options, Resource, Rule, SlotKind, Target, calculate};
-use serde::Serialize;
+pub use esf_dogma_engine::State;
+use esf_dogma_engine::{
+    Calculation, Charge, Fit, FitItem, Options, Resource, Rule, Slot, SlotKind, Target, calculate,
+};
+use serde::{Deserialize, Serialize};
 use sqlx::PgPool;
-use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::{Arc, OnceLock, RwLock};
 use tokio::sync::Mutex;
 
 /// Skills are category 16 in the SDE.
 const SKILL_CATEGORY: i32 = 16;
+const DRONE_CATEGORY: i32 = 18;
+const FIGHTER_CATEGORY: i32 = 87;
+const CHARGE_GROUPS: [&str; 5] = [
+    "chargeGroup1",
+    "chargeGroup2",
+    "chargeGroup3",
+    "chargeGroup4",
+    "chargeGroup5",
+];
+const DAMAGE: [&str; 4] = [
+    "emDamage",
+    "thermalDamage",
+    "kineticDamage",
+    "explosiveDamage",
+];
 /// Signature radii the lock times are shown against: frigate, cruiser, battleship.
 pub const LOCK_TARGETS: [f64; 3] = [35.0, 125.0, 400.0];
 
@@ -29,6 +49,8 @@ pub const LOCK_TARGETS: [f64; 3] = [35.0, 125.0, 400.0];
 pub struct Engine {
     pub version: String,
     sde: Sde,
+    /// Published types by group, built on first use: where the charges for a module are found.
+    by_group: OnceLock<HashMap<i32, Vec<i32>>>,
 }
 
 static LOADED: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
@@ -67,7 +89,7 @@ pub async fn engine(db: &PgPool) -> Result<Option<Arc<Engine>>, sqlx::Error> {
         .map_err(|e| sqlx::Error::Protocol(format!("loading sde.dat: {e}")))?;
     match loaded {
         Ok(sde) => {
-            let engine = Arc::new(Engine { version, sde });
+            let engine = Arc::new(Engine::new(version, sde));
             if let Ok(mut slot) = LOADED.write() {
                 *slot = Some(engine.clone());
             }
@@ -85,10 +107,18 @@ impl Engine {
     /// Loads `sde.dat` from bytes, for the tests.
     #[cfg(test)]
     pub fn from_bytes(version: &str, bytes: Vec<u8>) -> Result<Engine, String> {
-        Ok(Engine {
-            version: version.to_string(),
-            sde: Sde::new(bytes).map_err(|e| e.to_string())?,
-        })
+        Ok(Engine::new(
+            version.to_string(),
+            Sde::new(bytes).map_err(|e| e.to_string())?,
+        ))
+    }
+
+    fn new(version: String, sde: Sde) -> Engine {
+        Engine {
+            version,
+            sde,
+            by_group: OnceLock::new(),
+        }
     }
 
     /// Every published skill at level V.
@@ -104,6 +134,218 @@ impl Engine {
     pub fn load_eft(&self, eft: &str) -> Result<Fit, String> {
         let info = InfoNameSde::new(&self.sde, None).map_err(|e| e.to_string())?;
         esf_format::eft::load_eft(&info, eft).map_err(|e| e.to_string())
+    }
+
+    /// A fit set up for simulating: read from EFT, then set up the way EVE sets up an imported
+    /// fit, with every published skill at V deciding how many drones go out.
+    ///
+    /// - Drones or fighters the EFT lists in with the cargo go to their bay. EFT reads a section
+    ///   with anything but drones in it as cargo, and fits read from the game put drones, ammo
+    ///   and the rest of the hold in one section.
+    /// - A module that takes charges and has none loads the one the cargo holds most of, or,
+    ///   for a weapon, the most damaging Tech I charge it takes.
+    /// - Of a group with a limit on how many can run (two microwarpdrives, say), the first ones
+    ///   run; drones launch, the most damaging first, up to what the ship can control.
+    pub fn simulation(&self, eft: &str) -> Result<Sim, String> {
+        let mut fit = self.load_eft(eft)?;
+        for item in fit.items.iter_mut().filter(|i| i.slot == Slot::Cargo) {
+            match self.sde.get_type(item.type_id).map(|t| t.category_id()) {
+                Some(DRONE_CATEGORY) => {
+                    item.slot = Slot::DroneBay;
+                    item.state = State::Active;
+                }
+                Some(FIGHTER_CATEGORY) => item.slot = Slot::FighterBay,
+                _ => {}
+            }
+        }
+        let mut charges_of: HashMap<i32, Vec<Choice>> = HashMap::new();
+        for i in 0..fit.items.len() {
+            if !in_rack(fit.items[i].slot) {
+                continue;
+            }
+            let type_id = fit.items[i].type_id;
+            let options = charges_of
+                .entry(type_id)
+                .or_insert_with(|| self.charges_for(type_id));
+            if fit.items[i].charge.is_some() || options.is_empty() {
+                continue;
+            }
+            let in_cargo = fit
+                .items
+                .iter()
+                .filter(|c| c.slot == Slot::Cargo && options.iter().any(|o| o.type_id == c.type_id))
+                .max_by_key(|c| c.quantity)
+                .map(|c| c.type_id);
+            let pick = in_cargo.or_else(|| self.best_tech_one(options));
+            fit.items[i].charge = pick.map(|type_id| Charge { type_id });
+        }
+
+        fit.character.skills = self.all_skills_v();
+        let calc = calculate(&self.sde, &fit, &Options::default());
+        let mut set_up = fit.clone();
+        esf_format::post_load(&self.sde, &mut set_up);
+
+        // post_load keeps the order of the racks and splits a drone stack it launches part of
+        // into the launched drones followed by the rest.
+        let rack_states: Vec<State> = set_up
+            .items
+            .iter()
+            .filter(|i| in_rack(i.slot))
+            .map(|i| i.state)
+            .collect();
+        let drones_after: Vec<&FitItem> = set_up
+            .items
+            .iter()
+            .filter(|i| i.slot == Slot::DroneBay)
+            .collect();
+        let (mut rack_n, mut drone_n) = (0, 0);
+        let mut base = Vec::new();
+        let mut items = Vec::new();
+        for (item, result) in fit.items.iter().zip(&calc.items) {
+            let Some(slot) = slot_label(item.slot) else {
+                continue;
+            };
+            let mut sim = SimItem {
+                name: self.type_name(item.type_id),
+                type_id: item.type_id,
+                slot,
+                quantity: item.quantity,
+                state: item.state,
+                max_state: result.max_state,
+                charge: item.charge.as_ref().map(|c| c.type_id),
+                charges: vec![],
+                launched: None,
+            };
+            if item.slot == Slot::DroneBay {
+                let launched = match drones_after.get(drone_n) {
+                    Some(d) if d.quantity == item.quantity => {
+                        drone_n += 1;
+                        if d.state >= State::Active {
+                            item.quantity
+                        } else {
+                            0
+                        }
+                    }
+                    Some(d) => {
+                        drone_n += 2;
+                        d.quantity
+                    }
+                    None => 0,
+                };
+                sim.launched = Some(launched);
+                sim.state = if launched > 0 {
+                    State::Active
+                } else {
+                    State::Offline
+                };
+            } else {
+                let state = rack_states.get(rack_n).copied().unwrap_or(item.state);
+                rack_n += 1;
+                sim.state = state.min(result.max_state);
+                sim.charges = charges_of.get(&item.type_id).cloned().unwrap_or_default();
+            }
+            base.push(item.clone());
+            items.push(sim);
+        }
+        let mut template = set_up;
+        let rest = std::mem::take(&mut template.items)
+            .into_iter()
+            .filter(|i| slot_label(i.slot).is_none())
+            .collect();
+        Ok(Sim {
+            template,
+            base,
+            rest,
+            items,
+        })
+    }
+
+    /// A type's own value of an attribute, if it has one.
+    fn own(&self, type_id: i32, name: &str) -> Option<f64> {
+        let id = self.sde.attribute_name_to_id(name)?;
+        self.sde
+            .get_type(type_id)?
+            .dogma_attributes()?
+            .iter()
+            .find(|a| a.attribute_id() == id)
+            .map(|a| f64::from(a.value()))
+    }
+
+    fn damage(&self, type_id: i32) -> f64 {
+        DAMAGE.iter().filter_map(|d| self.own(type_id, d)).sum()
+    }
+
+    fn by_group(&self) -> &HashMap<i32, Vec<i32>> {
+        self.by_group.get_or_init(|| {
+            let mut groups: HashMap<i32, Vec<i32>> = HashMap::new();
+            for t in self.sde.types().filter(|t| t.published()) {
+                groups.entry(t.group_id()).or_default().push(t.id());
+            }
+            groups
+        })
+    }
+
+    /// The charges a module can load, by the rules the engine checks: the charge groups it
+    /// names, its charge size and its capacity. Tech I first, then Tech II, then the rest, each
+    /// by name.
+    pub fn charges_for(&self, module: i32) -> Vec<Choice> {
+        let groups: Vec<i32> = CHARGE_GROUPS
+            .iter()
+            .filter_map(|n| self.own(module, n))
+            .map(|g| g as i32)
+            .filter(|&g| g != 0)
+            .collect();
+        let size = self.own(module, "chargeSize");
+        let capacity = self
+            .sde
+            .get_type(module)
+            .and_then(|t| t.capacity())
+            .map_or(0.0, f64::from);
+        let mut found: Vec<(u8, Choice)> = groups
+            .iter()
+            .flat_map(|g| self.by_group().get(g).into_iter().flatten())
+            .filter_map(|&id| {
+                let t = self.sde.get_type(id)?;
+                if let (Some(want), Some(got)) = (size, self.own(id, "chargeSize"))
+                    && want != got
+                {
+                    return None;
+                }
+                let volume = t.volume().map_or(0.0, f64::from);
+                if capacity > 0.0 && volume > capacity * (1.0 + 1e-9) {
+                    return None;
+                }
+                let rank = match t.meta_group_id() {
+                    0 | 1 => 0,
+                    2 => 1,
+                    _ => 2,
+                };
+                Some((
+                    rank,
+                    Choice {
+                        type_id: id,
+                        name: t.name().to_string(),
+                    },
+                ))
+            })
+            .collect();
+        found.sort_by(|a, b| (a.0, &a.1.name).cmp(&(b.0, &b.1.name)));
+        found.into_iter().map(|(_, c)| c).collect()
+    }
+
+    /// The most damaging Tech I charge of `options`; `None` when none of them does damage.
+    fn best_tech_one(&self, options: &[Choice]) -> Option<i32> {
+        options
+            .iter()
+            .filter(|c| {
+                self.sde
+                    .get_type(c.type_id)
+                    .is_some_and(|t| t.meta_group_id() <= 1)
+            })
+            .map(|c| (c.type_id, self.damage(c.type_id)))
+            .filter(|(_, d)| *d > 0.0)
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(id, _)| id)
     }
 
     /// The stats of `fit` flown with `skills`.
@@ -154,6 +396,18 @@ impl Engine {
 
     fn read_stats(&self, fit: &Fit, calc: &Calculation) -> Stats {
         let a = |name: &str| self.attr(calc, name).unwrap_or(0.0);
+        let launched: u32 = fit
+            .items
+            .iter()
+            .zip(&calc.items)
+            .filter(|(i, r)| i.slot == Slot::DroneBay && r.state >= State::Active)
+            .map(|(i, _)| i.quantity)
+            .sum();
+        let max_drones = self
+            .sde
+            .attribute_name_to_id("maxActiveDrones")
+            .and_then(|id| calc.character.attributes.get(&id))
+            .map_or(0.0, |a| a.value);
         let resists = |names: [&str; 4]| names.map(|n| 1.0 - self.attr(calc, n).unwrap_or(1.0));
         let layer = |hp: &str, ehp: &str, names: [&str; 4]| Layer {
             hp: a(hp),
@@ -223,6 +477,14 @@ impl Engine {
             calibration: Use {
                 used: a("upgradeLoad"),
                 total: a("upgradeCapacity"),
+            },
+            drones: Use {
+                used: f64::from(launched),
+                total: max_drones,
+            },
+            drone_bandwidth: Use {
+                used: a("droneBandwidthLoad"),
+                total: a("droneBandwidth"),
             },
             problems: calc
                 .violations
@@ -322,6 +584,143 @@ fn slot_name(s: SlotKind) -> &'static str {
     }
 }
 
+fn in_rack(slot: Slot) -> bool {
+    matches!(
+        slot,
+        Slot::High(_)
+            | Slot::Medium(_)
+            | Slot::Low(_)
+            | Slot::Rig(_)
+            | Slot::Subsystem(_)
+            | Slot::Service(_)
+    )
+}
+
+/// The fit page's name for where an item sits; `None` for what it can't change (fighters,
+/// cargo, implants).
+fn slot_label(slot: Slot) -> Option<&'static str> {
+    Some(match slot {
+        Slot::High(_) => "high",
+        Slot::Medium(_) => "mid",
+        Slot::Low(_) => "low",
+        Slot::Rig(_) => "rig",
+        Slot::Subsystem(_) => "subsystem",
+        Slot::Service(_) => "service",
+        Slot::DroneBay => "drone",
+        _ => return None,
+    })
+}
+
+/// A charge a module can load.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Choice {
+    pub type_id: i32,
+    pub name: String,
+}
+
+/// A module or drone stack of a simulated fit, as the fit page shows it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct SimItem {
+    pub name: String,
+    pub type_id: i32,
+    /// high, mid, low, rig, subsystem, service or drone.
+    pub slot: &'static str,
+    pub quantity: u32,
+    /// offline, online, active or overload. For drones: active when any are in space.
+    pub state: State,
+    /// The highest state the module can reach.
+    pub max_state: State,
+    pub charge: Option<i32>,
+    /// The charges it can load; empty for a module that takes none.
+    pub charges: Vec<Choice>,
+    /// Drones only: how many of the stack are in space.
+    pub launched: Option<u32>,
+}
+
+/// What the fit page asks for one item, index-parallel to [`Sim::items`]. A module takes
+/// `state` and `charge` (`None` unloads it); a drone stack takes `launched`.
+#[derive(Deserialize, Debug, Clone, Default)]
+pub struct Setting {
+    #[serde(default)]
+    pub state: Option<State>,
+    #[serde(default)]
+    pub charge: Option<i32>,
+    #[serde(default)]
+    pub launched: Option<u32>,
+}
+
+/// A fit set up for simulating; see [`Engine::simulation`].
+#[derive(Debug, Clone)]
+pub struct Sim {
+    /// The ship, mode and the rest, without items.
+    template: Fit,
+    /// The fit's own item for each of `items`.
+    base: Vec<FitItem>,
+    /// Items the page can't change: fighters, cargo.
+    rest: Vec<FitItem>,
+    pub items: Vec<SimItem>,
+}
+
+impl Sim {
+    /// Takes the page's settings. A state above what a module can reach is lowered to it, a
+    /// charge the module can't load unloads it, and a drone count is held to the stack.
+    pub fn apply(&mut self, settings: &[Setting]) -> Result<(), String> {
+        if settings.len() != self.items.len() {
+            return Err(format!(
+                "The fit has {} modules and drone stacks; {} settings were sent",
+                self.items.len(),
+                settings.len()
+            ));
+        }
+        for (item, s) in self.items.iter_mut().zip(settings) {
+            if item.launched.is_some() {
+                let n = s.launched.unwrap_or(0).min(item.quantity);
+                item.launched = Some(n);
+                item.state = if n > 0 { State::Active } else { State::Offline };
+            } else {
+                if let Some(state) = s.state {
+                    item.state = state.min(item.max_state);
+                }
+                item.charge = s
+                    .charge
+                    .filter(|c| item.charges.iter().any(|o| o.type_id == *c));
+            }
+        }
+        Ok(())
+    }
+
+    /// The fit as set.
+    pub fn fit(&self) -> Fit {
+        let mut fit = self.template.clone();
+        for (item, sim) in self.base.iter().zip(&self.items) {
+            let mut it = item.clone();
+            match sim.launched {
+                None => {
+                    it.state = sim.state;
+                    it.charge = sim.charge.map(|type_id| Charge { type_id });
+                    fit.items.push(it);
+                }
+                Some(n) => {
+                    let n = n.min(item.quantity);
+                    if n > 0 {
+                        let mut out = it.clone();
+                        out.quantity = n;
+                        out.state = State::Active;
+                        fit.items.push(out);
+                    }
+                    if n < item.quantity {
+                        it.quantity -= n;
+                        it.state = State::Offline;
+                        fit.items.push(it);
+                    }
+                }
+            }
+        }
+        fit.items.extend(self.rest.iter().cloned());
+        fit
+    }
+}
+
 /// Seconds to lock a target, EVE's formula: 40000 / (scan resolution × asinh(signature)²).
 /// Pure.
 pub fn lock_time(scan_resolution: f64, signature: f64) -> f64 {
@@ -373,6 +772,9 @@ pub struct Stats {
     pub cpu: Use,
     pub powergrid: Use,
     pub calibration: Use,
+    /// Drones in space, against how many the character can control.
+    pub drones: Use,
+    pub drone_bandwidth: Use,
     /// Fitting rules the fit breaks with these skills.
     pub problems: Vec<String>,
 }
@@ -668,6 +1070,141 @@ Hammerhead II x5
                 e.base(CARACAL, "signatureRadius") + e.base(LSE, "signatureRadiusAdd"),
                 "signature",
             );
+        }
+
+        /// A Kronos the way a fit read from the game comes in: guns without ammo, and the
+        /// drones in one section with the cargo.
+        const KRONOS: &str = "[Kronos, Sim]
+Magnetic Field Stabilizer II
+Magnetic Field Stabilizer II
+Magnetic Field Stabilizer II
+Large Armor Repairer II
+Reactive Armor Hardener
+Multispectrum Energized Membrane II
+Tracking Enhancer II
+
+Large Micro Jump Drive
+Tracking Computer II
+Tracking Computer II
+Sensor Booster II
+
+425mm Railgun II
+425mm Railgun II
+425mm Railgun II
+425mm Railgun II
+Bastion Module I
+Large EMP Smartbomb II
+
+Large Hybrid Burst Aerator I
+Large Hybrid Collision Accelerator I
+
+Hammerhead II x5
+Caldari Navy Antimatter Charge L x2000
+";
+
+        fn type_id(e: &Engine, name: &str) -> i32 {
+            e.sde
+                .types()
+                .find(|t| t.name() == name)
+                .map(|t| t.id())
+                .expect(name)
+        }
+
+        fn index_of(sim: &Sim, name: &str) -> usize {
+            sim.items.iter().position(|i| i.name == name).expect(name)
+        }
+
+        #[test]
+        fn a_fit_from_the_game_loads_its_ammo_and_launches_its_drones() {
+            let Some(e) = engine() else { return };
+            let sim = e.simulation(KRONOS).unwrap();
+            let antimatter = type_id(e, "Caldari Navy Antimatter Charge L");
+            let rails: Vec<&SimItem> = sim
+                .items
+                .iter()
+                .filter(|i| i.name == "425mm Railgun II")
+                .collect();
+            assert_eq!(rails.len(), 4);
+            for r in &rails {
+                assert_eq!(r.charge, Some(antimatter), "ammo from the cargo");
+                assert!(r.charges.iter().any(|c| c.name == "Antimatter Charge L"));
+                assert!(r.charges.iter().all(|c| !c.name.ends_with(" M")));
+                assert_eq!(r.max_state, State::Overload);
+            }
+            let bastion = &sim.items[index_of(&sim, "Bastion Module I")];
+            assert_eq!(bastion.state, State::Active);
+            // Scripts are left for the pilot to choose.
+            let tc = &sim.items[index_of(&sim, "Tracking Computer II")];
+            assert!(!tc.charges.is_empty() && tc.charge.is_none());
+            let drones = &sim.items[index_of(&sim, "Hammerhead II")];
+            assert_eq!((drones.slot, drones.launched), ("drone", Some(5)));
+
+            let s = e.stats(&sim.fit(), &e.all_skills_v());
+            assert!(s.drone_dps > 0.0);
+            assert!(s.dps > 1000.0 + s.drone_dps, "{}", s.dps);
+            // Raw hit points per layer, +25% from Shield Management, Hull Upgrades and
+            // Mechanics at V: 9,125 / 10,625 / 11,125 in EVE.
+            let kronos = type_id(e, "Kronos");
+            close(
+                s.shield.hp,
+                e.base(kronos, "shieldCapacity") * 1.25,
+                "shield",
+            );
+            close(s.armor.hp, e.base(kronos, "armorHP") * 1.25, "armor");
+            close(s.hull.hp, e.base(kronos, "hp") * 1.25, "hull");
+            close(s.shield.hp, 9125.0, "shield as in EVE");
+            close(s.armor.hp, 10625.0, "armor as in EVE");
+            close(s.hull.hp, 11125.0, "hull as in EVE");
+            close(s.drones.total, 5.0, "Drones V");
+        }
+
+        #[test]
+        fn settings_change_what_is_simulated() {
+            let Some(e) = engine() else { return };
+            let all_v = e.all_skills_v();
+            let mut sim = e.simulation(KRONOS).unwrap();
+            let before = e.stats(&sim.fit(), &all_v);
+            let mut settings: Vec<Setting> = sim
+                .items
+                .iter()
+                .map(|i| Setting {
+                    state: Some(i.state),
+                    charge: i.charge,
+                    launched: i.launched,
+                })
+                .collect();
+            assert!(sim.apply(&settings[1..]).is_err(), "one setting short");
+
+            // Bastion off, guns empty, drones in the bay.
+            let bastion = index_of(&sim, "Bastion Module I");
+            settings[bastion].state = Some(State::Offline);
+            for (i, item) in sim.items.iter().enumerate() {
+                if item.name == "425mm Railgun II" {
+                    settings[i].charge = None;
+                }
+                if item.launched.is_some() {
+                    settings[i].launched = Some(0);
+                }
+            }
+            sim.apply(&settings).unwrap();
+            let after = e.stats(&sim.fit(), &all_v);
+            assert_eq!(after.drone_dps, 0.0);
+            assert_eq!(after.drones.used, 0.0);
+            assert!(after.dps < before.dps / 10.0, "only the smartbomb is left");
+            assert!(after.armor.resists[0] < before.armor.resists[0]);
+            assert!(after.max_velocity > 0.0 && before.max_velocity == 0.0);
+
+            // A state past what the module can reach is lowered; a charge it can't load
+            // unloads it.
+            settings[bastion].state = Some(State::Overload);
+            let rail = index_of(&sim, "425mm Railgun II");
+            settings[rail].charge = Some(type_id(e, "Antimatter Charge M"));
+            let drones = index_of(&sim, "Hammerhead II");
+            settings[drones].launched = Some(99);
+            sim.apply(&settings).unwrap();
+            assert_eq!(sim.items[bastion].state, State::Active);
+            assert_eq!(sim.items[rail].charge, None);
+            assert_eq!(sim.items[drones].launched, Some(5));
         }
 
         #[test]
