@@ -36,7 +36,7 @@ import { Privacy } from "./pages/Privacy";
 import { AdminLogin } from "./pages/AdminLogin";
 import { StepUpProvider } from "./components/StepUp";
 import { NAV_ITEMS, type NavItem } from "./nav";
-import { MeProvider, hasPermission, localAllowed, useMe } from "./lib/me";
+import { MeProvider, guestAllowed, hasPermission, localAllowed, useMe } from "./lib/me";
 import { useT } from "./i18n";
 
 function NotFound() {
@@ -57,6 +57,7 @@ function Guarded({ item, children }: { item: NavItem; children: React.ReactNode 
   // A recovery sign-in must add a new factor first; the local account has no pilot pages.
   if (me?.recovery && item.to !== "/security") return <Navigate to="/security" replace />;
   if (me?.local && !localAllowed(item.to)) return <Navigate to="/admin/health" replace />;
+  if (me?.guest && !guestAllowed(item.to)) return <Navigate to="/" replace />;
   if (!hasPermission(me, item.permission)) {
     return (
       <div className="rounded-xl border border-red-500/30 bg-surface p-6">

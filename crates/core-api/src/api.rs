@@ -191,6 +191,8 @@ pub async fn admin_health(
 pub struct MeResponse {
     account_id: Uuid,
     is_superadmin: bool,
+    /// In the default State (or none): only personal pages and recruitment.
+    guest: bool,
     state: Option<StateInfo>,
     permissions: Vec<String>,
     characters: Vec<CharacterInfo>,
@@ -337,6 +339,7 @@ pub async fn me(
     Ok(Json(MeResponse {
         account_id: account.account_id,
         is_superadmin: account.is_superadmin,
+        guest: account.guest,
         state: state_info,
         permissions,
         characters,
