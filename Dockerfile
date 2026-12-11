@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 
 # Sovrel: one static-ish binary with the web UI embedded.
-#   docker compose build      (or: docker build -t sovrel .)
+#   docker build -t sovrel:dev .   (releases: .github/workflows/release.yml builds and signs it)
 
 # 1. Web UI (embedded into the binary by rust-embed, so it must exist before step 2).
 #    The output is plain JS and CSS, so build it once on the build machine's platform

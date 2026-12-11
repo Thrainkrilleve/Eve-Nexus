@@ -3,7 +3,8 @@
 
 # Sovrel with Docker Compose. See docs/wiki/Installation.md ("Docker").
 #
-#   cp .env.example .env        # fill in POSTGRES_PASSWORD, VAULT_MASTER_KEYS, EVE_CLIENT_ID, EVE_CLIENT_SECRET, PUBLIC_URL
+#   cp .env.example .env        # fill in POSTGRES_PASSWORD, POSTGRES_APP_PASSWORD, VAULT_MASTER_KEYS,
+#                               # EVE_CLIENT_ID, EVE_CLIENT_SECRET, PUBLIC_URL
 #   docker compose up -d                        # Sovrel + Postgres, on http://localhost:8080 only
 #   docker compose --profile caddy up -d        # + Caddy with automatic HTTPS for SOVREL_DOMAIN
 #
@@ -12,6 +13,10 @@
 # tunnel id). The public hostname's service must be http://sovrel:8080. An empty token leaves
 # the connector idle. See docs/wiki/Installation.md for installs that used to run cloudflared
 # inside the sovrel container.
+#
+# Sovrel runs the signed release image from GHCR; nothing is built here except the small
+# cloudflared connector. Pin the exact image you verified with cosign by setting SOVREL_IMAGE to
+# ghcr.io/thrainkrilleve/sovrel@sha256:... in .env (docs/wiki/Installation.md, step 2).
 #
 # Image tags are pinned on purpose: change them deliberately, not by accident on a pull.
 
@@ -39,8 +44,7 @@ services:
       - internal
 
   sovrel:
-    build: .
-    image: sovrel:0.4.0
+    image: ${SOVREL_IMAGE:-ghcr.io/thrainkrilleve/sovrel:v0.4.0}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -56,13 +60,16 @@ services:
       BIND_ADDR: 0.0.0.0:8080
       # Caddy (.10) and the cloudflared connector (.11) may set forwarding headers. Not the
       # whole network: connections to the published port arrive from the network's gateway.
-      TRUSTED_PROXIES: 127.0.0.1/32,172.31.250.10/32,172.31.250.11/32
+      # TRUSTED_PROXIES_EXTRA adds a proxy of your own, such as nginx on this host (System
+      # Health shows its address as "Connecting peer").
+      TRUSTED_PROXIES: 127.0.0.1/32,172.31.250.10/32,172.31.250.11/32,${TRUSTED_PROXIES_EXTRA:-}
       # CF-Connecting-IP is accepted from the connector, not from Caddy (.10).
       CF_HEADER_PEERS: 127.0.0.1/32,::1/128,172.31.250.11/32
       # Set when a connector token is configured. The token itself is not passed in.
       TUNNEL_CONNECTOR: ${CLOUDFLARE_TUNNEL_TOKEN:+external}
       TUNNEL_ORIGIN: http://sovrel:8080
       TRUST_CLOUDFLARE_IPS: ${TRUST_CLOUDFLARE_IPS:-false}
+      HSTS_INCLUDE_SUBDOMAINS: ${HSTS_INCLUDE_SUBDOMAINS:-false}
       CONSENT_POLICY_VERSION: ${CONSENT_POLICY_VERSION:-4}
       AFFILIATION_INTERVAL_MINUTES: ${AFFILIATION_INTERVAL_MINUTES:-}
       DISCORD_CLIENT_ID: ${DISCORD_CLIENT_ID:-}
@@ -70,6 +77,11 @@ services:
       DISCORD_BOT_TOKEN: ${DISCORD_BOT_TOKEN:-}
       DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
       DISCORD_SET_NICKNAMES: ${DISCORD_SET_NICKNAMES:-true}
+      # Empty uses Sovrel's defaults (30, 120, 60, 60 per minute).
+      OIDC_AUTHORIZE_PER_MINUTE: ${OIDC_AUTHORIZE_PER_MINUTE:-}
+      OIDC_TOKEN_PER_MINUTE: ${OIDC_TOKEN_PER_MINUTE:-}
+      OIDC_TOKEN_IP_PER_MINUTE: ${OIDC_TOKEN_IP_PER_MINUTE:-}
+      OIDC_JWKS_PER_MINUTE: ${OIDC_JWKS_PER_MINUTE:-}
       # Empty: the project's receiver. "off" disables the report for this install.
       TELEMETRY_URL: ${TELEMETRY_URL:-}
       # "off" stops the daily check for a newer Sovrel release.

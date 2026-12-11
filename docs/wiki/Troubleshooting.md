@@ -42,18 +42,10 @@ unless pilots already have tokens stored: in that case restore the original key 
   (`docker compose exec postgres psql -U sovrel_owner -d sovrel -c "ALTER ROLE sovrel_app PASSWORD '…'"`).
 
 ### `migration … was previously applied but has been modified`
-A file in `migrations/` differs from the copy already applied. With the signed release image
-this doesn't happen. With an image built on the server it is usually line endings (Windows
-checkouts converting LF to CRLF). Restore the original files, then rebuild:
-
-```bash
-git checkout -- migrations/
-git config core.autocrlf false
-docker compose build sovrel
-docker compose up -d
-```
-
-Never "fix" this by editing the `_sqlx_migrations` table.
+A migration in the image differs from the copy already applied. The signed release images
+never change an applied migration, so this means the image is not a release image (check
+`SOVREL_IMAGE`), or the database was migrated by a modified build. Go back to the signed image
+of the release you ran before. Never "fix" this by editing the `_sqlx_migrations` table.
 
 ### `Bind for 127.0.0.1:8080 failed: port is already allocated`
 Something else on this machine uses port 8080, often a second copy of Sovrel. Stop it, or set
@@ -61,12 +53,11 @@ Something else on this machine uses port 8080, often a second copy of Sovrel. St
 443 must be free as well.
 
 ### `jsonwebtoken has no crypto backend`
-The image was built with modified dependencies. Use the signed release image, or build from an
-unmodified checkout.
+The image was built with modified dependencies. Use the signed release image.
 
 ### The site only says "Sovrel Core API is running. Build web/dist…"
-The image was built without the web interface, which only happens outside the repository's
-`Dockerfile`. Use the signed release image, or build with `docker compose build sovrel`.
+The image was built without the web interface, which the release images never are. Use the
+signed release image (check `SOVREL_IMAGE`).
 
 ---
 
@@ -197,8 +188,8 @@ persists, check <https://status.eveonline.com> and outbound access to `esi.evete
 Sovrel can't confirm the connection is HTTPS. Either the proxy doesn't send `X-Forwarded-Proto`
 (add `proxy_set_header X-Forwarded-Proto $scheme;` in nginx), or the proxy's IP isn't in
 `TRUSTED_PROXIES`. Compare "Connecting peer" on the System Health page with `TRUSTED_PROXIES`.
-Compose trusts only its own Caddy and `cloudflared`; a proxy of your own needs
-[an override](Installation.md#option-c-a-reverse-proxy-you-already-run).
+Compose trusts only its own Caddy and `cloudflared`; a proxy of your own goes in
+`TRUSTED_PROXIES_EXTRA` ([Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run)).
 
 ### "Cloudflare traffic detected (CF-Ray present) while TRUST_CLOUDFLARE_IPS=false…"
 Traffic comes through Cloudflare, but Sovrel records Cloudflare's IP instead of the pilot's. Set

@@ -18,30 +18,23 @@ git fetch --tags
 git checkout v0.5.0          # the release you're moving to
 ```
 
-**With the signed release image** (the `docker-compose.override.yml` from
-[Installation, step 2](Installation.md#recommended-the-signed-release-image)): verify the new
-tag with `cosign verify` as described there, put the new digest in the override file, then:
+Verify the new tag with `cosign verify` as in
+[Installation, step 2](Installation.md#2-get-sovrel-and-check-the-image), put the new digest in
+`SOVREL_IMAGE` in `.env`, then:
 
 ```bash
-docker compose pull sovrel
+docker compose pull
 docker compose up -d
 ```
 
-**With an image built on the server:**
-
-```bash
-docker compose build sovrel
-docker compose up -d
-```
-
-Add `--profile caddy` to `docker compose up` if you use the built-in Caddy. `docker compose up -d`
-also rebuilds the `cloudflared` image when its version changes.
+Add `--profile caddy` to both if you use the built-in Caddy. `docker compose up -d` also
+rebuilds the small `cloudflared` image when its version changes.
 
 Database changes apply automatically when the new version starts ("migrations verified" in
 `docker compose logs sovrel`).
 
 To roll back, restore the backup taken before the upgrade and go back to the previous release
-(its tag, and its digest in the override file). Newer database changes are not undone
+(its tag, and its digest in `SOVREL_IMAGE`). Newer database changes are not undone
 automatically, so a backup is the only way back.
 
 The release that runs `cloudflared` in its own container reuses `172.31.250.0/24` for the edge
@@ -53,9 +46,8 @@ hostname's service must be `http://sovrel:8080`; see
 [Installation, Option A](Installation.md#option-a-cloudflare-tunnel-no-open-ports).
 
 > **Never edit files in `migrations/`.** Sovrel checks each one byte-for-byte against what it has
-> already applied. When Compose builds the image on the server, the migrations come from your
-> checkout: on Windows, make sure Git doesn't rewrite line endings (the repository's
-> `.gitattributes` forces LF; keep it). See
+> already applied. The release image carries its own copy, so this only comes up with an image
+> built from a modified checkout. See
 > [Troubleshooting → migration was modified](Troubleshooting.md#migration--was-previously-applied-but-has-been-modified).
 
 ## Backups
@@ -122,8 +114,8 @@ Rotate when someone who had the key leaves, or on a schedule.
 
 Also note:
 - Sovrel's OIDC signing keys move to the new key when Sovrel starts.
-- Sovrel stores no tunnel tokens, so the tunnel is not affected. A Cloudflare API token
-  stored by an older version is moved to the new key at start.
+- The stored Cloudflare API token (Admin → Tunnel) moves to the new key when Sovrel starts.
+  The connector token is never stored, so the tunnel keeps running.
 - Anyone in the middle of signing in when you restart has to start again (their sign-in cookie
   was protected by the old key). Existing sessions are not affected.
 - **Lost the key entirely?** Set a new `1:<new>` key. Every stored token becomes unusable, so
@@ -1099,16 +1091,21 @@ as who did it.
 `cloudflared` is a separate container. This page does not start it, and it does not show the
 connector's log.
 
-- **Create** shows the connector token once and does not store it or the API token. Put the
-  connector token in `CLOUDFLARE_TUNNEL_TOKEN` and run `docker compose up -d`. The public
-  hostname's service is `http://sovrel:8080`. Paste the API token again for any later change.
-- **Change** moves the tunnel to another hostname. The API token is required each time.
-  Copy the new connector token into `CLOUDFLARE_TUNNEL_TOKEN`.
-- **Remove** deletes the tunnel and its DNS record at Cloudflare. Paste the API token when
-  asked. If Cloudflare refuses part of it (a connection is still up, or the token was
-  revoked), the page lists what is left to delete by hand. Stop the connector first with
-  `docker compose stop cloudflared`. There is no button that turns the connector off from
+- **Create** stores the Cloudflare API token, sealed with the vault key, and shows the
+  connector token once without storing it. Put the connector token in
+  `CLOUDFLARE_TUNNEL_TOKEN` and run `docker compose up -d`. The public hostname's service is
+  `http://sovrel:8080`.
+- **Change** moves the tunnel to another hostname. Leave the token empty to use the stored one,
+  or paste a new token to replace it (for example after rolling the token at Cloudflare). Copy
+  the new connector token into `CLOUDFLARE_TUNNEL_TOKEN`.
+- **Remove** deletes the tunnel and its DNS record at Cloudflare with the stored token, and
+  deletes the stored token. If Cloudflare refuses part of it (a connection is still up, or the
+  token was revoked), the page lists what is left to delete by hand. Stop the connector first
+  with `docker compose stop cloudflared`. There is no button that turns the connector off from
   inside Sovrel.
+- **Rotating the vault key** moves the stored API token to the new key when Sovrel starts
+  ("Cloudflare API token re-sealed with the new vault key" in the log). If the key it was
+  sealed with is removed first, the page asks for the token again.
 - Restart the connector with `docker compose restart cloudflared`.
 
 Every change is in the audit log (`tunnel.*`). With `CLOUDFLARE_TUNNEL_TOKEN` set (the connector
