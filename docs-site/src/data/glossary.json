@@ -1,0 +1,63 @@
+{
+  "Alliance Auth": {
+    "definition": "The Django-based auth and member-management platform many EVE alliances run. Sovrel replaces it and can import its data.",
+    "href": "/wiki/Operations/#importing-from-alliance-auth",
+    "aliases": [
+      "AA"
+    ]
+  },
+  "ESI": {
+    "definition": "EVE Swagger Interface: CCP's public API for EVE Online. Sovrel uses it, with each pilot's consent, to read character, corporation and alliance data.",
+    "href": "https://developers.eveonline.com/",
+    "aliases": [
+      "EVE Swagger Interface"
+    ]
+  },
+  "EVE SSO": {
+    "definition": "EVE Online's single sign-on. Pilots sign in to Sovrel with it, so Sovrel never sees their EVE password.",
+    "href": "https://developers.eveonline.com/"
+  },
+  "SDE": {
+    "definition": "Static Data Export: CCP's download of EVE's fixed game data, such as ship types and their names. Sovrel imports it for names and the sign-in screen's ships.",
+    "aliases": [
+      "Static Data Export"
+    ]
+  },
+  "Scope": "A permission an EVE application asks for at sign-in, such as reading a character's skills. A pilot sees the scopes and can say no.",
+  "Alt": "Another character the same pilot plays. Pilots link their alts to their main character in Sovrel.",
+  "Coalition": "A group of alliances that work together. Sovrel can run one coalition, several alliances or a single corporation.",
+  "SRP": {
+    "definition": "Ship replacement programme: an alliance or corporation pays pilots back for ships lost on approved fleets.",
+    "aliases": [
+      "ship replacement"
+    ]
+  },
+  "PAP": {
+    "definition": "Participation link: a record that a pilot was on a fleet, used for attendance and rewards.",
+    "aliases": [
+      "PAPs"
+    ]
+  },
+  "Doctrine": "An alliance's standard set of ships and fittings for a kind of fleet.",
+  "ISK": "Interstellar Kredits, EVE Online's currency.",
+  "OIDC": {
+    "definition": "OpenID Connect: the standard other apps use to let people sign in with Sovrel.",
+    "href": "/wiki/Connecting-Apps/",
+    "aliases": [
+      "OpenID Connect"
+    ]
+  },
+  "Add-on": {
+    "definition": "A WebAssembly package that adds a feature to Sovrel without changing Sovrel itself. Admins approve what each add-on may do.",
+    "href": "/wiki/Writing-Add-ons/"
+  },
+  "Superadmin": "An account that bypasses every permission check. The first one is set on the server during installation; give it only to people who should have full control.",
+  "Vault key": "The key that encrypts every pilot's ESI token stored in the database. A database backup without it can't decrypt those tokens, so back it up separately.",
+  "Emergency revoke": {
+    "definition": "Admin → Emergency: revokes every stored ESI token at CCP, wipes the stored copies and ends every Sovrel session and app token. The control for leaked tokens.",
+    "href": "/security/incident-runbook/",
+    "aliases": [
+      "kill switch"
+    ]
+  }
+}

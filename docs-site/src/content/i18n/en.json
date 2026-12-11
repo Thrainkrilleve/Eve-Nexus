@@ -16,5 +16,12 @@
   "sidebar.connecting-apps": "Connecting apps",
   "sidebar.writing-add-ons": "Writing add-ons",
   "sidebar.development": "Development",
-  "sidebar.translating": "Translating"
+  "sidebar.translating": "Translating",
+  "sovrel.copyPage": "Copy page",
+  "sovrel.copied": "Copied",
+  "sovrel.copyPageTitle": "Copy this page as Markdown",
+  "sidebar.changelog": "Changelog",
+  "sidebar.pdf": "Offline copy (PDF)",
+  "sidebar.glossary": "Glossary",
+  "sidebar.blog": "Blog"
 }

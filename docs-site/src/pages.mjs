@@ -41,6 +41,26 @@ export const PAGES = [
   'translating.md',
 ];
 
+// Who each page is for: its tags (starlight-tags; the tags are defined in src/data/tags.yml).
+// Keyed by English source page. Only the English page carries them; see loader.mjs.
+export const TAGS = {
+  'wiki/Using-Sovrel.md': ['pilots', 'leaders', 'admins'],
+  'wiki/Home.md': ['operators'],
+  'wiki/Requirements.md': ['operators'],
+  'wiki/Installation.md': ['operators'],
+  'wiki/Configuration.md': ['operators', 'admins'],
+  'wiki/Operations.md': ['operators', 'admins'],
+  'wiki/Troubleshooting.md': ['operators', 'admins'],
+  'security/incident-runbook.md': ['operators', 'admins'],
+  'wiki/Getting-Help.md': ['pilots', 'leaders', 'admins', 'operators'],
+  'wiki/Architecture.md': ['operators', 'developers'],
+  'wiki/Telemetry.md': ['operators'],
+  'wiki/Connecting-Apps.md': ['developers', 'admins'],
+  'wiki/Writing-Add-ons.md': ['developers'],
+  'wiki/Development.md': ['developers'],
+  'translating.md': ['translators'],
+};
+
 const LOCALE_SUFFIX = new RegExp(`\\.(${Object.keys(LOCALES).join('|')})\\.md$`);
 
 /** Splits `wiki/Installation.ru.md` into { locale: 'ru', source: 'wiki/Installation.md' }. */

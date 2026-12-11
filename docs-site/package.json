@@ -5,16 +5,35 @@
   "type": "module",
   "scripts": {
     "dev": "astro dev",
-    "build": "astro build && node scripts/check-links.mjs",
+    "build": "astro build && node scripts/make-pdf.mjs && node scripts/check-links.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
     "@astrojs/markdown-satteri": "0.4.10",
     "@astrojs/starlight": "0.43.3",
     "astro": "7.5.0",
-    "github-slugger": "2.0.0"
+    "astro-mermaid": "2.2.2",
+    "github-slugger": "2.0.0",
+    "mermaid": "12.4.1",
+    "starlight-announcement": "2.0.0",
+    "starlight-blog": "0.31.1",
+    "starlight-changelogs": "0.7.2",
+    "starlight-codeblock-fullscreen": "2.0.0",
+    "starlight-image-zoom": "0.16.3",
+    "starlight-llms-txt": "0.12.0",
+    "starlight-seo": "1.0.0",
+    "starlight-sidebar-topics": "0.9.0",
+    "starlight-static-glossary": "0.3.0",
+    "starlight-tags": "2.0.1",
+    "starlight-telescope": "2.0.0"
   },
   "devDependencies": {
+    "playwright-core": "1.66.0",
     "wrangler": "4.173.1"
+  },
+  "overrides": {
+    "@ascorbic/loader-utils": {
+      "astro": "7.5.0"
+    }
   }
 }

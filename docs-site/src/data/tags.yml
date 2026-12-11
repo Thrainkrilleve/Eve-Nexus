@@ -1,0 +1,53 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Who a page is for. Pages get their tags from TAGS in src/pages.mjs (starlight-tags).
+tags:
+  pilots:
+    label: { en: Pilots, de: Piloten, ru: Пилоты, zh-CN: 飞行员 }
+    description:
+      en: Signing in, linking alts and choosing what you share.
+      de: Anmelden, Alts verknüpfen und festlegen, was du teilst.
+      ru: Вход, привязка альтов и выбор того, чем делиться.
+      zh-CN: 登录、关联小号，以及决定分享什么。
+    priority: 5
+  leaders:
+    label: { en: Leaders, de: Leiter, ru: Лидеры, zh-CN: 领导 }
+    description:
+      en: Seeing your members and what they fly.
+      de: Deine Mitglieder sehen und was sie fliegen.
+      ru: Твои участники и на чём они летают.
+      zh-CN: 查看你的成员以及他们会开的船。
+    priority: 4
+  admins:
+    label: { en: Admins, de: Admins, ru: Админы, zh-CN: 管理员 }
+    description:
+      en: Deciding who gets in and what they can do.
+      de: Festlegen, wer hineinkommt und was er tun darf.
+      ru: Кто может войти и что ему можно делать.
+      zh-CN: 决定谁能进入、能做什么。
+    priority: 3
+  operators:
+    label: { en: Operators, de: Betreiber, ru: Операторы, zh-CN: 运维人员 }
+    description:
+      en: Installing, running, upgrading and backing up the server.
+      de: Den Server installieren, betreiben, aktualisieren und sichern.
+      ru: Установка, работа, обновление и резервное копирование сервера.
+      zh-CN: 安装、运行、升级和备份服务器。
+    priority: 2
+  developers:
+    label: { en: Developers, de: Entwickler, ru: Разработчики, zh-CN: 开发者 }
+    description:
+      en: Connecting apps, writing add-ons and working on Sovrel.
+      de: Apps anbinden, Add-ons schreiben und an Sovrel arbeiten.
+      ru: Подключение приложений, написание дополнений и работа над Sovrel.
+      zh-CN: 接入应用、编写插件以及参与 Sovrel 开发。
+    priority: 1
+  translators:
+    label: { en: Translators, de: Übersetzer, ru: Переводчики, zh-CN: 译者 }
+    description:
+      en: Translating Sovrel and these docs.
+      de: Sovrel und diese Dokumentation übersetzen.
+      ru: Перевод Sovrel и этой документации.
+      zh-CN: 翻译 Sovrel 和本文档。
+    priority: 0

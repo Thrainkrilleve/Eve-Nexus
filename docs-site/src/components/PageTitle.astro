@@ -1,0 +1,79 @@
+---
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Starlight's page title with a "Copy page" button that copies the page's Markdown
+// (published by integrations/page-markdown.mjs), for pasting into an AI tool or an issue.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { markdownPathOf } from '../integrations/page-markdown.mjs';
+
+const route = Astro.locals.starlightRoute;
+// Generated pages (blog lists, tags, changelog, glossary) have no Markdown of their own.
+const isDocsPage = route.entry.filePath?.startsWith('../docs/') ?? false;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const href = isDocsPage ? `${base}${markdownPathOf(route.entry.id)}` : undefined;
+---
+
+<Default />
+{href && (
+  <copy-page class="sl-flex print:hidden" data-href={href} data-copied={Astro.locals.t('sovrel.copied')}>
+    <button type="button" title={Astro.locals.t('sovrel.copyPageTitle')}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>
+      <span>{Astro.locals.t('sovrel.copyPage')}</span>
+    </button>
+    <a href={href}>.md</a>
+  </copy-page>
+)}
+
+<script>
+  class CopyPage extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button');
+      const label = button?.querySelector('span');
+      if (!button || !label) return;
+      const original = label.textContent;
+      button.addEventListener('click', async () => {
+        try {
+          const res = await fetch(this.dataset.href!);
+          await navigator.clipboard.writeText(await res.text());
+          label.textContent = this.dataset.copied ?? original;
+          setTimeout(() => (label.textContent = original), 2000);
+        } catch {
+          location.href = this.dataset.href!;
+        }
+      });
+    }
+  }
+  customElements.define('copy-page', CopyPage);
+</script>
+
+<style>
+  copy-page {
+    gap: 0.75rem;
+    align-items: center;
+    margin-top: 0.75rem;
+    font-size: var(--sl-text-sm);
+  }
+  button {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+  a {
+    color: var(--sl-color-gray-3);
+    font-family: var(--sl-font-mono);
+  }
+</style>

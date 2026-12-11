@@ -16,5 +16,12 @@
   "sidebar.connecting-apps": "连接应用",
   "sidebar.writing-add-ons": "编写插件",
   "sidebar.development": "开发",
-  "sidebar.translating": "翻译"
+  "sidebar.translating": "翻译",
+  "sovrel.copyPage": "复制页面",
+  "sovrel.copied": "已复制",
+  "sovrel.copyPageTitle": "将本页复制为 Markdown",
+  "sidebar.changelog": "更新日志",
+  "sidebar.pdf": "离线版 (PDF)",
+  "sidebar.glossary": "术语表",
+  "sidebar.blog": "博客"
 }
