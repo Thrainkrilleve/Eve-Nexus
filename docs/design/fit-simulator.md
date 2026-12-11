@@ -95,6 +95,8 @@ No pilot data leaves the server: the download is a plain GET of a public package
     are listed without stats.
 - **Fitting rules:** the engine also reports what EVE would not let you fit or run with those
   skills, such as CPU or powergrid over the limit. These show as warnings under the stats.
+  The cargo hold's volume is not checked: a fit's cargo list is a suggestion, and one copied
+  from EVE can list more than the hold takes (a Caiman's listed 3,726 m³ for its 2,750 m³).
 
 ## Stats shown
 
@@ -127,11 +129,13 @@ A sieged Caiman checked against EVE (test below) shows the usual causes of a dif
   (814,343.8) and EHP (1,832,079). A character's own profile starts with its active clone's
   implants, so it matches without changes; boosters have to be set by hand.
 - **Fleet boosts,** which Sovrel doesn't simulate.
-- **A different fit.** EVE showed 4.7% more launcher damage than the stored doctrine fit
-  gives. No skill, implant or booster (alone, or two together with a missile skill at IV)
-  comes to that, and the engine's torpedo damage matches a hand calculation, so the ship in
-  game most likely has other low slots (a different Ballistic Control System) than the
-  doctrine.
+- **Still open: launcher damage.** With the fit copied from EVE, the right skills and
+  implants, everything above matches, fighters included (2,560.2), but EVE shows 7,859.6 DPS
+  for the three XL torpedo launchers and the engine 7,506.9 (4.7% less). The engine's number
+  is what the items' attributes give by hand (14.09 s between launches, 35,269 damage a
+  torpedo); no other charge, skill, implant or booster in the data comes to EVE's. EVE's
+  rate of fire and torpedo damage for the fitted launcher (*Show Info*) would show which
+  side the gap is on.
 - **The CPU line.** EVE's fitting window shows CPU left over as well as used; 98.5 is what is
   left of 1,325 when 1,226.5 is used.
 
@@ -171,7 +175,8 @@ A sieged Caiman checked against EVE (test below) shows the usual causes of a dif
   comes in (guns without ammo, drones listed with the cargo): ammo loaded from the cargo, drones
   launched, layer HP as EVE shows it (9,125 / 10,625 / 11,125 at all V), and settings that
   turn Bastion off, unload the guns, recall the drones and are held to what each item can do.
-  A sieged Caiman (XL torpedoes, shield tank, light fighters) checked against EVE's fitting window,
+  A sieged Caiman as copied from EVE (XL torpedoes, shield tank, light fighters) checked against
+  EVE's fitting window,
   at all skills V and with the four skills the in-game pilot has at IV (align, fighter bay,
   fighter damage, shield resists), then with the pilot's implants (shield HP, powergrid, EHP);
   and how implants and boosters are listed and checked.

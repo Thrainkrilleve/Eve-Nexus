@@ -566,11 +566,13 @@ impl Engine {
             .violations
             .iter()
             .flatten()
+            // The fighter bay is worked out below. Cargo is left out: a fit's cargo list is a
+            // suggestion, and one copied from EVE can list more than the hold takes.
             .filter(|v| {
                 !matches!(
                     v.rule,
                     Rule::Resource {
-                        resource: Resource::FighterBay,
+                        resource: Resource::FighterBay | Resource::CargoBay,
                         ..
                     }
                 )
@@ -1646,19 +1648,18 @@ Equite I x44
             );
         }
 
-        /// A doctrine Caiman in siege. Its lows and rigs were worked out from the stats the fit
-        /// page showed for the stored fit (EHP 1,602,563 at all skills V, 300 calibration,
-        /// 790,625 powergrid); the fighters stored with it are not known, so Dragonfly II stand in.
-        const CAIMAN: &str = "[Caiman, Siege]
-Ballistic Control System II
-Ballistic Control System II
-Ballistic Control System II
-Ballistic Control System II
-[Empty Low slot]
+        /// A Caiman as EVE's fitting window copies it: launchers without charges, ammo, cap
+        /// charges and fighters listed with the rest of the hold.
+        const CAIMAN: &str = "[Caiman, The Feeder]
+Caldari Navy Ballistic Control System
+Caldari Navy Ballistic Control System
+Caldari Navy Ballistic Control System
+Imperial Navy Drone Damage Amplifier
+Imperial Navy Drone Damage Amplifier
 
-Dark Blood Capital Capacitor Booster, Navy Cap Booster 3200
-Dark Blood Capital Capacitor Booster, Navy Cap Booster 3200
 CONCORD Capital Shield Extender
+Capital F-RX Compact Capacitor Booster
+Dark Blood Capital Capacitor Booster
 Dread Guristas Multispectrum Shield Hardener
 CONCORD Capital Shield Booster
 Dread Guristas Shield Boost Amplifier
@@ -1666,30 +1667,65 @@ Dread Guristas Shield Boost Amplifier
 
 Siege Module II
 Fighter Support Unit II
-TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
-TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
-TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
+TE-2100 Ample XL Torpedo Launcher
+TE-2100 Ample XL Torpedo Launcher
+TE-2100 Ample XL Torpedo Launcher
 
+Capital Ancillary Current Router II
 Capital EM Shield Reinforcer II
 Capital Thermal Shield Reinforcer II
-Capital Ancillary Current Router II
 
 
-Dragonfly II x12
+
+
+Guristas Nova XL Torpedo x600
+Navy Cap Booster 3200 x31
+Guristas Scourge XL Torpedo x597
+Guristas Inferno XL Torpedo x600
+Guristas Mjolnir XL Torpedo x702
+
+Dragonfly I x27
+Firbolg I x23
 ";
 
-        /// Checked against EVE's fitting window for the same ship in siege, flown by a pilot
-        /// with four skills at IV: the numbers that match, and the ones those skills explain.
+        /// Checked against EVE's fitting window for the same ship in siege with two Firbolg
+        /// squadrons out, flown by a pilot with four skills at IV and a Mid-grade Nirvana set
+        /// plus an EG-603. Everything matches but the launchers (see the design doc).
         #[test]
         fn a_sieged_caiman_matches_eve() {
             let Some(e) = engine() else { return };
-            let sim = e.simulation(CAIMAN).unwrap();
+            let mut sim = e.simulation(CAIMAN).unwrap();
+            // The torpedoes the hold has most of; two Firbolg squadrons, as EVE had out.
+            let launcher = index_of(&sim, "TE-2100 Ample XL Torpedo Launcher");
+            assert_eq!(
+                sim.items[launcher].charge,
+                Some(type_id(e, "Guristas Mjolnir XL Torpedo"))
+            );
+            let mut settings: Vec<Setting> = sim
+                .items
+                .iter()
+                .map(|i| Setting {
+                    state: Some(i.state),
+                    charge: i.charge,
+                    launched: i.launched,
+                })
+                .collect();
+            settings[index_of(&sim, "Dragonfly I")].launched = Some(0);
+            settings[index_of(&sim, "Firbolg I")].launched = Some(2);
+            sim.apply(&settings).unwrap();
+            let fit = sim.fit();
+
             let all_v = e.all_skills_v();
-            let s = e.stats(&sim.fit(), &all_v);
-            assert!(s.problems.is_empty(), "{:?}", s.problems);
+            let s = e.stats(&fit, &all_v);
+            // Without the EG-603 the fit is 508 MW over.
+            assert_eq!(
+                s.problems,
+                vec!["Powergrid over the limit: 791133 of 790625 used".to_string()]
+            );
             // Siege: XL torpedoes at triple damage and a fifth of the launch time.
-            close(s.volley, 104_052.73, "volley");
-            close(s.dps - s.fighter_dps, 7_507.0, "launcher dps");
+            close(s.volley, 105_807.07, "volley");
+            close(s.dps - s.fighter_dps, 7_506.9, "launcher dps");
+            close(s.fighter_dps, 2_666.9, "fighter dps");
             close(s.ehp, 1_602_562.69, "ehp");
             close(s.shield.hp, 330_250.0, "shield");
             close(s.armor.hp, 134_750.0, "armor");
@@ -1724,26 +1760,8 @@ Dragonfly II x12
             ] {
                 iv.insert(type_id(e, name), 4);
             }
-            let t = e.stats(&sim.fit(), &iv);
-            // EVE: 270.96 s, 48,000 m³, fighters at 0.96 of all V (2,560.2 against 2,666.9).
-            close(
-                (t.align_time * 100.0).round() / 100.0,
-                270.96,
-                "align at IV",
-            );
-            close(t.fighter_bay.total, 48_000.0, "fighter bay at IV");
-            close(t.fighter_dps, s.fighter_dps * 0.96, "fighters at IV");
-            // Mjolnir is EM: the Caldari Dreadnought kinetic and thermal bonus doesn't touch it.
-            close(
-                t.dps - t.fighter_dps,
-                s.dps - s.fighter_dps,
-                "launchers at IV",
-            );
-            // EVE: 64 / 71 / 69 / 74.
-            assert_eq!(pct(t.shield.resists), [63.5, 70.8, 68.5, 73.8]);
-
-            // And the pilot's implants: Mid-grade Nirvana Alpha to Epsilon in slots 1 to 5,
-            // 'Squire' Power Grid Management EG-603 in slot 6.
+            // And Mid-grade Nirvana Alpha to Epsilon in slots 1 to 5, 'Squire' Power Grid
+            // Management EG-603 in slot 6.
             let implants: Vec<i32> = [
                 "Mid-grade Nirvana Alpha",
                 "Mid-grade Nirvana Beta",
@@ -1755,12 +1773,27 @@ Dragonfly II x12
             .map(|n| type_id(e, n))
             .to_vec();
             assert_eq!(e.clean_augments(&implants), implants);
-            let u = e.stats_with(&sim.fit(), &iv, &implants);
+            let t = e.stats_with(&fit, &iv, &implants);
+            assert!(t.problems.is_empty(), "{:?}", t.problems);
+            // EVE: align 270.96 s, fighter bay 48,000 m³, fighters 2,560.2 DPS.
+            close(
+                (t.align_time * 100.0).round() / 100.0,
+                270.96,
+                "align at IV",
+            );
+            close(t.fighter_bay.total, 48_000.0, "fighter bay at IV");
+            close(t.fighter_dps, 2_560.2, "fighters at IV");
+            // EVE: 64 / 71 / 69 / 74.
+            assert_eq!(pct(t.shield.resists), [63.5, 70.8, 68.5, 73.8]);
             // EVE: shield 417,620, powergrid 814,343.8, EHP 1,832,079. The Nirvana set raises
             // shield HP; the EG-603 adds 3% powergrid.
-            close(u.shield.hp, 417_628.13, "shield with implants");
-            close(u.powergrid.total, 814_343.75, "powergrid with implants");
-            close(u.ehp.round(), 1_832_080.0, "ehp with implants");
+            close(t.shield.hp, 417_628.13, "shield with implants");
+            close(t.powergrid.total, 814_343.75, "powergrid with implants");
+            close(t.ehp.round(), 1_832_080.0, "ehp with implants");
+            // EVE shows 7,859.6 for the launchers (10,419.8 in all); the engine's matches a
+            // hand calculation from the items' attributes. Kept here so a change shows.
+            close(t.dps - t.fighter_dps, 7_506.9, "launchers at IV");
+
             // Two of the same slot: the later one stays; anything else is dropped.
             let alpha = type_id(e, "Mid-grade Nirvana Alpha");
             let high = type_id(e, "High-grade Nirvana Alpha");
