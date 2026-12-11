@@ -1,14 +1,15 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "aa-sovrel-export"
 version = "0.1.0"
 description = "Read-only export of an Alliance Auth install for Sovrel's import"
-license = "AGPL-3.0-only"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.10"
 dependencies = ["allianceauth>=4.0"]
 

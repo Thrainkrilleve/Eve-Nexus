@@ -49,8 +49,16 @@ impl RateLimitTracker {
     /// Interactive callers use this to skip ESI instead of blocking a user request on
     /// [`Self::wait_if_needed`].
     pub async fn error_budget_low(&self) -> bool {
+        self.error_budget_below(ERROR_BUDGET_FLOOR).await.is_some()
+    }
+
+    /// While no more than `floor` errors are left in the window, how long until it resets.
+    /// Add-ons stop at a higher floor than Sovrel, so they can't spend the errors Sovrel
+    /// needs.
+    pub async fn error_budget_below(&self, floor: u32) -> Option<Duration> {
         let guard = self.error_limit.read().await;
-        guard.remaining <= ERROR_BUDGET_FLOOR && guard.reset_at > Instant::now()
+        let now = Instant::now();
+        (guard.remaining <= floor && guard.reset_at > now).then(|| guard.reset_at - now)
     }
 
     /// Stops all requests through this tracker for `dur` (e.g. a CCP monolith 520 backoff).
@@ -124,6 +132,13 @@ impl RateLimitTracker {
             );
         }
 
+        self.record_error_limit(status, headers).await;
+    }
+
+    /// Updates the global error budget only. For responses to requests Sovrel didn't make
+    /// itself (an add-on's `fetch`): their rate-limit buckets belong to another client, but
+    /// the error budget is per IP, so it is shared.
+    pub async fn record_error_limit(&self, status: u16, headers: &HeaderMap) {
         // Legacy global error limit headers (mutually exclusive with X-Ratelimit-*).
         // HTTP 420 means the budget is already exhausted: stop everything until the reset,
         // even if the response omitted the remain header.
@@ -218,6 +233,33 @@ mod tests {
         assert!(
             t.error_budget_low().await,
             "420 without headers still pauses"
+        );
+    }
+
+    #[tokio::test]
+    async fn add_on_answers_share_the_error_budget_but_not_the_buckets() {
+        let t = RateLimitTracker::default();
+        assert!(t.error_budget_below(50).await.is_none());
+        t.record_error_limit(
+            404,
+            &headers(&[
+                ("x-esi-error-limit-remain", "40"),
+                ("x-esi-error-limit-reset", "30"),
+                ("x-ratelimit-group", "char-location"),
+                ("x-ratelimit-remaining", "0"),
+            ]),
+        )
+        .await;
+        // Add-ons stop at 50; Sovrel's own calls go on.
+        let wait = t
+            .error_budget_below(50)
+            .await
+            .expect("below the add-on floor");
+        assert!(wait <= Duration::from_secs(30));
+        assert!(!t.error_budget_low().await);
+        assert!(
+            t.buckets.read().await.is_empty(),
+            "another client's bucket isn't ours"
         );
     }
 

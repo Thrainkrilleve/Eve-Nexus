@@ -7,12 +7,14 @@
 //!   arguments, sockets or name lookups. Everything else is the `sovrel:addon` imports, which
 //!   Sovrel answers for that one add-on.
 //! - **Limits.** 64 MB of memory per instance; 5 seconds of wall time per request and 60 per
-//!   job (epoch interruption, ticked every 100 ms); at most [`CONCURRENCY`] calls of one add-on
-//!   at once, requests and jobs together.
+//!   job (epoch interruption, ticked every 100 ms, and a host call such as `fetch` is cut off
+//!   at the same moment); at most [`CONCURRENCY`] calls of one add-on at once, requests and
+//!   jobs together.
 //! - **Network.** `fetch` reaches only the hosts the admin approved ([`super::net`]).
 //! - **Sovrel.** Members, ESI tokens and Discord only as approved ([`super::org`]).
 //! - **Compiled once.** A component is compiled the first time it runs in this process (or at
-//!   install) and kept by the sha256 of its `addon.wasm`.
+//!   install) and kept by the sha256 of its `addon.wasm`, until an update or uninstall replaces
+//!   it. A package under review is compiled but not kept.
 //!
 //! Calls run on a blocking thread. The host imports reach the database with
 //! `Handle::block_on`, which is allowed there.
@@ -99,26 +101,39 @@ fn runtime() -> &'static Runtime {
     })
 }
 
-/// Compiles `wasm` (or finds it compiled) and checks it is a Sovrel add-on. Slow the first
-/// time (seconds): call it on a blocking thread.
+/// Finds `wasm` compiled, or compiles it and keeps it for the next call. Only an installed
+/// add-on's current code belongs here: [`forget`] drops it on update and uninstall. Slow the
+/// first time (seconds): call it on a blocking thread.
 pub fn prepare(wasm: &[u8], sha: [u8; 32]) -> Result<AddonPre<Ctx>, String> {
-    let rt = runtime();
-    if let Some(pre) = rt.compiled.lock().expect("cache lock").get(&sha) {
+    if let Some(pre) = runtime().compiled.lock().expect("cache lock").get(&sha) {
         return Ok(pre.clone());
     }
+    let pre = compile(wasm)?;
+    keep(sha, pre.clone());
+    Ok(pre)
+}
+
+/// Compiles `wasm` and checks it is a Sovrel add-on, without keeping it: a package under
+/// review may never be installed. Slow (seconds): call it on a blocking thread.
+pub fn compile(wasm: &[u8]) -> Result<AddonPre<Ctx>, String> {
+    let rt = runtime();
     let component = wasmtime::component::Component::new(&rt.engine, wasm)
         .map_err(|e| format!("addon.wasm isn't a WebAssembly component: {e:#}"))?;
     let pre = rt
         .linker
         .instantiate_pre(&component)
         .map_err(|e| format!("addon.wasm asks for something Sovrel doesn't provide: {e:#}"))?;
-    let pre = AddonPre::new(pre)
-        .map_err(|e| format!("addon.wasm isn't built for Sovrel's add-on interface: {e:#}"))?;
-    rt.compiled
+    AddonPre::new(pre)
+        .map_err(|e| format!("addon.wasm isn't built for Sovrel's add-on interface: {e:#}"))
+}
+
+/// Keeps compiled code for an installed add-on, so its first call doesn't compile again.
+pub fn keep(sha: [u8; 32], pre: AddonPre<Ctx>) {
+    runtime()
+        .compiled
         .lock()
         .expect("cache lock")
-        .insert(sha, pre.clone());
-    Ok(pre)
+        .insert(sha, pre);
 }
 
 /// Whether the component can run jobs.
@@ -144,7 +159,12 @@ pub struct Ctx {
     state: AppState,
     who: Who,
     rt: tokio::runtime::Handle,
+    /// When the call's time runs out: host calls are cut off here.
+    deadline: tokio::time::Instant,
 }
+
+/// What a host call returns when the call's time ran out while it waited.
+const TIME_UP: &str = "Sovrel stopped this host call: the add-on's time ran out";
 
 impl WasiView for Ctx {
     fn ctx(&mut self) -> WasiCtxView<'_> {
@@ -160,43 +180,40 @@ impl sovrel::addon::types::Host for Ctx {}
 impl sovrel::addon::org::Host for Ctx {
     fn characters(&mut self, account_id: String) -> Result<Vec<OrgCharacter>, String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt
-            .block_on(async { org::characters(state, who, &account_id).await })
+        self.block(async { org::characters(state, who, &account_id).await })
     }
 
     fn members(&mut self) -> Result<Vec<OrgMember>, String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt.block_on(async { org::members(state, who).await })
+        self.block(async { org::members(state, who).await })
     }
 
     fn groups(&mut self) -> Result<Vec<OrgSlugged>, String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt.block_on(async { org::groups(state, who).await })
+        self.block(async { org::groups(state, who).await })
     }
 
     fn states(&mut self) -> Result<Vec<OrgSlugged>, String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt.block_on(async { org::states(state, who).await })
+        self.block(async { org::states(state, who).await })
     }
 
     fn esi_token(&mut self, character_id: i64) -> Result<OrgEsiToken, String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt
-            .block_on(async { org::esi_token(state, who, character_id).await })
+        self.block(async { org::esi_token(state, who, character_id).await })
     }
 
     fn discord_send(&mut self, text: String) -> Result<(), String> {
         let (state, who) = (&self.state, &self.who);
-        self.rt
-            .block_on(async { org::discord_send(state, who, &text).await })
+        self.block(async { org::discord_send(state, who, &text).await })
     }
 }
 
 impl sovrel::addon::net::Host for Ctx {
     fn fetch(&mut self, req: HttpRequest) -> Result<HttpResponse, String> {
         let (id, slug, hosts) = (self.addon_id, self.slug.clone(), self.hosts.clone());
-        self.rt
-            .block_on(async move { super::net::fetch(id, &slug, &hosts, req).await })
+        let limiter = &self.state.esi_limiter;
+        self.block(async move { super::net::fetch(id, &slug, &hosts, limiter, req).await })
     }
 }
 
@@ -226,8 +243,15 @@ fn check_key(key: &str) -> Result<(), String> {
 }
 
 impl Ctx {
+    /// Runs a host call to the end of the call's time. The epoch deadline stops only the
+    /// add-on's own code, so without this one slow `fetch` could hold a request well past it.
     fn block<T>(&self, f: impl Future<Output = Result<T, String>>) -> Result<T, String> {
-        self.rt.block_on(f)
+        let deadline = self.deadline;
+        self.rt.block_on(async move {
+            tokio::time::timeout_at(deadline, f)
+                .await
+                .unwrap_or_else(|_| Err(TIME_UP.to_string()))
+        })
     }
 
     /// Applies writes in one transaction, inside the quota. The add-on's row is locked so two
@@ -488,6 +512,7 @@ async fn invoke(state: &AppState, target: &Target, work: Work) -> Result<Done, C
             },
         },
         rt: tokio::runtime::Handle::current(),
+        deadline: tokio::time::Instant::now(),
     };
     let engine = runtime().engine.clone();
     let seconds = match work {
@@ -495,6 +520,8 @@ async fn invoke(state: &AppState, target: &Target, work: Work) -> Result<Done, C
         Work::Job(_) => JOB_SECONDS,
     };
     let (result, mut logs) = tokio::task::spawn_blocking(move || {
+        let mut ctx = ctx;
+        ctx.deadline = tokio::time::Instant::now() + Duration::from_secs(seconds);
         let mut store = Store::new(&engine, ctx);
         store.limiter(|c| &mut c.limits);
         store.set_epoch_deadline(seconds * 1000 / TICK.as_millis() as u64);

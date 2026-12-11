@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 from allianceauth import hooks
 from allianceauth.menu.hooks import MenuItemHook
 from allianceauth.services.hooks import UrlHook

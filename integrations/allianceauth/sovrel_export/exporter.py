@@ -1,5 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: MIT
 """Reads an Alliance Auth install into one export file for Sovrel (docs/design/aa-import.md).
 
 Read only: every query runs in a read-only transaction, nothing is written to Alliance Auth,

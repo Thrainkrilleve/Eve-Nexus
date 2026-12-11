@@ -249,6 +249,8 @@ turns it on. See [Telemetry](docs/wiki/Telemetry.md) for exactly what's sent.
 
 Sovrel is free software under the GNU Affero General Public License version 3 only.
 See [LICENSE](LICENSE). Copyright (C) 2026 Thrainkrilleve.
+The Alliance Auth exporter in [integrations/allianceauth](integrations/allianceauth) is MIT
+instead, because it runs inside Alliance Auth.
 
 The web app links to the source, so people using a hosted copy can get it (AGPL section 13).
 An operator points that link at their own repository with `SOURCE_URL`.

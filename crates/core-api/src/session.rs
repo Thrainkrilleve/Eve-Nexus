@@ -62,16 +62,26 @@ const GUEST_PATHS: &[&str] = &[
     "/showcase",
 ];
 
+/// Paths under [`GUEST_PATHS`] that are still closed to Guests. Add-on consents would tell a
+/// Guest which add-ons the organisation runs.
+const GUEST_CLOSED: &[&str] = &["/me/addon-consents"];
+
+/// Whether `rest` is `p` or below it.
+fn under(rest: &str, p: &str) -> bool {
+    rest == p.trim_end_matches('/')
+        || rest.starts_with(p) && (p.ends_with('/') || rest[p.len()..].starts_with('/'))
+}
+
 /// Whether a Guest may call `path` (the full request path). Paths outside `/api/v1` (sign-in,
 /// OIDC, the web app) are decided by their own handlers.
 pub fn guest_may(path: &str) -> bool {
     let Some(rest) = path.strip_prefix("/api/v1") else {
         return true;
     };
-    GUEST_PATHS.iter().any(|p| {
-        rest == p.trim_end_matches('/')
-            || rest.starts_with(p) && (p.ends_with('/') || rest[p.len()..].starts_with('/'))
-    })
+    if GUEST_CLOSED.iter().any(|p| under(rest, p)) {
+        return false;
+    }
+    GUEST_PATHS.iter().any(|p| under(rest, p))
 }
 
 /// The 403 a Guest gets outside [`guest_may`].
@@ -529,6 +539,8 @@ mod guest_tests {
             "/api/v1/discordx",
             "/api/v1/recruitmentx",
             "/api/v1/hr/applicants",
+            "/api/v1/me/addon-consents",
+            "/api/v1/me/addon-consents/zkill-feed",
         ] {
             assert!(!guest_may(no), "{no} should be closed to guests");
         }

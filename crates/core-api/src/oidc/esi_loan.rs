@@ -281,10 +281,6 @@ pub(super) async fn lend(
         );
         return no_token();
     }
-    state
-        .esi_loan_cache
-        .put(client.id, req.character_id, &token.token, &wanted, exp);
-
     let categories: Vec<String> = categories.iter().map(|c| (*c).to_string()).collect();
     let mut tx = match state.db.begin().await {
         Ok(tx) => tx,
@@ -322,6 +318,10 @@ pub(super) async fn lend(
         // A loan that can't be recorded isn't handed out.
         return failed(e);
     }
+    // Cached only once recorded, so a cache hit is always a recorded loan.
+    state
+        .esi_loan_cache
+        .put(client.id, req.character_id, &token.token, &wanted, exp);
     let left = (exp - chrono::Utc::now().timestamp()).max(0) as u64;
     answer(&token.token, left, &wanted, req.character_id)
 }
