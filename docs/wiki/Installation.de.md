@@ -3,7 +3,7 @@
 # Installation
 
 Sovrel läuft mit Docker Compose: Die `docker-compose.yml` des Repositorys startet Sovrel,
-PostgreSQL 17 und einen täglichen Backup-Dienst, und optional Caddy oder einen
+PostgreSQL 18 und einen täglichen Backup-Dienst, und optional Caddy oder einen
 Cloudflare-Tunnel-Connector für HTTPS. Das ist der einzige unterstützte Weg, es zu installieren.
 Plane beim ersten Mal etwa eine Stunde ein, und prüfe vorher die
 [Voraussetzungen](Requirements.md).

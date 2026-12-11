@@ -2,7 +2,7 @@
 
 # 安装
 
-Sovrel 通过 Docker Compose 运行：仓库中的 `docker-compose.yml` 会启动 Sovrel、PostgreSQL 17 和每日备份服务，
+Sovrel 通过 Docker Compose 运行：仓库中的 `docker-compose.yml` 会启动 Sovrel、PostgreSQL 18 和每日备份服务，
 并可选地启动 Caddy 或 Cloudflare Tunnel 连接器来提供 HTTPS。这是唯一受支持的安装方式。第一次安装预计需要一小时左右，
 请先查看[要求](Requirements.md)。
 
