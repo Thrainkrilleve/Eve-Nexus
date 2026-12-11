@@ -136,14 +136,14 @@ async fn read_again(
 }
 
 /// A development install (`PUBLIC_URL` on localhost) may read manifests from localhost too.
-fn dev(state: &AppState) -> bool {
+pub fn dev(state: &AppState) -> bool {
     Url::parse(&state.config.public_url)
         .ok()
         .and_then(|u| u.host_str().map(is_loopback_host))
         .unwrap_or(false)
 }
 
-fn is_loopback_host(h: &str) -> bool {
+pub fn is_loopback_host(h: &str) -> bool {
     matches!(h, "localhost" | "127.0.0.1" | "::1" | "[::1]")
 }
 
@@ -205,6 +205,36 @@ pub fn public_ip(ip: IpAddr) -> bool {
 }
 
 async fn fetch(state: &AppState, url: &Url) -> Result<Manifest, AdminError> {
+    let body = fetch_public(
+        state,
+        url,
+        Fetch {
+            max_bytes: MAX_BYTES,
+            timeout: Duration::from_secs(5),
+            accept: "application/json",
+            what: "manifest",
+            missing_hint: "; is the app's manifest published there?",
+        },
+    )
+    .await?;
+    serde_json::from_slice(&body).map_err(|e| bad(format!("The manifest isn't valid: {e}")))
+}
+
+/// How [`fetch_public`] reads one address.
+pub struct Fetch {
+    pub max_bytes: usize,
+    pub timeout: Duration,
+    pub accept: &'static str,
+    /// What is being read, for messages ("manifest", "package").
+    pub what: &'static str,
+    /// Added after "answered 404".
+    pub missing_hint: &'static str,
+}
+
+/// Reads one address for an admin: a public address only (checked after DNS and pinned, so a
+/// second lookup can't move it), no redirects, at most `max_bytes`. A development install
+/// (`PUBLIC_URL` on localhost) may read localhost too.
+pub async fn fetch_public(state: &AppState, url: &Url, f: Fetch) -> Result<Vec<u8>, AdminError> {
     let host = url
         .host_str()
         .ok_or_else(|| bad("The address has no host"))?
@@ -221,41 +251,47 @@ async fn fetch(state: &AppState, url: &Url) -> Result<Manifest, AdminError> {
         return Err(bad(format!("Couldn't find {host}")));
     };
     if !local_ok && addrs.iter().any(|a| !public_ip(a.ip())) {
-        return Err(bad(
-            "That address is on a private network; Sovrel only reads manifests from public addresses",
-        ));
+        return Err(bad(format!(
+            "That address is on a private network; Sovrel only reads a {} from public addresses",
+            f.what
+        )));
     }
+    let what = f.what;
     let client = reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(5))
+        .timeout(f.timeout)
         .resolve(&host, addr)
         .user_agent(concat!("Sovrel/", env!("CARGO_PKG_VERSION")))
         .build()
-        .map_err(|_| bad("Couldn't read the manifest"))?;
+        .map_err(|_| bad(format!("Couldn't read the {what}")))?;
     let mut resp = client
         .get(url.clone())
-        .header("Accept", "application/json")
+        .header("Accept", f.accept)
         .send()
         .await
         .map_err(|_| bad(format!("Couldn't reach {host}")))?;
     if !resp.status().is_success() {
         return Err(bad(format!(
-            "{url} answered {}; is the app's manifest published there?",
-            resp.status().as_u16()
+            "{url} answered {}{}",
+            resp.status().as_u16(),
+            f.missing_hint
         )));
     }
     let mut body = Vec::new();
     while let Some(chunk) = resp
         .chunk()
         .await
-        .map_err(|_| bad("Couldn't read the manifest"))?
+        .map_err(|_| bad(format!("Couldn't read the {what}")))?
     {
         body.extend_from_slice(&chunk);
-        if body.len() > MAX_BYTES {
-            return Err(bad("The manifest is larger than 64 KB"));
+        if body.len() > f.max_bytes {
+            return Err(bad(format!(
+                "The {what} is larger than {} KB",
+                f.max_bytes / 1024
+            )));
         }
     }
-    serde_json::from_slice(&body).map_err(|e| bad(format!("The manifest isn't valid: {e}")))
+    Ok(body)
 }
 
 fn propose(url: &Url, m: Manifest) -> Result<Proposal, AdminError> {

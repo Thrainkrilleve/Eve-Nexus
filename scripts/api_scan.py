@@ -115,7 +115,11 @@ def routes_in(text: str) -> list[tuple[str, list[str]]]:
     for m in re.finditer(r"\.route\(\s*\"([^\"]+)\"\s*,", text):
         end = match_close(text, m.start() + len(".route"))
         expr = text[m.end() : end]
-        methods = sorted(set(re.findall(r"(?<![\w])(get|post|put|patch|delete)\s*\(", expr)))
+        methods = set(re.findall(r"(?<![\w])(get|post|put|patch|delete)\s*\(", expr))
+        # `any(...)` (the add-on API) answers every method: scan it as GET and POST.
+        if re.search(r"(?<![\w])any\s*\(", expr):
+            methods |= {"get", "post"}
+        methods = sorted(methods)
         if methods:
             found.append((m.group(1), methods))
     return found
@@ -165,6 +169,7 @@ def spec(out: str) -> None:
         if any(re.search(p, path) for p, _ in EXCLUDED):
             skipped += 1
             continue
+        path = path.replace("{*", "{")  # axum's catch-all `{*rest}` is a plain parameter here
         params = [
             {"name": n, "in": "path", "required": True, "schema": {"type": "string"}}
             for n in re.findall(r"\{(\w+)\}", path)
@@ -233,7 +238,7 @@ def sweep(base: str) -> None:
         for method in sorted(methods):
             seen = []
             for fill in ("00000000-0000-0000-0000-000000000001", "1"):
-                seen.append(_status(base + re.sub(r"\{\w+\}", fill, path), method, base))
+                seen.append(_status(base + re.sub(r"\{\*?\w+\}", fill, path), method, base))
                 if "{" not in path:
                     break
             bad = [s for s in seen if s < 400 or s >= 500]

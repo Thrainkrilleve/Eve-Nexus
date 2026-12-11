@@ -5,7 +5,7 @@
 
 mod crypto;
 mod esi_loan;
-mod manifest;
+pub(crate) mod manifest;
 pub use crypto::reseal_signing_keys;
 pub use esi_loan::LoanCache;
 mod model;

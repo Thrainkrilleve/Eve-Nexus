@@ -1,0 +1,76 @@
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// The interface between Sovrel and an add-on (docs/design/addons.md). An add-on is a
+// WebAssembly component that targets the `addon` world. Version 0.1: requests, the caller,
+// logs and a private key-value store. Pages, jobs, the network and reading Sovrel come later.
+
+package sovrel:addon@0.1.0;
+
+interface types {
+  /// The signed-in pilot making a request.
+  record caller {
+    /// Sovrel account id (a UUID).
+    account-id: string,
+    main-character-id: option<s64>,
+    main-character-name: option<string>,
+    /// The account's State slug, such as `member`.
+    state: option<string>,
+    /// The add-on's own permissions the pilot holds, without the `addon.<slug>.` prefix.
+    permissions: list<string>,
+  }
+
+  /// A request to `/api/v1/addons/<slug>/<path>`.
+  record request {
+    method: string,
+    /// The path after the add-on's slug, starting with `/`.
+    path: string,
+    /// The query string without `?`, or empty.
+    query: string,
+    body: list<u8>,
+  }
+
+  /// The answer. Sovrel sends `body` as JSON (`application/json`), at most 1 MB.
+  record response {
+    status: u16,
+    body: list<u8>,
+  }
+}
+
+interface host {
+  use types.{caller};
+
+  enum level { debug, info, warn, error }
+
+  /// The pilot making the request. None outside a request.
+  get-caller: func() -> option<caller>;
+
+  /// Writes a line to the add-on's log, shown on its admin page.
+  log: func(level: level, line: string);
+}
+
+/// The add-on's private storage. Keys up to 512 bytes, values up to 1 MB, within the
+/// package's `storage.quota_mb`. Errors are plain messages.
+interface kv {
+  variant op {
+    set(tuple<string, list<u8>>),
+    delete(string),
+  }
+
+  get: func(key: string) -> result<option<list<u8>>, string>;
+  set: func(key: string, value: list<u8>) -> result<_, string>;
+  delete: func(key: string) -> result<_, string>;
+  /// Keys starting with `prefix`, in order, after `after` when given; at most `limit` (1000).
+  list-keys: func(prefix: string, after: option<string>, limit: u32) -> result<list<string>, string>;
+  /// Applies every operation, or none.
+  batch: func(ops: list<op>) -> result<_, string>;
+}
+
+world addon {
+  use types.{request, response};
+
+  import host;
+  import kv;
+
+  export handle-request: func(req: request) -> response;
+}

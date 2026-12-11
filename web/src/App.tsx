@@ -29,6 +29,7 @@ import { Emergency } from "./pages/Emergency";
 import { BlacklistPage, ChecksSettings, HrQueue } from "./pages/Checks";
 import { Applications, JoinList, JoinPage, MyRecruitment } from "./pages/Recruitment";
 import { OidcClients } from "./pages/OidcClients";
+import { AddOns } from "./pages/AddOns";
 import { OidcConsent } from "./pages/OidcConsent";
 import { OidcLogout } from "./pages/OidcLogout";
 import { Security } from "./pages/Security";
@@ -106,6 +107,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/admin/emergency": <Emergency />,
   "/admin/states": <AccessControl />,
   "/admin/oidc": <OidcClients />,
+  "/admin/addons": <AddOns />,
   "/admin/health": <SystemHealth />,
 };
 
