@@ -28,7 +28,7 @@ use axum::{
     routing::{any, get, post},
 };
 use axum_extra::extract::cookie::{Cookie, CookieJar, PrivateCookieJar, SameSite};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 use uuid::Uuid;
 
@@ -51,6 +51,7 @@ pub fn api_router() -> Router<AppState> {
         .route("/oauth/consent", get(consent_get).post(consent_post))
         .route("/oauth/logout", get(logout_get).post(logout_post))
         .route("/services/apps", get(apps))
+        .route("/apps", get(menu_apps))
         .route("/services/apps/{client_id}/revoke", post(revoke_app))
 }
 
@@ -539,6 +540,67 @@ async fn apps(
             tracing::error!(error = %e, "OIDC grants were not listed");
             (StatusCode::INTERNAL_SERVER_ERROR, "Internal error".into())
         })
+}
+
+#[derive(sqlx::FromRow)]
+struct MenuAppRow {
+    client_id: String,
+    name: String,
+    launch_url: Option<String>,
+    redirect_uris: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct MenuApp {
+    client_id: String,
+    name: String,
+    url: String,
+}
+
+/// The pilot's Apps menu: apps that are on, listed in the menu, and whose access rules let the
+/// pilot sign in (the same rule as `protocol::account_may`). Guests never reach this path.
+async fn menu_apps(
+    State(state): State<AppState>,
+    account: CurrentAccount,
+) -> Result<Json<Vec<MenuApp>>, (StatusCode, String)> {
+    let rows: Vec<MenuAppRow> = sqlx::query_as(
+        "SELECT c.client_id, c.name, c.launch_url, c.redirect_uris
+         FROM oidc_clients c
+         JOIN accounts a ON a.id = $1
+         WHERE c.enabled AND c.in_menu
+           AND a.is_active AND a.blacklisted_at IS NULL
+           AND (
+             a.is_superadmin
+             OR EXISTS (
+               SELECT 1 FROM oidc_client_rules r
+               WHERE r.client_id = c.id
+                 AND (
+                   (a.state_id IS NOT NULL AND r.state_id = a.state_id)
+                   OR r.group_id IN (SELECT group_id FROM group_memberships WHERE account_id = a.id)
+                 )
+             )
+           )
+         ORDER BY lower(c.name)",
+    )
+    .bind(account.account_id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(|e| {
+        tracing::error!(error = %e, "Menu apps were not listed");
+        (StatusCode::INTERNAL_SERVER_ERROR, "Internal error".into())
+    })?;
+    Ok(Json(
+        rows.into_iter()
+            .filter_map(|r| {
+                let url = model::opens_at(r.launch_url.as_deref(), &r.redirect_uris)?;
+                Some(MenuApp {
+                    client_id: r.client_id,
+                    name: r.name,
+                    url,
+                })
+            })
+            .collect(),
+    ))
 }
 
 async fn revoke_app(

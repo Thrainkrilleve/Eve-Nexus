@@ -25,6 +25,10 @@
   `/.well-known/sovrel-app.json` manifest and fills in the client. A one-time setup link hands
   the app its client id and secret (`POST /ext/v1/app-setup`). **Update from app** shows what
   the manifest changed before you save.
+- **Apps in the menu.** Apps that sign in with Sovrel now appear in an **Apps** section of the
+  menu for the pilots their access rules let in, and open in a new tab. Each app has an address
+  members open (from the manifest's `url`, or the site behind its first redirect URI) and a
+  **Show in members' Apps menu** switch for bots and background services. Guests see none.
 
 ### Changed
 

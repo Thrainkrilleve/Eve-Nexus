@@ -65,6 +65,9 @@ struct Manifest {
     esi_categories: Vec<String>,
     #[serde(default)]
     setup_uri: Option<String>,
+    /// Where members open the app; the Apps menu links here.
+    #[serde(default)]
+    url: Option<String>,
 }
 
 fn confidential() -> String {
@@ -82,6 +85,7 @@ pub struct Proposal {
     allow_refresh: bool,
     esi_categories: Vec<String>,
     setup_uri: Option<String>,
+    launch_url: Option<String>,
     /// What was dropped from the manifest, and why.
     notes: Vec<String>,
 }
@@ -349,7 +353,18 @@ fn propose(url: &Url, m: Manifest) -> Result<Proposal, AdminError> {
         },
         None => None,
     };
+    let launch_url = match m.url {
+        Some(u) => match model::validate_redirect_uri(u.trim()) {
+            Ok(()) => Some(u.trim().to_string()),
+            Err(_) => {
+                notes.push("url left out: it must be an https address.".into());
+                None
+            }
+        },
+        None => None,
+    };
     Ok(Proposal {
+        launch_url,
         manifest_url: url.to_string(),
         name,
         kind,
@@ -611,6 +626,7 @@ mod tests {
                 "scopes": ["profile", "nonsense", "offline_access"],
                 "esi_categories": ["location", "bogus"],
                 "setup_uri": "https://wormies.example.com/setup",
+                "url": "https://wormies.example.com/app",
                 "extra": true
             })),
         )
@@ -624,6 +640,10 @@ mod tests {
             p.setup_uri.as_deref(),
             Some("https://wormies.example.com/setup")
         );
+        assert_eq!(
+            p.launch_url.as_deref(),
+            Some("https://wormies.example.com/app")
+        );
         assert_eq!(p.notes.len(), 3);
 
         let other_host = propose(
@@ -632,11 +652,13 @@ mod tests {
                 "name": "X", "client_type": "public",
                 "redirect_uris": ["https://wormies.example.com/cb"],
                 "esi_categories": ["location"],
-                "setup_uri": "https://evil.example/setup"
+                "setup_uri": "https://evil.example/setup",
+                "url": "http://wormies.example.com/"
             })),
         )
         .unwrap();
         assert!(other_host.setup_uri.is_none());
+        assert!(other_host.launch_url.is_none());
         assert!(other_host.esi_categories.is_empty());
 
         assert!(

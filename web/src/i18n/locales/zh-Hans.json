@@ -60,6 +60,8 @@
   "nav.section.operations": "行动",
   "nav.section.management": "管理",
   "nav.section.admin": "系统管理",
+  "nav.section.apps": "应用",
+  "nav.appOpensNewTab": "在新标签页中打开",
   "nav.overview": "指挥概览",
   "nav.overview.title": "指挥概览",
   "nav.home": "主页",

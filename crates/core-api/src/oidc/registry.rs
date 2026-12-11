@@ -87,6 +87,12 @@ pub(crate) struct ClientOut {
     manifest_url: Option<String>,
     manifest_fetched_at: Option<DateTime<Utc>>,
     setup_uri: Option<String>,
+    /// Where members open the app, as the admin set it. None: the default below.
+    launch_url: Option<String>,
+    /// Listed in members' Apps menu.
+    in_menu: bool,
+    /// Where the menu entry goes: `launch_url`, or the site behind the first redirect URI.
+    opens_at: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -132,6 +138,13 @@ pub(crate) struct ClientBody {
     /// The app's setup page, from its manifest. Left out: unchanged; empty: removed.
     #[serde(default)]
     pub setup_uri: Option<String>,
+    /// Where members open the app. Left out: unchanged; empty: the default (the site behind
+    /// the first redirect URI).
+    #[serde(default)]
+    pub launch_url: Option<String>,
+    /// Listed in members' Apps menu. Left out: unchanged (on for a new app).
+    #[serde(default)]
+    pub in_menu: Option<bool>,
 }
 
 fn yes() -> bool {
@@ -234,26 +247,39 @@ fn to_out(c: ClientRow, rules: Vec<RuleOut>) -> ClientOut {
         manifest_url: None,
         manifest_fetched_at: None,
         setup_uri: None,
+        launch_url: None,
+        in_menu: true,
+        opens_at: None,
     }
 }
 
-type ManifestRow = (Uuid, Option<String>, Option<DateTime<Utc>>, Option<String>);
+type ManifestRow = (
+    Uuid,
+    Option<String>,
+    Option<DateTime<Utc>>,
+    Option<String>,
+    Option<String>,
+    bool,
+);
 
 /// Fills in where each client's manifest and setup page are.
 async fn with_manifest(db: &sqlx::PgPool, clients: &mut [ClientOut]) -> Result<(), AdminError> {
     let rows: Vec<ManifestRow> = sqlx::query_as(
-        "SELECT id, manifest_url, manifest_fetched_at, setup_uri FROM oidc_clients
-         WHERE manifest_url IS NOT NULL OR setup_uri IS NOT NULL",
+        "SELECT id, manifest_url, manifest_fetched_at, setup_uri, launch_url, in_menu
+         FROM oidc_clients",
     )
     .fetch_all(db)
     .await
     .map_err(db_error)?;
     for c in clients.iter_mut() {
-        if let Some((_, url, at, setup)) = rows.iter().find(|r| r.0 == c.id) {
+        if let Some((_, url, at, setup, launch, in_menu)) = rows.iter().find(|r| r.0 == c.id) {
             c.manifest_url = url.clone();
             c.manifest_fetched_at = *at;
             c.setup_uri = setup.clone();
+            c.launch_url = launch.clone();
+            c.in_menu = *in_menu;
         }
+        c.opens_at = model::opens_at(c.launch_url.as_deref(), &c.redirect_uris);
     }
     Ok(())
 }
@@ -308,6 +334,34 @@ async fn store_manifest(
     .bind(&manifest)
     .bind(&setup)
     .bind(created)
+    .execute(&mut **tx)
+    .await
+    .map_err(db_error)?;
+    Ok(())
+}
+
+/// Stores where members open the app and whether it is in their menu.
+async fn store_menu(tx: &mut admin::Tx<'_>, id: Uuid, body: &ClientBody) -> Result<(), AdminError> {
+    let launch = match &body.launch_url {
+        None => None,
+        Some(raw) if raw.trim().is_empty() => Some(None),
+        Some(raw) => {
+            let raw = raw.trim();
+            model::validate_redirect_uri(raw)
+                .map_err(|_| bad("The app's address must be an https address"))?;
+            Some(Some(raw.to_string()))
+        }
+    };
+    sqlx::query(
+        "UPDATE oidc_clients
+         SET launch_url = CASE WHEN $2 THEN $3 ELSE launch_url END,
+             in_menu = COALESCE($4, in_menu)
+         WHERE id = $1",
+    )
+    .bind(id)
+    .bind(launch.is_some())
+    .bind(launch.flatten())
+    .bind(body.in_menu)
     .execute(&mut **tx)
     .await
     .map_err(db_error)?;
@@ -390,6 +444,7 @@ pub(crate) async fn create_client(
     .map_err(db_error)?;
     write_rules(&mut tx, id, &rules).await?;
     store_manifest(&mut tx, id, kind, body, true).await?;
+    store_menu(&mut tx, id, body).await?;
     audit(
         &mut tx,
         actor,
@@ -477,6 +532,7 @@ pub(crate) async fn update_client(
         .map_err(db_error)?;
     write_rules(&mut tx, id, &rules).await?;
     store_manifest(&mut tx, id, &kind, body, false).await?;
+    store_menu(&mut tx, id, body).await?;
     audit(
         &mut tx,
         actor,

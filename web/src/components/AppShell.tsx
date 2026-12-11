@@ -3,7 +3,7 @@
 
 import { useEffect, useState } from "react";
 import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, LogOut, Search } from "lucide-react";
+import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, LogOut, Search } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
 import { LIVE_NAV_SECTIONS } from "../nav";
 import { useNavSectionState } from "../lib/navSections";
@@ -16,6 +16,7 @@ import { MfaNag } from "./StepUp";
 import { LanguagePicker } from "./LanguagePicker";
 import { useT } from "../i18n";
 import { useResumeApply } from "../pages/Recruitment";
+import { useMenuApps } from "../lib/apps";
 
 export function AppShell() {
   useResumeApply();
@@ -54,6 +55,10 @@ export function AppShell() {
       (i) => hasPermission(me, i.permission) && (!me?.local || localAllowed(i.to)) && (!me?.guest || guestAllowed(i.to)) && !moduleOff(me, i.to),
     ),
   })).filter((s) => s.items.length > 0);
+
+  // Apps the pilot may sign in to. Guests have none: the API refuses them.
+  const apps = useMenuApps(!!me && !me.guest);
+  const appsOpen = collapsed || navSections.isOpen("nav.section.apps");
 
   if (state.status === "signed_out") {
     return <SignInShowcase ssoCancelled={new URLSearchParams(window.location.search).get("sso_error") === "cancelled"} />;
@@ -221,6 +226,47 @@ export function AppShell() {
               </div>
               );
             })}
+            {apps.length > 0 && (
+              <div className={appsOpen ? "mb-5" : "mb-2"}>
+                {!collapsed && (
+                  <button
+                    type="button"
+                    aria-expanded={appsOpen}
+                    aria-controls="nav-section-apps"
+                    onClick={() => navSections.toggle("nav.section.apps")}
+                    className="flex w-full items-center justify-between rounded px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase hover:text-slate-300 focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none"
+                  >
+                    {t("nav.section.apps")}
+                    <ChevronDown
+                      aria-hidden="true"
+                      className={`h-3 w-3 shrink-0 transition-transform duration-150 ${appsOpen ? "" : "-rotate-90"}`}
+                    />
+                  </button>
+                )}
+                <nav id="nav-section-apps" hidden={!appsOpen} className="space-y-0.5" aria-label={t("nav.section.apps")}>
+                  {apps.map((app) => (
+                    <a
+                      key={app.client_id}
+                      href={app.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={collapsed ? app.name : t("nav.appOpensNewTab")}
+                      className={`group flex items-center gap-2.5 rounded-md py-1.5 text-[13px] text-slate-400 transition-colors hover:bg-raised hover:text-slate-100 ${
+                        collapsed ? "justify-center px-0" : "px-2.5"
+                      }`}
+                    >
+                      <AppWindow className="h-4 w-4 shrink-0" />
+                      {!collapsed && (
+                        <>
+                          <span className="truncate">{app.name}</span>
+                          <ExternalLink aria-hidden="true" className="ml-auto h-3 w-3 shrink-0 opacity-0 group-hover:opacity-60" />
+                        </>
+                      )}
+                    </a>
+                  ))}
+                </nav>
+              </div>
+            )}
           </aside>
         )}
 
