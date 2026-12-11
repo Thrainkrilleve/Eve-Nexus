@@ -243,6 +243,6 @@ Pilots are asked again when an update borrows a new ESI category.
 
 ## Examples
 
-- [`examples/addons/hello`](../../examples/addons/hello): every host call in one small add-on.
-- [`examples/addons/zkill-feed`](../../examples/addons/zkill-feed): the organisation's kills from
+- [`examples/addons/hello`](https://github.com/Thrainkrilleve/Sovrel/tree/main/examples/addons/hello): every host call in one small add-on.
+- [`examples/addons/zkill-feed`](https://github.com/Thrainkrilleve/Sovrel/tree/main/examples/addons/zkill-feed): the organisation's kills from
   zKillboard, on a page and in Discord.
