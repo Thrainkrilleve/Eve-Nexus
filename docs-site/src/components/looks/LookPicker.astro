@@ -1,0 +1,67 @@
+---
+// SPDX-FileCopyrightText: 2026 Thrainkrilleve
+// SPDX-License-Identifier: AGPL-3.0-only
+
+// Mockup only: a small switcher to compare the docs-site looks on the preview deploy.
+// Each look suits one colour scheme best, so switching also sets Starlight's theme to it;
+// the theme menu in the header still works afterwards.
+const looks = [
+  { id: 'hangar', label: 'Hangar', theme: 'dark' },
+  { id: 'manual', label: 'Manual', theme: 'light' },
+  { id: 'briefing', label: 'Briefing', theme: 'light' },
+  { id: 'current', label: 'Current', theme: 'auto' },
+];
+---
+
+<div class="look-picker print:hidden" role="group" aria-label="Docs look (mockup)">
+  <span>Look</span>
+  {looks.map((l) => (
+    <button type="button" data-look-choice={l.id} data-look-theme={l.theme}>{l.label}</button>
+  ))}
+</div>
+
+<script is:inline>
+  document.querySelectorAll('[data-look-choice]').forEach((b) => {
+    if (b.dataset.lookChoice === document.documentElement.dataset.look) b.setAttribute('aria-pressed', 'true');
+    b.addEventListener('click', () => {
+      try {
+        localStorage.setItem('sovrel-look', b.dataset.lookChoice);
+        localStorage.setItem('starlight-theme', b.dataset.lookTheme === 'auto' ? '' : b.dataset.lookTheme);
+      } catch {}
+      const url = new URL(location.href);
+      url.searchParams.delete('look');
+      location.replace(url);
+    });
+  });
+</script>
+
+<style>
+  .look-picker {
+    position: fixed;
+    z-index: 100;
+    inset-block-end: 1rem;
+    inset-inline-start: 1rem;
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.25rem;
+    border-radius: 999px;
+    background: #111;
+    color: #fff;
+    font: 500 12px/1 system-ui, sans-serif;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.35);
+  }
+  .look-picker span {
+    padding-inline: 0.6rem 0.3rem;
+    opacity: 0.6;
+  }
+  .look-picker button {
+    all: unset;
+    cursor: pointer;
+    padding: 0.45rem 0.75rem;
+    border-radius: 999px;
+  }
+  .look-picker button:hover { background: #2a2a2a; }
+  .look-picker button[aria-pressed='true'] { background: #fff; color: #111; }
+  .look-picker button:focus-visible { outline: 2px solid #38bdf8; outline-offset: 1px; }
+</style>

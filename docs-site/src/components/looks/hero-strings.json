@@ -1,0 +1,42 @@
+{
+  "en": {
+    "headline": "Your alliance, on your own server.",
+    "start": "Start here",
+    "pilots": "For pilots",
+    "leaders": "For leaders",
+    "admins": "For admins",
+    "pilotsLine": "Sign in with EVE, link alts, choose what you share.",
+    "leadersLine": "See your members, what they fly and who isn't set up.",
+    "adminsLine": "Decide who gets in and what they can do."
+  },
+  "de": {
+    "headline": "Deine Allianz, auf deinem eigenen Server.",
+    "start": "Hier anfangen",
+    "pilots": "Für Piloten",
+    "leaders": "Für Leiter",
+    "admins": "Für Admins",
+    "pilotsLine": "Mit EVE anmelden, Alts verknüpfen, selbst wählen, was du teilst.",
+    "leadersLine": "Sieh deine Mitglieder, was sie fliegen und wer noch nicht eingerichtet ist.",
+    "adminsLine": "Lege fest, wer hineinkommt und was er tun darf."
+  },
+  "ru": {
+    "headline": "Твой альянс — на твоём собственном сервере.",
+    "start": "С чего начать",
+    "pilots": "Пилотам",
+    "leaders": "Лидерам",
+    "admins": "Админам",
+    "pilotsLine": "Вход через EVE, привязка альтов, ты решаешь, чем делиться.",
+    "leadersLine": "Твои участники, на чём они летают и кто ещё не настроился.",
+    "adminsLine": "Реши, кто может войти и что ему можно делать."
+  },
+  "zh-CN": {
+    "headline": "你的联盟，运行在你自己的服务器上。",
+    "start": "从这里开始",
+    "pilots": "飞行员",
+    "leaders": "领导",
+    "admins": "管理员",
+    "pilotsLine": "用 EVE 登录，关联小号，自己决定分享什么。",
+    "leadersLine": "查看你的成员、他们会开什么船、谁还没设置好。",
+    "adminsLine": "决定谁能进入、能做什么。"
+  }
+}
