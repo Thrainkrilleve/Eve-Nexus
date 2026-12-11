@@ -3,7 +3,7 @@
 
 # Add-ons installed inside Sovrel
 
-Status: agreed 2026-12-10. Slices 1 (runtime and install) and 2 (pages) built 2026-12-10. Choices made: an add-on can have its own
+Status: agreed 2026-12-10. Slices 1 (runtime and install), 2 (pages) and 3 (jobs and network) built 2026-12-10. Choices made: an add-on can have its own
 pages, its own API and data, background jobs, and read Sovrel and borrow ESI; admins install
 from an upload or a URL; network access only to hosts the add-on declares.
 
@@ -137,6 +137,16 @@ Each job runs on its schedule through Sovrel's job queue (`jobs.rs`), one at a t
 with the same limits as a request but 60 seconds instead of 5. A job that fails five times in a
 row is paused and shown on the add-on's page.
 
+As built (slice 3): jobs keep their own schedule in `addon_jobs` rather than Sovrel's queue,
+whose sweeps are queued every 5 minutes, too coarse for a 1-minute job. A loop started with the
+queue's workers looks every 10 seconds and claims due jobs with one `UPDATE` that moves
+`next_run_at` on and sets `running_until` (a 3-minute lease), so a job never runs twice at once,
+even across processes, and one that died with Sovrel runs again once the lease passes. Jobs
+share the add-on's 4 slots with requests; a run that finds none free is skipped, not failed.
+`run-job` is in a second world, `addon-with-jobs`, so add-ons built for requests only (0.1.0)
+still run; Sovrel looks the export up by name and refuses at install a package that lists jobs
+without it. An update resumes paused jobs and clears their errors.
+
 ### Reading Sovrel
 
 Host calls, each checked against what the admin approved:
@@ -160,6 +170,12 @@ only what each character shares now. Its categories count as "needed" for
 `fetch(request)` reaches only the hosts in `network.hosts`, approved at install: `https` only,
 public addresses (checked after DNS and pinned), no redirects to other hosts, 5 MB and 10
 seconds per call, 600 calls a minute per add-on. Every other host is refused.
+
+As built (slice 3): `sovrel:addon/net.fetch` in WIT 0.1.1 (`crates/core-api/src/addons/net.rs`).
+The host must match a listed name exactly; IP-address URLs, other ports, user names in the URL
+and `http` are refused before any lookup. Headers that frame the request (`host`,
+`content-length`, `transfer-encoding` and the like) are dropped; the user agent is
+`Sovrel/<version> add-on <slug>`.
 
 ## Limits and isolation
 

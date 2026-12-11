@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 // The interface between Sovrel and an add-on (docs/design/addons.md). An add-on is a
-// WebAssembly component that targets the `addon` world. Version 0.1: requests, the caller,
-// logs and a private key-value store. Pages, jobs, the network and reading Sovrel come later.
+// WebAssembly component that targets the `addon` world, or `addon-with-jobs` when it declares
+// `[[jobs]]`. Version 0.1.1: requests, the caller, logs, a private key-value store, background
+// jobs and the network. Reading Sovrel comes later. 0.1.1 only adds to 0.1.0, so add-ons built
+// for 0.1.0 still run.
 
-package sovrel:addon@0.1.0;
+package sovrel:addon@0.1.1;
 
 interface types {
   /// The signed-in pilot making a request.
@@ -66,11 +68,46 @@ interface kv {
   batch: func(ops: list<op>) -> result<_, string>;
 }
 
+/// The network: only `https` to the hosts in the package's `network.hosts`, which the admin
+/// approved. Public addresses only, no redirects followed (a 3xx comes back as it is), 10
+/// seconds and 5 MB per call, 600 calls a minute per add-on. Errors are plain messages.
+interface net {
+  record http-request {
+    /// GET, HEAD, POST, PUT, PATCH or DELETE.
+    method: string,
+    /// `https://<host>/<path>?<query>`, on port 443.
+    url: string,
+    headers: list<tuple<string, string>>,
+    /// At most 1 MB.
+    body: list<u8>,
+  }
+
+  record http-response {
+    status: u16,
+    /// Header names in lower case.
+    headers: list<tuple<string, string>>,
+    body: list<u8>,
+  }
+
+  fetch: func(req: http-request) -> result<http-response, string>;
+}
+
+/// An add-on that answers requests.
 world addon {
   use types.{request, response};
 
   import host;
   import kv;
+  import net;
 
   export handle-request: func(req: request) -> response;
+}
+
+/// An add-on that also runs background jobs.
+world addon-with-jobs {
+  include addon;
+
+  /// Runs the job named `name` in the package's `[[jobs]]`, on its schedule. Up to 60
+  /// seconds; there is no caller. Five errors in a row pause the job until an admin resumes it.
+  export run-job: func(name: string) -> result<_, string>;
 }
