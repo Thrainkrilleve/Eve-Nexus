@@ -21,7 +21,7 @@ Post in the **#sovrel-help** forum, **one post per problem**, using this templat
 
 **Setup:**
 - Sovrel version: (shown on Admin → System Health, or the release tag you checked out)
-- Image: (signed release image / built on the server)
+- Image: (the `SOVREL_IMAGE` digest, if set)
 - OS and Docker: (e.g. Ubuntu 24.04 with Docker Engine, Windows 11 with Docker Desktop)
 - In front of Sovrel: (Cloudflare Tunnel / built-in Caddy / my own proxy / nothing)
 

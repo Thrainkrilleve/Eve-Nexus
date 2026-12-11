@@ -50,6 +50,42 @@ jobs:
       - name: Require SPDX license headers
         run: python3 scripts/check_spdx.py
 
+  # 0b. A migration that shipped in a release must never change: sqlx checksums applied
+  # migrations, so an edited, renamed or deleted one stops every live install at upgrade.
+  # Always runs: it is cheap and needs no build.
+  migrations:
+    name: Released migrations unchanged
+    if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
+    runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+
+      - name: Compare with the latest release
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          tag=$(git -c "http.extraheader=AUTHORIZATION: basic ${auth}" ls-remote --tags --refs origin 'v*' \
+            | awk '{sub("refs/tags/", "", $2); print $2}' | sort -V | tail -n 1)
+          if [ -z "${tag}" ]; then
+            echo "No release tag yet; nothing to compare."
+            exit 0
+          fi
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "refs/tags/${tag}:refs/tags/${tag}"
+          python3 scripts/check_released_migrations.py "${tag}"
+
   # 1. Type-check and build the React frontend
   frontend:
     name: Frontend (React + TypeScript)
@@ -406,6 +442,25 @@ jobs:
           set -euo pipefail
           python3 scripts/fetch_esf_sde.py "${RUNNER_TEMP}/sde.dat"
           echo "SOVREL_ESF_SDE=${RUNNER_TEMP}/sde.dat" >> "$GITHUB_ENV"
+
+      # crates/core-api/tests/migration_upgrade.rs applies the latest release's migrations
+      # to a fresh database, then this tree's, the way a live install upgrades.
+      - name: Latest release's migrations for the upgrade test
+        if: steps.scope.outputs.run == 'true'
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          tag=$(git -c "http.extraheader=AUTHORIZATION: basic ${auth}" ls-remote --tags --refs origin 'v*' \
+            | awk '{sub("refs/tags/", "", $2); print $2}' | sort -V | tail -n 1)
+          if [ -z "${tag}" ]; then
+            echo "No release tag yet; the upgrade test will skip."
+            exit 0
+          fi
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "refs/tags/${tag}:refs/tags/${tag}"
+          python3 scripts/check_released_migrations.py "${tag}" --extract "${RUNNER_TEMP}/released-migrations"
+          echo "SOVREL_PREV_MIGRATIONS=${RUNNER_TEMP}/released-migrations" >> "$GITHUB_ENV"
 
       # `cargo test` builds the whole workspace, so no separate build step is needed.
       - name: Run tests

@@ -11,28 +11,17 @@ The `sovrel` container doesn't read `.env` itself. Compose reads it and passes t
 listed under `sovrel: environment:` in `docker-compose.yml`. So:
 
 - **From `.env`:** `VAULT_MASTER_KEYS`, `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET`, `PUBLIC_URL`,
-  `SOURCE_URL`, `TRUST_CLOUDFLARE_IPS`, `CONSENT_POLICY_VERSION`, `AFFILIATION_INTERVAL_MINUTES`,
-  the five `DISCORD_*` settings, `TELEMETRY_URL`, `UPDATE_CHECK` and `RUST_LOG`.
+  `SOURCE_URL`, `TRUST_CLOUDFLARE_IPS`, `HSTS_INCLUDE_SUBDOMAINS`, `CONSENT_POLICY_VERSION`,
+  `AFFILIATION_INTERVAL_MINUTES`, the five `DISCORD_*` settings, the four `OIDC_*_PER_MINUTE`
+  limits, `TELEMETRY_URL`, `UPDATE_CHECK` and `RUST_LOG`.
 - **Built or fixed by the compose file:** `DATABASE_URL` and `DATABASE_MIGRATE_URL` (from
-  `POSTGRES_APP_PASSWORD` and `POSTGRES_PASSWORD`), `BIND_ADDR`, `TRUSTED_PROXIES`,
-  `CF_HEADER_PEERS`, `TUNNEL_ORIGIN`, and `TUNNEL_CONNECTOR` (set when
-  `CLOUDFLARE_TUNNEL_TOKEN` is). Values for these in `.env` are ignored.
-- **Not passed at all:** `HSTS_INCLUDE_SUBDOMAINS` and the four `OIDC_*_PER_MINUTE` limits.
-  Sovrel uses their defaults unless you add them in `docker-compose.override.yml`.
+  `POSTGRES_APP_PASSWORD` and `POSTGRES_PASSWORD`), `BIND_ADDR`, `TRUSTED_PROXIES` (plus
+  `TRUSTED_PROXIES_EXTRA`), `CF_HEADER_PEERS`, `TUNNEL_ORIGIN`, and `TUNNEL_CONNECTOR` (set
+  when `CLOUDFLARE_TUNNEL_TOKEN` is). Values for these in `.env` are ignored.
 
-To set one of the last two kinds, add it in `docker-compose.override.yml` next to
-`docker-compose.yml` (Compose reads that file automatically), then run `docker compose up -d`:
-
-```yaml
-services:
-  sovrel:
-    environment:
-      OIDC_TOKEN_PER_MINUTE: "240"
-      HSTS_INCLUDE_SUBDOMAINS: "true"
-```
-
-The rest of `.env` configures the other services: the database passwords, `SOVREL_DOMAIN` for
-Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connector, `SOVREL_PORT`, and the `BACKUP_*` settings.
+The rest of `.env` configures Compose and the other services: `SOVREL_IMAGE`, the database
+passwords, `SOVREL_DOMAIN` for Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connector,
+`SOVREL_PORT`, and the `BACKUP_*` settings.
 
 ## Reference
 
@@ -46,10 +35,11 @@ Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connector, `SOVREL_PORT`, and the `BACK
 | `PUBLIC_URL` | **yes** | — | The exact address pilots use (`http://localhost:8080` for local testing), without a trailing slash. Drives the SSO callback (`PUBLIC_URL/sso/callback`), the OIDC issuer, secure cookies (on when it starts with `https://`) and the cross-site check on sign-out and consent. |
 | `SOURCE_URL` | no | `https://github.com/Thrainkrilleve/Sovrel` | Repository linked from the web UI so people using this install can get its source (AGPL section 13). Must be an `http` or `https` URL with no username or password. A value that isn't is ignored. |
 | `BIND_ADDR` | no | set by Compose | Address and port Sovrel listens on inside its container. Compose sets `0.0.0.0:8080` and publishes the port on `127.0.0.1` only (see `SOVREL_PORT`). |
-| `TRUSTED_PROXIES` | no | set by Compose | Comma-separated IP ranges (CIDR) allowed to set `X-Forwarded-For` / `X-Forwarded-Proto`. Compose trusts loopback, the built-in Caddy (`172.31.250.10`) and the `cloudflared` connector (`172.31.250.11`), and nothing else. A proxy of your own needs an override: see [Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run). |
+| `TRUSTED_PROXIES` | no | set by Compose | Comma-separated IP ranges (CIDR) allowed to set `X-Forwarded-For` / `X-Forwarded-Proto`. Compose trusts loopback, the built-in Caddy (`172.31.250.10`) and the `cloudflared` connector (`172.31.250.11`), plus `TRUSTED_PROXIES_EXTRA`. Entries may be bare addresses (`10.0.0.5` means `10.0.0.5/32`). |
+| `TRUSTED_PROXIES_EXTRA` | no | empty | Docker Compose: comma-separated addresses or ranges added to `TRUSTED_PROXIES`, for a proxy of your own. See [Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run). |
 | `TRUST_CLOUDFLARE_IPS` | no | `false` | `true` when traffic arrives through Cloudflare. Sovrel then trusts `CF-Connecting-IP` for the real client IP, and keeps Cloudflare's published ranges updated daily. |
 | `CF_HEADER_PEERS` | no | set by Compose | Peers, besides loopback and Cloudflare's own ranges, allowed to set `CF-Connecting-IP`. Compose sets the `cloudflared` connector's address. Caddy is a trusted proxy but is deliberately not listed, so it can't choose the client address with that header. Only used when `TRUST_CLOUDFLARE_IPS=true`. |
-| `HSTS_INCLUDE_SUBDOMAINS` | no | `false` | `true` adds `includeSubDomains` to the HSTS header Sovrel sends over HTTPS. Set it only when every name under the parent domain is HTTPS. Not passed by Compose: set it in `docker-compose.override.yml`. |
+| `HSTS_INCLUDE_SUBDOMAINS` | no | `false` | `true` adds `includeSubDomains` to the HSTS header Sovrel sends over HTTPS. Set it only when every name under the parent domain is HTTPS. |
 | `CLOUDFLARE_TUNNEL_TOKEN` | no | not set | Connector token for the tunnel: the long `eyJ...` string from Admin → Tunnel or from the Cloudflare dashboard's install command, not the tunnel id. Compose passes it only to the `cloudflared` service, a separate container; Sovrel itself never receives it. The public hostname's service must be `http://sovrel:8080`. Empty leaves the connector idle. While it is set, Admin → Tunnel is read only. **Secret.** |
 | `CONSENT_POLICY_VERSION` | no | `4` | Version label of the consent text pilots agree to before granting mail, wallet, assets or contracts access. The default text includes background checks and the HR snapshot. Raise it when you change that text; pilots then re-confirm. |
 | `DISCORD_CLIENT_ID` | for Discord | not set | Application ID of your Discord app (Developer Portal → General Information). Discord sync is on only when all four `DISCORD_*` settings below are set. |
@@ -58,16 +48,17 @@ Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connector, `SOVREL_PORT`, and the `BACK
 | `DISCORD_GUILD_ID` | for Discord | not set | ID of your Discord server (Developer Mode on, right-click the server → Copy Server ID). |
 | `DISCORD_SET_NICKNAMES` | no | `true` | `false` stops Sovrel setting members' server nicknames to their main character's name. |
 | `AFFILIATION_INTERVAL_MINUTES` | no | `60` | How often each character's corporation and alliance are re-checked, 60 to 1440. CCP caches this data for an hour, so lower values wouldn't help. A pilot who leaves the corporation loses access within this interval plus up to an hour (System Health shows the worst case). Raise it only for very large installs. |
-| `OIDC_AUTHORIZE_PER_MINUTE` | no | `30` | How many `/oauth/authorize` requests one client IP may make in a minute. Separate from the EVE sign-in limit. Not passed by Compose: set it in `docker-compose.override.yml`. 1 to 10000. |
-| `OIDC_TOKEN_PER_MINUTE` | no | `120` | How many `/oauth/token` and `/oauth/revoke` requests one client id from one IP may make in a minute. Not passed by Compose: set it in `docker-compose.override.yml`. 1 to 10000. |
-| `OIDC_TOKEN_IP_PER_MINUTE` | no | `60` | How many of those requests one IP may make in a minute, whatever client id it sends. Stops a caller from rotating ids to force a password hash on every try. Not passed by Compose: set it in `docker-compose.override.yml`. 1 to 10000. |
-| `OIDC_JWKS_PER_MINUTE` | no | `60` | How many `/oauth/jwks` requests one client IP may make in a minute. Not passed by Compose: set it in `docker-compose.override.yml`. 1 to 10000. |
+| `OIDC_AUTHORIZE_PER_MINUTE` | no | `30` | How many `/oauth/authorize` requests one client IP may make in a minute. Separate from the EVE sign-in limit. 1 to 10000. |
+| `OIDC_TOKEN_PER_MINUTE` | no | `120` | How many `/oauth/token` and `/oauth/revoke` requests one client id from one IP may make in a minute. 1 to 10000. |
+| `OIDC_TOKEN_IP_PER_MINUTE` | no | `60` | How many of those requests one IP may make in a minute, whatever client id it sends. Stops a caller from rotating ids to force a password hash on every try. 1 to 10000. |
+| `OIDC_JWKS_PER_MINUTE` | no | `60` | How many `/oauth/jwks` requests one client IP may make in a minute. 1 to 10000. |
 | `TELEMETRY_URL` | no | the project's receiver | Where the opt-in daily usage report goes. `off` disables it for this install, whatever the switch on System Health says. Any other value must be an `https://` URL with no username or password, or Sovrel won't start. Nothing is sent until a superadmin turns the report on. See [Telemetry](Telemetry.md). |
 | `UPDATE_CHECK` | no | `on` | Once a day Sovrel asks GitHub for the latest Sovrel release, and System Health says when a newer one is out. Nothing about this install is sent. `off` stops it. See [Telemetry → Update check](Telemetry.md#update-check). |
 | `BACKUP_DIR` | no | `./backups` | Docker Compose: the folder the `backup` service writes daily database backups to. Copy it off the server. See [Operations → Backups](Operations.md#backups). |
 | `BACKUP_HOUR` | no | `3` | Docker Compose: the hour (UTC, 0 to 23) of the daily backup. |
 | `BACKUP_KEEP_DAYS` | no | `14` | Docker Compose: backups older than this many days are deleted; the newest three always stay. |
-| `RUST_LOG` | no | `core_api=info,esi_engine=info,tower_http=info,sqlx=warn` | Log detail. That is Compose's default when `.env` leaves it out; `.env.example` sets `core_api=debug`. See [Operations → Logs](Operations.md#logs). |
+| `RUST_LOG` | no | `core_api=info,esi_engine=info,tower_http=info,sqlx=warn` | Log detail. See [Operations → Logs](Operations.md#logs). |
+| `SOVREL_IMAGE` | recommended | the release tag in `docker-compose.yml` | Docker Compose: the Sovrel image to run. Set it to `ghcr.io/thrainkrilleve/sovrel@sha256:…`, the digest you checked with cosign ([Installation, step 2](Installation.md#2-get-sovrel-and-check-the-image)). |
 | `POSTGRES_PASSWORD` | **yes** | — | Docker Compose: password of the schema owner (`sovrel_owner`) of the bundled PostgreSQL. Letters and digits only. Takes effect only when the database volume is first created. **Secret.** |
 | `POSTGRES_APP_PASSWORD` | **yes** | — | Docker Compose: password of the role Sovrel runs as (`sovrel_app`). Letters and digits only. Takes effect only when the database volume is first created. **Secret.** |
 | `SOVREL_PORT` | no | `8080` | Docker Compose: the port on `127.0.0.1` where Sovrel is published on this machine. |
@@ -105,8 +96,8 @@ CLOUDFLARE_TUNNEL_TOKEN=<connector token>
 
 Compose already trusts Caddy and the connector, so neither needs `TRUSTED_PROXIES`.
 
-**A reverse proxy you already run:** set `PUBLIC_URL`, and add the proxy's address to
-`TRUSTED_PROXIES` in `docker-compose.override.yml`, as in
+**A reverse proxy you already run:** set `PUBLIC_URL`, and the proxy's address in
+`TRUSTED_PROXIES_EXTRA`, as in
 [Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run).
 
 ## Discord

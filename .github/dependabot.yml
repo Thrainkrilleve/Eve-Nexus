@@ -95,3 +95,55 @@ updates:
       cloudflared-major:
         update-types:
           - major
+
+  # The example add-ons build outside the workspace, with lockfiles of their own.
+  - package-ecosystem: cargo
+    directories:
+      - /examples/addons/hello
+      - /examples/addons/zkill-feed
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      example-addons:
+        patterns:
+          - "*"
+
+  - package-ecosystem: docker
+    directory: /docker/ci-runner
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      ci-runner-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+      ci-runner-major:
+        update-types:
+          - major
+
+  # Image tags in the compose files (postgres, caddy). Sovrel's own images are built
+  # from this repository, so they are ignored.
+  - package-ecosystem: docker-compose
+    directories:
+      - /
+      - /docker/ci-runner
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    ignore:
+      - dependency-name: "sovrel"
+      - dependency-name: "sovrel-cloudflared"
+      - dependency-name: "sovrel-ci-runner"
+    groups:
+      compose-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+      compose-major:
+        update-types:
+          - major

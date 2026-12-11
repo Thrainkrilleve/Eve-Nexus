@@ -46,8 +46,26 @@
 - **Add-on calls to ESI share Sovrel's error budget.** `fetch` to `esi.evetech.net` is refused
   while 50 or fewer of ESI's 100 errors a minute are left, and its answers (and any 420) update
   Sovrel's tracker. Sovrel's own calls keep going down to 10.
+- **Settings Compose dropped.** `HSTS_INCLUDE_SUBDOMAINS` and the four `OIDC_*_PER_MINUTE`
+  limits in `.env` never reached the container. Compose passes them now.
+- **A proxy of your own on the host.** `TRUSTED_PROXIES_EXTRA` in `.env` adds its address to
+  the proxies Compose trusts; before, its forwarding headers were ignored.
+- **Vite dev server.** It proxied `/oauth2`, which matches no route. It now proxies the OIDC
+  endpoints, `/discord` and `/.well-known`.
+- **Release notes always carry the image digest.** When a release for the tag already exists,
+  the release workflow adds the digest to it instead of making a second, draft release.
 
 ### Changed
+
+- **Compose runs the signed release image.** `docker-compose.yml` no longer builds Sovrel: it
+  pulls `ghcr.io/thrainkrilleve/sovrel` at the release tag, or the image in `SOVREL_IMAGE`,
+  which should be the digest checked with `cosign verify`. Only the small `cloudflared`
+  connector is still built locally. `.env.example` is laid out for Compose, with the settings
+  for running `core-api` outside Docker in a development section.
+- **Admin → Tunnel keeps the Cloudflare API token.** It is stored sealed with the vault key,
+  moved to the newest key at startup after a vault key rotation, and replaced whenever a new
+  one is pasted. Changing the hostname or removing the tunnel no longer asks for it again. The
+  connector token is still shown once and not stored.
 
 - **The Alliance Auth exporter is MIT.** `integrations/allianceauth` (`aa-sovrel-export`) is now
   under the MIT license, because it runs inside Alliance Auth beside plugins whose licenses

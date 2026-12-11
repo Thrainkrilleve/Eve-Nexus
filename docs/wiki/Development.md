@@ -50,6 +50,17 @@ $env:PATH = "C:\Program Files\OpenSSL-Win64;C:\Program Files\OpenSSL-Win64\bin;$
 The release binary serves the web app itself. It reads its settings from the environment, or
 from a `.env` file in the folder it starts in (or any parent folder).
 
+## A local image
+
+To try a change the way operators run Sovrel, build the image and point Compose at it:
+
+```bash
+docker build -t sovrel:dev .
+```
+
+Then set `SOVREL_IMAGE=sovrel:dev` in `.env` and run `docker compose up -d`. Releases never do
+this: `.github/workflows/release.yml` builds, signs and publishes the image from a `v*` tag.
+
 ## Tests
 
 ```powershell
@@ -96,10 +107,10 @@ cargo test --workspace
     Sovrel refuses to start without `DATABASE_MIGRATE_URL` unless `SOVREL_DEV_SINGLE_ROLE=true`
     says one role may both migrate and serve. Use that only on a development database.
 
-- **Web app with hot reload:** run `npm run dev` in `web/` (port 5173). It proxies `/api` and
-  `/sso` to `:8080`. `web/vite.config.ts` also proxies `/oauth2`, but Sovrel's OIDC endpoints are
-  under `/oauth`, and `/discord` isn't proxied either, so test Sign in with Sovrel and Discord
-  linking on `:8080`.
+- **Web app with hot reload:** run `npm run dev` in `web/` (port 5173). It proxies `/api`,
+  `/sso`, `/discord`, `/.well-known` and the OIDC endpoints (`/oauth/authorize`, `/token`,
+  `/revoke`, `/jwks`, `/userinfo`, `/end_session`) to `:8080`. `/oauth/consent` and
+  `/oauth/logout` are web app pages, so Vite serves them.
   - Set `PUBLIC_URL=http://localhost:5173` while you do this.
   - Otherwise the SSO callback lands on 8080, and the same-origin check rejects changes made
     from 5173.

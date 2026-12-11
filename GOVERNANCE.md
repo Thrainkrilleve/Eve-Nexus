@@ -31,7 +31,7 @@ how their own install is configured.
 Releases are tagged `vX.Y.Z` from `main` following [Semantic Versioning](https://semver.org/).
 The release workflow builds the container image, signs it with cosign and drafts release notes;
 the maintainer reviews and publishes them. How to check a release is genuine:
-[Verifying a release](docs/wiki/Installation.md#recommended-the-signed-release-image).
+[Verifying a release](docs/wiki/Installation.md#2-get-sovrel-and-check-the-image).
 
 ## Continuity
 
