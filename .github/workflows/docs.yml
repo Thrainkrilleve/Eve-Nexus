@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Builds the docs site with MkDocs and uploads it to Read the Docs.
-# Every branch, tag and pull request becomes its own Read the Docs version.
-# Without the READTHEDOCS_TOKEN secret (forks, Dependabot)
-# the site is still built, so broken links fail here, but nothing is uploaded.
+# Builds the docs site (Starlight, in docs-site/) and deploys it to Cloudflare Pages.
+# The site is served at the root of docs.thrainkrill.space: one version, no /en/main/.
+#  - push to main: the live site.
+#  - pull request from this repository: a preview at <branch>.sovrel-docs.pages.dev.
+#  - anything else (tags, forks, Dependabot, no secrets yet): built and checked, not deployed.
+# Secrets: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
 
 name: Docs
 
@@ -29,7 +31,7 @@ jobs:
     if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     env:
-      HAS_RTD_TOKEN: ${{ secrets.READTHEDOCS_TOKEN != '' }}
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - name: Check out (SHA-256 repository)
         env:
@@ -45,33 +47,42 @@ jobs:
           git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
           git checkout --quiet --detach FETCH_HEAD
 
-      # uv makes the venv: the self-hosted runner image has Python but not the venv module.
-      - name: Install MkDocs (hash-pinned)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: "npm"
+          cache-dependency-path: docs-site/package-lock.json
+
+      - name: Install dependencies
+        working-directory: docs-site
+        run: npm ci
+
+      - name: Audit npm dependencies
+        working-directory: docs-site
+        run: npm audit --audit-level=high
+
+      # Builds every language and fails on a broken link or a missing heading.
+      - name: Build the site
+        working-directory: docs-site
         env:
-          # uv 0.13.13, x86_64 Linux. Checksum from the release's .sha256 file.
-          UV_VERSION: "0.13.13"
-          UV_SHA256: "f5721ccf97321af0b405ca7d615a830a332848e3dfb293bcd93e95c829ab37a9"
+          ASTRO_TELEMETRY_DISABLED: "1"
+        run: npm run build
+
+      - name: Deploy to Cloudflare Pages
+        if: >-
+          ${{ env.HAS_CF_TOKEN == 'true' && (
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          ) }}
+        working-directory: docs-site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Passed through the environment, so a branch name can't change the command.
+          DEPLOY_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+          WRANGLER_SEND_METRICS: "false"
         run: |
           set -euo pipefail
-          dir="$RUNNER_TEMP/docs-tools"
-          mkdir -p "$dir"
-          curl -fsSL -o "$dir/uv.tar.gz" \
-            "https://github.com/astral-sh/uv/releases/download/${UV_VERSION}/uv-x86_64-unknown-linux-gnu.tar.gz"
-          echo "${UV_SHA256}  $dir/uv.tar.gz" | sha256sum -c -
-          tar -xzf "$dir/uv.tar.gz" -C "$dir" --strip-components=1
-          export UV_CACHE_DIR="$dir/cache"
-          "$dir/uv" venv --quiet --python python3 "$RUNNER_TEMP/docs-venv"
-          "$dir/uv" pip install --quiet --python "$RUNNER_TEMP/docs-venv/bin/python" --require-hashes \
-            -r docs/site/requirements.txt
-
-      - name: Build the site
-        run: |
-          "$RUNNER_TEMP/docs-venv/bin/mkdocs" build --strict
-
-      - name: Upload to Read the Docs
-        if: ${{ env.HAS_RTD_TOKEN == 'true' }}
-        uses: readthedocs/upload-action@80f3c6547919b97858e61ffbe3a4990a25959f9a # v1
-        with:
-          token: ${{ secrets.READTHEDOCS_TOKEN }}
-          project-slug: sovrel
-          html: _build/html
+          # wrangler is pinned in docs-site/package-lock.json.
+          npx wrangler pages deploy dist \
+            --project-name=sovrel-docs --branch="$DEPLOY_BRANCH" --commit-dirty=true

@@ -3,7 +3,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/ci.yml?branch=main&label=CI&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/ci.yml)
 [![Images](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/release.yml?label=images&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/release.yml)
 [![Release](https://img.shields.io/github/v/release/Thrainkrilleve/Sovrel?label=release&color=0a7bbb)](https://github.com/Thrainkrilleve/Sovrel/releases/latest)
-[![Docs](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/docs.yml?branch=main&label=docs&logo=readthedocs&logoColor=white)](https://docs.thrainkrill.space/en/main/)
+[![Docs](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/docs.yml?branch=main&label=docs&logo=cloudflarepages&logoColor=white)](https://docs.thrainkrill.space/)
 [![License](https://img.shields.io/github/license/Thrainkrilleve/Sovrel?color=green)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597/badge)](https://www.bestpractices.dev/projects/17597)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/SpJGhxCha2)
@@ -32,15 +32,15 @@ who gets in and what each person can do, and the Discord roles follow along by t
 
 ## Documentation
 
-Everything is on the [documentation site](https://docs.thrainkrill.space/en/main/).
+Everything is on the [documentation site](https://docs.thrainkrill.space/).
 
 | I want to… | Read |
 |---|---|
-| See what pilots, leaders and admins can do | [Using Sovrel](https://docs.thrainkrill.space/en/main/wiki/Using-Sovrel/) |
-| Install it | [Installation](https://docs.thrainkrill.space/en/main/wiki/Installation/) |
-| Run, upgrade or back it up | [Operations](https://docs.thrainkrill.space/en/main/wiki/Operations/) |
-| Connect another app | [Connecting apps](https://docs.thrainkrill.space/en/main/wiki/Connecting-Apps/) |
-| Write an add-on | [Writing add-ons](https://docs.thrainkrill.space/en/main/wiki/Writing-Add-ons/) |
+| See what pilots, leaders and admins can do | [Using Sovrel](https://docs.thrainkrill.space/wiki/Using-Sovrel/) |
+| Install it | [Installation](https://docs.thrainkrill.space/wiki/Installation/) |
+| Run, upgrade or back it up | [Operations](https://docs.thrainkrill.space/wiki/Operations/) |
+| Connect another app | [Connecting apps](https://docs.thrainkrill.space/wiki/Connecting-Apps/) |
+| Write an add-on | [Writing add-ons](https://docs.thrainkrill.space/wiki/Writing-Add-ons/) |
 | Get help | [Sovrel Discord](https://discord.gg/SpJGhxCha2) |
 
 ## Quick start
@@ -54,7 +54,7 @@ cp .env.example .env    # then fill in the settings the installation guide lists
 docker compose up -d
 ```
 
-The [Installation guide](https://docs.thrainkrill.space/en/main/wiki/Installation/) covers the settings, HTTPS and making yourself
+The [Installation guide](https://docs.thrainkrill.space/wiki/Installation/) covers the settings, HTTPS and making yourself
 superadmin. Each release is also a [signed container image](https://github.com/Thrainkrilleve/Sovrel/releases/latest).
 
 ## Contributing
