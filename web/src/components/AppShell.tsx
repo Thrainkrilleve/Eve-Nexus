@@ -1,22 +1,22 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-import { Fragment, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { matchPath, NavLink, Outlet, useLocation } from "react-router-dom";
-import { AppWindow, ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, LogOut, Search } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, ExternalLink, LogOut, Search, SlidersHorizontal } from "lucide-react";
 import { CommandPalette } from "./CommandPalette";
-import { LIVE_NAV_SECTIONS } from "../nav";
 import { useNavSectionState } from "../lib/navSections";
-import { guestAllowed, hasPermission, localAllowed, moduleOff, useMe } from "../lib/me";
+import { useMe } from "../lib/me";
 import { useAllianceAccent } from "../lib/palette";
 import { SignInShowcase } from "./SignInShowcase";
 import { apiSend } from "../lib/api";
 import { SourceLink } from "./SourceLink";
 import { MfaNag } from "./StepUp";
 import { LanguagePicker } from "./LanguagePicker";
-import { useT } from "../i18n";
+import { useT, type MessageKey } from "../i18n";
 import { useResumeApply } from "../pages/Recruitment";
-import { useMenuApps } from "../lib/apps";
+import { MenuEditor } from "./MenuEditor";
+import { applyLayout, MENU_CHANGED, useAvailableMenu, useMenuLayouts, type MenuSection } from "../lib/menuLayout";
 
 export function AppShell() {
   useResumeApply();
@@ -49,59 +49,17 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const sections = LIVE_NAV_SECTIONS.map((s) => ({
-    ...s,
-    items: s.items.filter(
-      (i) => hasPermission(me, i.permission) && (!me?.local || localAllowed(i.to)) && (!me?.guest || guestAllowed(i.to)) && !moduleOff(me, i.to),
-    ),
-  })).filter((s) => s.items.length > 0);
-
-  // Apps the pilot may sign in to. Guests have none: the API refuses them.
-  const apps = useMenuApps(!!me && !me.guest);
-  const appsOpen = collapsed || navSections.isOpen("nav.section.apps");
-
-  const appsSection = apps.length > 0 && (
-    <div className={appsOpen ? "mb-5" : "mb-2"}>
-      {!collapsed && (
-        <button
-          type="button"
-          aria-expanded={appsOpen}
-          aria-controls="nav-section-apps"
-          onClick={() => navSections.toggle("nav.section.apps")}
-          className="flex w-full items-center justify-between rounded px-2.5 pb-1.5 text-[10px] font-bold tracking-widest text-slate-500 uppercase hover:text-slate-300 focus-visible:ring-1 focus-visible:ring-accent focus-visible:outline-none"
-        >
-          {t("nav.section.apps")}
-          <ChevronDown
-            aria-hidden="true"
-            className={`h-3 w-3 shrink-0 transition-transform duration-150 ${appsOpen ? "" : "-rotate-90"}`}
-          />
-        </button>
-      )}
-      <nav id="nav-section-apps" hidden={!appsOpen} className="space-y-0.5" aria-label={t("nav.section.apps")}>
-        {apps.map((app) => (
-          <a
-            key={app.client_id}
-            href={app.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={collapsed ? app.name : t("nav.appOpensNewTab")}
-            className={`group flex items-center gap-2.5 rounded-md py-1.5 text-[13px] text-slate-400 transition-colors hover:bg-raised hover:text-slate-100 ${
-              collapsed ? "justify-center px-0" : "px-2.5"
-            }`}
-          >
-            <AppWindow className="h-4 w-4 shrink-0" />
-            {!collapsed && (
-              <>
-                <span className="truncate">{app.name}</span>
-                <ExternalLink aria-hidden="true" className="ml-auto h-3 w-3 shrink-0 opacity-0 group-hover:opacity-60" />
-              </>
-            )}
-          </a>
-        ))}
-      </nav>
-    </div>
-  
-  );
+  // The pages and apps this pilot may open, arranged by their own layout, else the org's.
+  const available = useAvailableMenu();
+  const layouts = useMenuLayouts(!!me);
+  const menu = applyLayout(available, layouts.mine ?? layouts.default);
+  const [editingMenu, setEditingMenu] = useState(false);
+  const sections: MenuSection[] = [
+    ...(menu.favourites.length > 0
+      ? [{ id: "favourites", title: "nav.section.favourites" as MessageKey, entries: menu.favourites }]
+      : []),
+    ...menu.sections,
+  ];
 
   if (state.status === "signed_out") {
     return <SignInShowcase ssoCancelled={new URLSearchParams(window.location.search).get("sso_error") === "cancelled"} />;
@@ -211,17 +169,13 @@ export function AppShell() {
             }`}
           >
             {sections.map((section) => {
-              // Apps sit just above Admin, so Admin stays at the bottom.
-              const before = section.title === "nav.section.admin" ? appsSection : null;
               // The section holding the current page always stays open, and the icon-only
               // rail shows every item since it has no headings to click.
-              const holdsCurrent = section.items.some((i) => matchPath({ path: i.to, end: i.to === "/" }, pathname));
+              const holdsCurrent = section.entries.some((e) => e.to && matchPath({ path: e.to, end: e.to === "/" }, pathname));
               const open = collapsed || holdsCurrent || navSections.isOpen(section.title);
-              const listId = `nav-section-${section.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+              const listId = `nav-section-${section.id}`;
               return (
-              <Fragment key={section.title}>
-              {before}
-              <div className={open ? "mb-5" : "mb-2"}>
+              <div key={section.id} className={open ? "mb-5" : "mb-2"}>
                 {!collapsed && (
                   <button
                     type="button"
@@ -244,20 +198,39 @@ export function AppShell() {
                   </button>
                 )}
                 <nav id={listId} hidden={!open} className="space-y-0.5" aria-label={t(section.title)}>
-                  {section.items.map((item) => {
-                    const Icon = item.icon;
+                  {section.entries.map((entry) => {
+                    const Icon = entry.icon;
+                    const spacing = collapsed ? "justify-center px-0" : "px-2.5";
+                    if (entry.href) {
+                      return (
+                        <a
+                          key={entry.key}
+                          href={entry.href}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={collapsed ? entry.label : t("nav.appOpensNewTab")}
+                          className={`group flex items-center gap-2.5 rounded-md py-1.5 text-[13px] text-slate-400 transition-colors hover:bg-raised hover:text-slate-100 ${spacing}`}
+                        >
+                          <Icon className="h-4 w-4 shrink-0" />
+                          {!collapsed && (
+                            <>
+                              <span className="truncate">{entry.label}</span>
+                              <ExternalLink aria-hidden="true" className="ml-auto h-3 w-3 shrink-0 opacity-0 group-hover:opacity-60" />
+                            </>
+                          )}
+                        </a>
+                      );
+                    }
                     return (
                       <NavLink
-                        key={item.to}
-                        to={item.to}
-                        end={item.to === "/"}
+                        key={entry.key}
+                        to={entry.to!}
+                        end={entry.to === "/"}
                         viewTransition
-                        title={collapsed ? t(item.label) : undefined}
-                        aria-label={t(item.label)}
+                        title={collapsed ? entry.label : undefined}
+                        aria-label={entry.label}
                         className={({ isActive }) =>
-                          `flex items-center gap-2.5 rounded-md py-1.5 text-[13px] transition-colors ${
-                            collapsed ? "justify-center px-0" : "px-2.5"
-                          } ${
+                          `flex items-center gap-2.5 rounded-md py-1.5 text-[13px] transition-colors ${spacing} ${
                             isActive
                               ? "bg-accent/12 font-semibold text-accent"
                               : "text-slate-400 hover:bg-raised hover:text-slate-100"
@@ -265,16 +238,26 @@ export function AppShell() {
                         }
                       >
                         <Icon className="h-4 w-4 shrink-0" />
-                        {!collapsed && <span className="truncate">{t(item.label)}</span>}
+                        {!collapsed && <span className="truncate">{entry.label}</span>}
                       </NavLink>
                     );
                   })}
                 </nav>
               </div>
-              </Fragment>
               );
             })}
-            {!sections.some((sec) => sec.title === "nav.section.admin") && appsSection}
+            <button
+              type="button"
+              onClick={() => setEditingMenu(true)}
+              title={collapsed ? t("menu.customize") : undefined}
+              aria-label={t("menu.customize")}
+              className={`flex w-full items-center gap-2.5 rounded-md py-1.5 text-[12px] text-slate-500 hover:bg-raised hover:text-slate-200 ${
+                collapsed ? "justify-center px-0" : "px-2.5"
+              }`}
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 shrink-0" />
+              {!collapsed && <span>{t("menu.customize")}</span>}
+            </button>
           </aside>
         )}
 
@@ -286,6 +269,24 @@ export function AppShell() {
       </div>
 
       {me && <CommandPalette open={cmdOpen} onClose={() => setCmdOpen(false)} />}
+      {me && editingMenu && (
+        <MenuEditor
+          title={t("menu.title")}
+          intro={t("menu.intro")}
+          available={available}
+          initial={layouts.mine ?? layouts.default}
+          resetLabel={t("menu.reset")}
+          onSave={async (layout) => {
+            await apiSend("PUT", "/api/v1/me/menu", layout);
+            window.dispatchEvent(new Event(MENU_CHANGED));
+          }}
+          onReset={async () => {
+            await apiSend("DELETE", "/api/v1/me/menu");
+            window.dispatchEvent(new Event(MENU_CHANGED));
+          }}
+          onClose={() => setEditingMenu(false)}
+        />
+      )}
 
       <footer className="flex shrink-0 items-center justify-between gap-4 border-t border-line bg-rail px-4 py-1 text-[10px] text-slate-500">
         <p className="min-w-0 truncate">

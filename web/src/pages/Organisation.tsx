@@ -7,6 +7,9 @@ import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { OrgLogo as Logo } from "../components/OrgLogo";
 import type { ScopeCategory } from "../components/Disclosure";
 import { useMe } from "../lib/me";
+import { useT } from "../i18n";
+import { MenuEditor } from "../components/MenuEditor";
+import { MENU_CHANGED, useAvailableMenu, type Layout } from "../lib/menuLayout";
 
 /** Mirrors `AdminOrg` in crates/core-api/src/org.rs. */
 interface Leader {
@@ -623,6 +626,68 @@ function ModuleSettings({ onChanged }: { onChanged: () => void }) {
   );
 }
 
+/** The org's default menu: the layout every pilot starts with (docs/design/custom-menu.md). */
+function DefaultMenu() {
+  const { t } = useT();
+  const available = useAvailableMenu();
+  const [layout, setLayout] = useState<Layout | null | undefined>(undefined);
+  const [editing, setEditing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    apiGet<Layout | null>("/api/v1/admin/org/menu")
+      .then((l) => setLayout(l ?? null))
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  const changed = () => {
+    load();
+    window.dispatchEvent(new Event(MENU_CHANGED));
+  };
+
+  return (
+    <section className="nx-rise space-y-3 rounded-2xl border border-line bg-surface p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-semibold text-slate-100">{t("menu.adminTitle")}</h2>
+          <p className="text-xs text-slate-400">{t("menu.adminIntro")}</p>
+          <p className="mt-1 text-[11px] text-slate-500">
+            {layout === undefined ? "Loading…" : layout ? "A custom default is set." : "Sovrel's built-in menu is in use."}
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled={layout === undefined}
+          onClick={() => setEditing(true)}
+          className="rounded-lg border border-line px-3 py-1.5 text-xs text-slate-200 hover:bg-raised disabled:opacity-40"
+        >
+          Edit default menu
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-300">{error}</p>}
+      {editing && layout !== undefined && (
+        <MenuEditor
+          title={t("menu.adminTitle")}
+          intro={t("menu.adminIntro")}
+          available={available}
+          initial={layout}
+          resetLabel={t("menu.adminReset")}
+          onSave={async (l) => {
+            await apiSend("PUT", "/api/v1/admin/org/menu", l);
+            changed();
+          }}
+          onReset={async () => {
+            await apiSend("DELETE", "/api/v1/admin/org/menu");
+            changed();
+          }}
+          onClose={() => setEditing(false)}
+        />
+      )}
+    </section>
+  );
+}
+
 /** Admin → Organisation: the coalition, its member alliances and their corporations. */
 export function Organisation() {
   const [data, setData] = useState<AdminOrg | null>(null);
@@ -723,6 +788,7 @@ export function Organisation() {
             ))}
 
           <ModuleSettings onChanged={() => setScopesKey((k) => k + 1)} />
+          <DefaultMenu />
           <ScopeSettings reloadKey={scopesKey} />
         </>
       )}

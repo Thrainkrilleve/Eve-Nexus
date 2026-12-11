@@ -794,6 +794,12 @@ at the app's own address or, if none is set, at the site behind its first redire
 app members shouldn't open directly, such as a bot or a background service; it can still sign
 in.
 
+**Arranging the menu.** On Admin → Organisation, **Default menu** sets the menu every pilot
+starts with: the order of sections and pages, which section a page or app is in, hidden pages,
+and Favourites pinned at the top. Each pilot can change their own with **Customize menu** at the
+bottom of the menu, and go back to yours with **Use the default menu**. A layout never changes
+access: a page a pilot may not open doesn't show, wherever it's placed.
+
 **Adding an app by hand:**
 
 1. **New client by hand.** Name it, pick confidential (it has a secret) or public (PKCE only).

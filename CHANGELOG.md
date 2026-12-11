@@ -7,6 +7,11 @@
 
 ### New
 
+- **Custom menus.** Pilots can arrange their own menu with **Customize menu**: reorder
+  sections and pages, move a page or app to another section, hide pages and pin favourites to a
+  **Favourites** section at the top. Admins set the organisation's default on Admin →
+  Organisation → **Default menu**. A layout only arranges the menu; it never changes who may
+  open a page.
 - **Add-ons, first version.** Admin → Add-ons installs add-ons from a package file or an https
   address. Each runs as WebAssembly in a sandbox with time, memory and storage limits, and has
   its own API at `/api/v1/addons/<slug>/`, its own storage and its own permissions in Access

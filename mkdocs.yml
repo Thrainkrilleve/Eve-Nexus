@@ -189,6 +189,7 @@ nav:
       - Languages: design/i18n.md
       - Telemetry: design/telemetry.md
       - IT operations: design/it-operations.md
+      - Custom menus: design/custom-menu.md
   - Decisions:
       - "0001: Multi-tenancy": decisions/0001-multi-tenancy.md
   - Translating: translating.md
