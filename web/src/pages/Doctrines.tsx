@@ -1569,7 +1569,7 @@ function FitStats({ id }: { id: string }) {
                   <Stat label="Lock range" value={km(s.lock_range)} />
                   <Stat
                     label="Scan resolution"
-                    value={`${whole(s.scan_resolution)} mm`}
+                    value={`${Math.floor(s.scan_resolution).toLocaleString()} mm`}
                   />
                   <Stat
                     label="Max targets"

@@ -1535,6 +1535,103 @@ Equite I x44
             );
         }
 
+        /// A doctrine Caiman in siege. Its lows and rigs were worked out from the stats the fit
+        /// page showed for the stored fit (EHP 1,602,563 at all skills V, 300 calibration,
+        /// 790,625 powergrid); the fighters stored with it are not known, so Dragonfly II stand in.
+        const CAIMAN: &str = "[Caiman, Siege]
+Ballistic Control System II
+Ballistic Control System II
+Ballistic Control System II
+Ballistic Control System II
+[Empty Low slot]
+
+Dark Blood Capital Capacitor Booster, Navy Cap Booster 3200
+Dark Blood Capital Capacitor Booster, Navy Cap Booster 3200
+CONCORD Capital Shield Extender
+Dread Guristas Multispectrum Shield Hardener
+CONCORD Capital Shield Booster
+Dread Guristas Shield Boost Amplifier
+Dread Guristas Shield Boost Amplifier
+
+Siege Module II
+Fighter Support Unit II
+TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
+TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
+TE-2100 Ample XL Torpedo Launcher, Guristas Mjolnir XL Torpedo
+
+Capital EM Shield Reinforcer II
+Capital Thermal Shield Reinforcer II
+Capital Ancillary Current Router II
+
+
+Dragonfly II x12
+";
+
+        /// Checked against EVE's fitting window for the same ship in siege, flown by a pilot
+        /// with four skills at IV: the numbers that match, and the ones those skills explain.
+        #[test]
+        fn a_sieged_caiman_matches_eve() {
+            let Some(e) = engine() else { return };
+            let sim = e.simulation(CAIMAN).unwrap();
+            let all_v = e.all_skills_v();
+            let s = e.stats(&sim.fit(), &all_v);
+            assert!(s.problems.is_empty(), "{:?}", s.problems);
+            // Siege: XL torpedoes at triple damage and a fifth of the launch time.
+            close(s.volley, 104_052.73, "volley");
+            close(s.dps - s.fighter_dps, 7_507.0, "launcher dps");
+            close(s.ehp, 1_602_562.69, "ehp");
+            close(s.shield.hp, 330_250.0, "shield");
+            close(s.armor.hp, 134_750.0, "armor");
+            close(s.hull.hp, 187_500.0, "hull");
+            let pct = |r: [f64; 4]| r.map(|x| (x * 1000.0).round() / 10.0);
+            assert_eq!(pct(s.shield.resists), [65.2, 72.2, 70.0, 75.0]);
+            assert_eq!(pct(s.armor.resists), [50.0, 45.0, 25.0, 10.0]);
+            close(s.capacitor, 72_250.0, "capacitor");
+            assert!(s.capacitor_stable.is_some(), "capacitor stable");
+            close(s.repairs.shield_boost.hp, 6_277.54, "shield boost");
+            close(s.lock_range, 143_750.0, "lock range");
+            close(s.max_targets, 7.0, "max targets");
+            // EVE's fitting window drops the fraction: 93 mm.
+            close(s.scan_resolution, 93.75, "scan resolution");
+            close(s.signature_radius, 14_024.05, "signature");
+            close(s.align_time, 254.02, "align");
+            close(s.powergrid.total, 790_625.0, "powergrid");
+            close(s.cpu.total, 1_325.0, "cpu");
+            close(s.calibration.used, 300.0, "calibration");
+            close(s.fighter_tubes.used, 2.0, "tubes");
+            close(s.fighter_bay.total, 50_000.0, "fighter bay");
+
+            // The pilot EVE showed has Caldari Dreadnought, Fighters, Fighter Hangar Management
+            // and a 5%-a-level agility skill (Advanced Spaceship Command, Capital Ships or
+            // Evasive Maneuvering) at IV.
+            let mut iv = all_v.clone();
+            for name in [
+                "Caldari Dreadnought",
+                "Fighters",
+                "Fighter Hangar Management",
+                "Advanced Spaceship Command",
+            ] {
+                iv.insert(type_id(e, name), 4);
+            }
+            let t = e.stats(&sim.fit(), &iv);
+            // EVE: 270.96 s, 48,000 m³, fighters at 0.96 of all V (2,560.2 against 2,666.9).
+            close(
+                (t.align_time * 100.0).round() / 100.0,
+                270.96,
+                "align at IV",
+            );
+            close(t.fighter_bay.total, 48_000.0, "fighter bay at IV");
+            close(t.fighter_dps, s.fighter_dps * 0.96, "fighters at IV");
+            // Mjolnir is EM: the Caldari Dreadnought kinetic and thermal bonus doesn't touch it.
+            close(
+                t.dps - t.fighter_dps,
+                s.dps - s.fighter_dps,
+                "launchers at IV",
+            );
+            // EVE: 64 / 71 / 69 / 74.
+            assert_eq!(pct(t.shield.resists), [63.5, 70.8, 68.5, 73.8]);
+        }
+
         #[test]
         fn unknown_items_are_reported() {
             let Some(e) = engine() else { return };

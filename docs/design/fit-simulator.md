@@ -102,6 +102,27 @@ No pilot data leaves the server: the download is a plain GET of a public package
 
 Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` seconds.
 
+Scan resolution is shown without its fraction, as EVE's fitting window shows it (93.75 mm reads
+93 mm).
+
+### Comparing with EVE's fitting window
+
+EVE shows the stats of the character flying the ship, with their implants, boosters and any
+fleet boosts, so its numbers only match Sovrel's for the same skills and nothing else applied.
+A sieged Caiman checked against EVE (test below) shows the usual causes of a difference:
+
+- **Skills.** Four skills at IV account for the align time (one of Advanced Spaceship Command,
+  Capital Ships or Evasive Maneuvering, each 5% a level: 271.0 s against 254.0 s), fighter bay (Fighter Hangar Management: 48,000 against 50,000 m³), fighter
+  damage (Fighters: 0.96 of all V) and shield resists (Caldari Dreadnought: about one point
+  lower each). Compare against the pilot's own profile, not *All skills V*.
+- **Implants, boosters and fleet boosts,** which Sovrel doesn't simulate yet. They only make
+  EVE's numbers higher than an all-V profile. In the Caiman's case EVE showed 3% more
+  powergrid (what the *EG-603* implant gives), 4.7% more launcher damage and 26% more shield
+  HP than the fit can reach at all V; an implant or a fleet boost such as *Shield Extension*
+  is the likely cause, but which one can't be told from the stats alone.
+- **The CPU line.** EVE's fitting window shows CPU left over as well as used; 98.5 is what is
+  left of 1,325 when 1,226.5 is used.
+
 ## API and UI
 
 - `GET /api/v1/doctrines/fits/{fit}/stats`: same access as the fit itself (members of the
@@ -131,6 +152,9 @@ Lock time is EVE's formula, `40000 / (scan resolution × asinh(signature)²)` se
   comes in (guns without ammo, drones listed with the cargo): ammo loaded from the cargo, drones
   launched, layer HP as EVE shows it (9,125 / 10,625 / 11,125 at all V), and settings that
   turn Bastion off, unload the guns, recall the drones and are held to what each item can do.
+  A sieged Caiman (XL torpedoes, shield tank, light fighters) checked against EVE's fitting window,
+  at all skills V and with the four skills the in-game pilot has at IV (align, fighter bay,
+  fighter damage, shield resists).
   A Kronos and a Thanatos as stored from live doctrines are checked against EVE's fitting
   window: the Thanatos launches two squadrons of each fighter into its four tubes, and its
   fighter bay reads 76,000 m³ as in EVE. They need `sde.dat`, so they run when
