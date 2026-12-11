@@ -94,8 +94,12 @@ revoked once the client id is set.
    one (`2:<hex>,1:<old hex>`) so existing ciphertext that was not wiped can still be opened,
    then remove the old key only after every remaining secret has been re-sealed. Wiped ESI
    tokens do not need the old key.
-2. Rotate `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, and the Discord bot token. Sovrel
-   does not store the Cloudflare API token or the connector token. Rotate the API token at
+2. Rotate `POSTGRES_PASSWORD`, `POSTGRES_APP_PASSWORD`, and the Discord bot token. PostgreSQL
+   keeps the passwords it was created with, so change each role's password in the database
+   (`docker compose exec postgres psql -U sovrel_owner -d sovrel`, then
+   `ALTER ROLE sovrel_owner PASSWORD '…';` and `ALTER ROLE sovrel_app PASSWORD '…';`) as well
+   as in `.env`, then run `docker compose up -d`. Sovrel does not store the Cloudflare API
+   token or the connector token. Rotate the API token at
    Cloudflare if it may have been copied, and replace `CLOUDFLARE_TUNNEL_TOKEN`.
 3. Confirm the audit log contains `emergency.revoke` and one `emergency.character_revoked`
    per character.

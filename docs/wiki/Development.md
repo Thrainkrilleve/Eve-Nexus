@@ -1,13 +1,15 @@
 # Development
 
-For people working on Sovrel itself. To install and run it, see [Installation](Installation.md).
+For people working on Sovrel itself. Building from source here is for development only: to
+install and run Sovrel, use Docker Compose as in [Installation](Installation.md).
 
 ## Layout
 
 ```
 crates/
   core-api/       Axum server: SSO, sessions, state engine, vault, admin and leader APIs,
-                  account overview, Discord, tunnel supervisor, embedded web app
+                  account overview, Discord, Cloudflare tunnel setup (Admin → Tunnel),
+                  add-on host, embedded web app
   esi-engine/     ESI client (ETag cache, rate limits, error budget), job queue, SDE importer,
                   name resolution
   shared-models/  Shared SQLx / serde types
@@ -84,14 +86,20 @@ cargo test --workspace
 
     ```ini
     DATABASE_URL=postgres://sovrel_owner:devpass@127.0.0.1:55432/sovrel
+    SOVREL_DEV_SINGLE_ROLE=true
     VAULT_MASTER_KEYS=1:<64 hex characters, from: openssl rand -hex 32>
     EVE_CLIENT_ID=<your EVE application's client id>
     EVE_CLIENT_SECRET=<its secret key>
     PUBLIC_URL=http://localhost:8080
     ```
 
-- **Web app with hot reload:** run `npm run dev` in `web/` (port 5173). It proxies `/api`,
-  `/sso` and `/oauth2` to `:8080`.
+    Sovrel refuses to start without `DATABASE_MIGRATE_URL` unless `SOVREL_DEV_SINGLE_ROLE=true`
+    says one role may both migrate and serve. Use that only on a development database.
+
+- **Web app with hot reload:** run `npm run dev` in `web/` (port 5173). It proxies `/api` and
+  `/sso` to `:8080`. `web/vite.config.ts` also proxies `/oauth2`, but Sovrel's OIDC endpoints are
+  under `/oauth`, and `/discord` isn't proxied either, so test Sign in with Sovrel and Discord
+  linking on `:8080`.
   - Set `PUBLIC_URL=http://localhost:5173` while you do this.
   - Otherwise the SSO callback lands on 8080, and the same-origin check rejects changes made
     from 5173.

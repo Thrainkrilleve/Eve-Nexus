@@ -20,10 +20,10 @@ Post in the **#sovrel-help** forum, **one post per problem**, using this templat
 **What I expected:**
 
 **Setup:**
-- Sovrel version: (output of `git rev-parse --short HEAD`)
-- OS: (e.g. Ubuntu 24.04, Windows Server 2022)
-- Database: (Docker postgres:17 / managed / other)
-- In front of Sovrel: (Cloudflare Tunnel / Caddy / nginx / nothing)
+- Sovrel version: (shown on Admin → System Health, or the release tag you checked out)
+- Image: (signed release image / built on the server)
+- OS and Docker: (e.g. Ubuntu 24.04 with Docker Engine, Windows 11 with Docker Desktop)
+- In front of Sovrel: (Cloudflare Tunnel / built-in Caddy / my own proxy / nothing)
 
 **System Health:** (screenshot of Admin → System Health, if you can sign in)
 
@@ -52,7 +52,8 @@ pilots' data:
 - The `.env` file, or any line from it
 - `VAULT_MASTER_KEYS`
 - `EVE_CLIENT_SECRET`
-- The password in `DATABASE_URL`
+- `POSTGRES_PASSWORD` and `POSTGRES_APP_PASSWORD`
+- `CLOUDFLARE_TUNNEL_TOKEN`, the Cloudflare API token, and the `DISCORD_*` secrets
 - Cookies (`sovrel_session`), or anything copied from the browser's developer tools
 - Database dumps or `esi_tokens` rows
 
@@ -68,13 +69,13 @@ Sovrel never writes secrets or tokens to its log. It does write **character IDs*
 addresses**. For a public channel, replace IPs with `x.x.x.x`.
 
 ```bash
-journalctl -u sovrel --since "15 min ago" --no-pager | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' > sovrel-log.txt
+docker compose logs --no-color --since 15m sovrel | sed -E 's/[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+/x.x.x.x/g' > sovrel-log.txt
 ```
 
-On Windows (NSSM log file):
+On Windows (PowerShell):
 
 ```powershell
-Get-Content C:\Sovrel\logs\sovrel.log -Tail 200 | ForEach-Object { $_ -replace '\d+\.\d+\.\d+\.\d+','x.x.x.x' } | Set-Content sovrel-log.txt
+docker compose logs --no-color --since 15m sovrel | ForEach-Object { $_ -replace '\d+\.\d+\.\d+\.\d+','x.x.x.x' } | Set-Content sovrel-log.txt
 ```
 
 For more detail, turn on debug logging first ([Operations → Logs](Operations.md#logs)), reproduce

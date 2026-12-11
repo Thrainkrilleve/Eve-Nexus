@@ -23,16 +23,18 @@ any of this; they just sign in with EVE Online.
 
 ## What Sovrel is, in one paragraph
 
-Sovrel is a single server program (`core-api`) plus a PostgreSQL database. Pilots sign in through
-EVE Online's SSO. Sovrel stores their characters and encrypted ESI tokens, works out what each
-account may access, and serves the web interface from the same program. There's no separate
-web server or worker process to run. It talks to four CCP services: EVE SSO, ESI, the static
-data export (SDE) and the image server. Discord and a Cloudflare Tunnel are optional.
+Sovrel is one server program (`core-api`) plus a PostgreSQL database, run together with Docker
+Compose. Pilots sign in through EVE Online's SSO. Sovrel stores their characters and encrypted
+ESI tokens, works out what each account may access, and serves the web interface from the same
+program, so there's no separate web server or worker process. Compose also runs a daily backup
+service, and optionally Caddy or a Cloudflare Tunnel connector for HTTPS. Sovrel talks to four
+CCP services: EVE SSO, ESI, the static data export (SDE) and the image server. Discord and the
+Cloudflare Tunnel are optional.
 
-```
- Pilots' browsers ──HTTPS──> [ your proxy / Cloudflare ] ──HTTP──> core-api :8080 ──> PostgreSQL
-                                                                     │
-                                       login.eveonline.com, esi.evetech.net, sde.evetech.net
+```text
+ Pilots' browsers ──HTTPS──> [ Caddy / Cloudflare Tunnel / your proxy ] ──HTTP──> sovrel :8080 ──> postgres
+                                                                                     │
+                                            login.eveonline.com, esi.evetech.net, sde.evetech.net
 ```
 
 ## Which version

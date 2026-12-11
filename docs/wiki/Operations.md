@@ -4,47 +4,57 @@ Day-to-day running: upgrades, backups, keys, logs and health.
 
 ## Upgrading
 
-**Docker Compose:**
+Before every upgrade:
+
+1. Read the release notes on the [releases page](https://github.com/Thrainkrilleve/Sovrel/releases)
+   for new settings.
+2. Take a database backup: `docker compose exec backup backup.sh now`.
+
+Then check out the new release, so the compose file matches the image:
 
 ```bash
 cd Sovrel
-git pull
+git fetch --tags
+git checkout v0.5.0          # the release you're moving to
+```
+
+**With the signed release image** (the `docker-compose.override.yml` from
+[Installation, step 2](Installation.md#recommended-the-signed-release-image)): verify the new
+tag with `cosign verify` as described there, put the new digest in the override file, then:
+
+```bash
+docker compose pull sovrel
+docker compose up -d
+```
+
+**With an image built on the server:**
+
+```bash
 docker compose build sovrel
 docker compose up -d
 ```
 
-The release that runs `cloudflared` in its own container reuses `172.31.250.0/24` for
-the edge network. An install that still has the old `<project>_sovrel` network on that
-subnet fails `docker compose up` with `Pool overlaps with other one on this address
-space`. Run `docker compose down`, then `docker network rm <project>_sovrel`, then
-`docker compose up -d`. With the project name in this compose file, that network is
-`sovrel_sovrel`. The public hostname's service must be `http://sovrel:8080`; see
+Add `--profile caddy` to `docker compose up` if you use the built-in Caddy. `docker compose up -d`
+also rebuilds the `cloudflared` image when its version changes.
+
+Database changes apply automatically when the new version starts ("migrations verified" in
+`docker compose logs sovrel`).
+
+To roll back, restore the backup taken before the upgrade and go back to the previous release
+(its tag, and its digest in the override file). Newer database changes are not undone
+automatically, so a backup is the only way back.
+
+The release that runs `cloudflared` in its own container reuses `172.31.250.0/24` for the edge
+network. An install that still has the old `<project>_sovrel` network on that subnet fails
+`docker compose up` with `Pool overlaps with other one on this address space`. Run
+`docker compose down`, then `docker network rm <project>_sovrel`, then `docker compose up -d`.
+With the project name in this compose file, that network is `sovrel_sovrel`. The public
+hostname's service must be `http://sovrel:8080`; see
 [Installation, Option A](Installation.md#option-a-cloudflare-tunnel-no-open-ports).
 
-**Built from source:**
-
-```bash
-cd Sovrel
-git pull
-cd web && npm install && npm run build && cd ..
-cargo build --release -p core-api
-# stop the service, replace the binary, start it again
-sudo systemctl stop sovrel
-sudo cp target/release/core-api /opt/sovrel/
-sudo systemctl start sovrel
-```
-
-Database changes apply automatically when the new version starts ("migrations verified" in the
-log). Before every upgrade:
-
-1. Take a database backup (below).
-2. Read the release notes for new settings.
-
-To roll back, restore the backup taken before the upgrade and run the previous binary. Newer
-database changes are not undone automatically, so a backup is the only way back.
-
 > **Never edit files in `migrations/`.** Sovrel checks each one byte-for-byte against what it has
-> already applied. On Windows, make sure Git doesn't rewrite line endings (the repository's
+> already applied. When Compose builds the image on the server, the migrations come from your
+> checkout: on Windows, make sure Git doesn't rewrite line endings (the repository's
 > `.gitattributes` forces LF; keep it). See
 > [Troubleshooting → migration was modified](Troubleshooting.md#migration--was-previously-applied-but-has-been-modified).
 
@@ -79,7 +89,7 @@ hour and days with `BACKUP_DIR`, `BACKUP_HOUR` and `BACKUP_KEEP_DAYS` in `.env`.
 Upgrading an existing install: `docker compose up -d` starts the new service; the first
 backup runs within a minute.
 
-**Back up by hand** (any setup):
+**Back up by hand:**
 
 ```bash
 docker compose exec -T postgres pg_dump -U sovrel_owner -Fc sovrel > sovrel-$(date +%F).dump
@@ -91,9 +101,6 @@ docker compose exec -T postgres pg_dump -U sovrel_owner -Fc sovrel > sovrel-$(da
 docker compose exec -T postgres pg_restore -U sovrel_owner -d sovrel --clean --if-exists < sovrel-2026-12-03.dump
 ```
 
-With a standalone container from [Installation step 2](Installation.md#2-set-up-postgresql),
-replace `docker compose exec -T postgres` with `docker exec -i sovrel-pg`.
-
 Restoring one of the automatic backups works the same way:
 `< backups/sovrel-2026-12-03T030000Z.dump` (as root, since the files are root's).
 
@@ -103,9 +110,9 @@ Test a restore at least once, on a spare database.
 
 Rotate when someone who had the key leaves, or on a schedule.
 
-1. Generate a new key ([Installation, step 4](Installation.md#4-create-the-configuration)).
+1. Generate a new key ([Installation, step 3](Installation.md#3-fill-in-the-settings)).
 2. **Add** it with a higher version and keep the old one: `VAULT_MASTER_KEYS=1:<old>,2:<new>`.
-3. Restart. New and refreshed tokens are encrypted with key 2. Existing tokens still decrypt with key 1.
+3. Run `docker compose up -d` (Compose recreates `sovrel` with the new value). New and refreshed tokens are encrypted with key 2. Existing tokens still decrypt with key 1.
 4. Keep key 1 listed while tokens move over. A token is re-encrypted with key 2 whenever it is
    refreshed, and the daily refresh sweep refreshes every usable token, so within a day or two
    every usable token is on key 2. Check with
@@ -114,8 +121,9 @@ Rotate when someone who had the key leaves, or on a schedule.
    unusable anyway.
 
 Also note:
-- The built-in tunnel's tokens move to the new key when Sovrel starts (the log says
-  "Tunnel tokens re-sealed").
+- Sovrel's OIDC signing keys move to the new key when Sovrel starts.
+- Sovrel stores no tunnel tokens, so the tunnel is not affected. A Cloudflare API token
+  stored by an older version is moved to the new key at start.
 - Anyone in the middle of signing in when you restart has to start again (their sign-in cookie
   was protected by the old key). Existing sessions are not affected.
 - **Lost the key entirely?** Set a new `1:<new>` key. Every stored token becomes unusable, so
@@ -124,12 +132,20 @@ Also note:
 ## Rotating the EVE secret
 
 1. On developers.eveonline.com, open your application and regenerate the Secret Key.
-2. Update `EVE_CLIENT_SECRET` and restart. Sign-ins started before the restart may fail once.
+2. Update `EVE_CLIENT_SECRET` in `.env` and run `docker compose up -d`. Sign-ins started before
+   the restart may fail once.
 
 ## Logs
 
-Sovrel writes logs to standard output. With systemd, read them with `journalctl -u sovrel`;
-with NSSM, they go to the file you configured.
+Every service logs to standard output, and Docker keeps the logs:
+
+```bash
+docker compose logs -f sovrel                    # Sovrel itself
+docker compose logs --since 15m sovrel           # the last 15 minutes
+docker compose logs backup                       # the daily backups
+docker compose logs cloudflared                  # the tunnel connector
+docker compose logs postgres                     # the database
+```
 
 | Level | Meaning |
 |---|---|
@@ -143,7 +159,7 @@ More detail for a support request:
 RUST_LOG=core_api=debug,esi_engine=debug,tower_http=debug,sqlx=warn
 ```
 
-Set it back afterwards; debug logs are large. Logs never contain secrets or tokens, but they do
+Put that in `.env` and run `docker compose up -d`. Set it back afterwards; debug logs are large. Logs never contain secrets or tokens, but they do
 contain character IDs and IP addresses. Trim those if you post logs publicly
 ([Getting Help](Getting-Help.md#sharing-logs-safely)).
 
@@ -207,7 +223,7 @@ come from the proxy's address and they share one allowance.
   section that needs it (or from Characters): a short screen for what is being shared, then
   EVE's page, where the pilot must pick that same character (any other is ignored). The request
   keeps what the character already shares.
-- **Several at once.** On **Characters** a pilot ticks every category they want for a character,
+- **Several at once.** On **Characters & Tokens** a pilot ticks every category they want for a character,
   then presses **Share N with one EVE sign-in**: one screen lists them all and one EVE sign-in
   asks for all of them (`POST /sso/start` with `grant=skills,wallet`). **Turn all on** does the
   same for everything the organisation hasn't turned off, and **Turn all off** switches every
@@ -232,7 +248,7 @@ come from the proxy's address and they share one allowance.
   export has the same columns.
 - **A later sign-in keeps what was shared.** If a character's stored token still works and
   carries more than the new sign-in, Sovrel keeps it (it checks with EVE first).
-- **Restricting afterwards.** On **Characters**, each character has a switch per category
+- **Restricting afterwards.** On **Characters & Tokens**, each character has a switch per category
   (Identity & corporation roles is always on). Switching one off writes a `scope_restrictions`
   row (time, IP) and `consent.category_restricted` to the audit log; Sovrel stops using those
   scopes at once and deletes the stored rows. Background-check findings already built from that
@@ -298,7 +314,7 @@ you choose by hand (Off, Optional or Requested) stays until you set it back to A
 ### Account overview
 
 Every account has an overview (`/account/<account id>`). Links to a character
-(`/pilot/<character id>`, from **Characters**, member lists or **Admin → Users**) open it with
+(`/pilot/<character id>`, from **Characters & Tokens**, member lists or **Admin → Users**) open it with
 that character picked. Across the top: the main, and totals for the whole account (skill
 points, wallets, estimated asset value, ships). Below that, a character switcher ("All
 characters" or one) and these tabs:
@@ -596,7 +612,7 @@ but the chosen ping can mention anyone.
 **Operations → Doctrines** lists the ships and fits your groups fly.
 
 - **Who manages:** pilots with `ops.doctrines.manage` (*Create and edit doctrines*, give it to a
-  fitting or FC group on **Admin → Access control**) for their own corporation, alliance or
+  fitting or FC group on **Admin → Access Control**) for their own corporation, alliance or
   coalition; leaders for the pages they lead. Members of a page and of every page under it see
   its doctrines.
 - **Adding a fit:** paste it in EFT format (in EVE's fitting window, **Copy to clipboard**), or
@@ -630,7 +646,7 @@ but the chosen ping can mention anyone.
   killmail link (in game: *Copy External Kill Link*). Link the fleet it was lost in, or pick the
   corporation, alliance or coalition that should pay.
 - **Approving:** leaders of the claim's page, and members of it with `ops.srp.approve` (give it
-  to an SRP group on **Admin → Access control**), approve with an amount (the killmail's value
+  to an SRP group on **Admin → Access Control**), approve with an amount (the killmail's value
   is suggested; type `50m` or `1.2b`) or reject with a reason the pilot sees. Nobody decides
   their own claim. The queue shows whether the character has a PAP in the linked fleet.
 - **Paying:** pay in game, then tick the approved claims and **Mark paid**. **Export CSV** on
@@ -660,7 +676,7 @@ but the chosen ping can mention anyone.
 ### Holding corporations
 
 A corporation can keep holding corps outside the alliance for structures, assets or ISK. Its
-CEO, directors or leadership group add them on the corporation's **Home** page under **Holding
+CEO, directors or leadership group add them on the corporation's page in **Home Pages** under **Holding
 corps**: find the corporation by name and pick it. No admin approval is needed; every change is
 in the audit log (`org.holding_added`, `org.holding_removed`).
 
@@ -882,8 +898,9 @@ Its data is in Sovrel's database, so every backup has it. Audit log: `addon.inst
 ### Writing one
 
 [Writing add-ons](Writing-Add-ons.md) covers the `sovrel-addon` kit, the Rust and TypeScript
-templates, every host call, the limits and how to publish. On the server, `core-api addon ...`
-(in Docker, `docker compose exec sovrel core-api addon ...`) runs the kit's commands.
+templates, every host call, the limits and how to publish. The Sovrel image also has the kit's
+commands (`docker compose exec sovrel core-api addon ...`), but no Rust or Node.js and a
+read-only file system, so build and pack add-ons on another machine.
 
 ## Access control
 

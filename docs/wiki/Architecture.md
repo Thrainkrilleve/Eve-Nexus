@@ -10,7 +10,7 @@ on GitHub.
 ## The pieces
 
 ```
- Browser ──HTTPS──► edge (Cloudflare / reverse proxy / built-in tunnel) ──HTTP──► core-api
+ Browser ──HTTPS──► edge (Caddy / Cloudflare Tunnel / your proxy) ────────HTTP──► core-api
                                                                                      │
                      ┌───────────────────────────────────────────────────────────────┤
                      ▼                    ▼                     ▼                     ▼
@@ -25,7 +25,9 @@ on GitHub.
 | PostgreSQL | The only state. Schema changes are SQLx migrations in `migrations/`, applied at startup. |
 | `esi-engine` crate | The ESI client (ETag cache, rate limits, error budget), the job queue, the static data (SDE) importer and name resolution. |
 | `shared-models` crate | Types shared between the crates. |
-| `cloudflared` | Optional container for the built-in Cloudflare tunnel, managed from the admin pages. |
+| `cloudflared` | Compose service that runs the Cloudflare Tunnel connector with only its connector token. It sits on the edge network and can't reach PostgreSQL. Admin → Tunnel can create the tunnel at Cloudflare; it doesn't start or stop this container. |
+| `caddy` | Optional Compose service (`--profile caddy`) that gets a certificate and forwards HTTPS to `core-api`. |
+| `backup` | Compose service that dumps the database every day, checks each dump and prunes old ones. |
 
 ## A request
 
