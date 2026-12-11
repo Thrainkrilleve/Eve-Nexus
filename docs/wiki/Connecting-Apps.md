@@ -84,17 +84,20 @@ a screen, and answers `login_required` or `consent_required` instead.
 Sovrel redirects to `https://app.example.com/callback?code=…&state=…`. Check `state`, then
 swap the code within 60 seconds. A code works once.
 
+The examples read the client id and secret from `$CLIENT_ID` and `$CLIENT_SECRET`; keep the
+secret out of your code and your shell history.
+
 ```sh
 curl -s https://auth.example.com/oauth/token \
-  -u "svc_…:svs_…" \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
   -d grant_type=authorization_code \
   -d code="$CODE" \
   -d redirect_uri=https://app.example.com/callback \
   -d code_verifier="$VERIFIER"
 ```
 
-A public client leaves out `-u` and sends `-d client_id=svc_…` instead. A confidential client
-can also send `client_id` and `client_secret` in the body. The answer:
+A public client leaves out `-u` and sends `-d client_id=$CLIENT_ID` instead. A confidential
+client can also send `client_id` and `client_secret` in the body. The answer:
 
 ```json
 {
@@ -140,7 +143,7 @@ Access and ID tokens last 10 minutes. With a refresh token:
 
 ```sh
 curl -s https://auth.example.com/oauth/token \
-  -u "svc_…:svs_…" \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
   -d grant_type=refresh_token \
   -d refresh_token="$REFRESH_TOKEN"
 ```
@@ -162,7 +165,7 @@ client's registered redirect URIs. To drop only your app's tokens:
 
 ```sh
 curl -s https://auth.example.com/oauth/revoke \
-  -u "svc_…:svs_…" \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
   -d token="$REFRESH_TOKEN" \
   -d token_type_hint=refresh_token
 ```
@@ -219,7 +222,7 @@ category on **Characters**. Call it from your server, never from a browser:
 
 ```sh
 curl -s https://auth.example.com/ext/v1/esi-token \
-  -u "svc_…:svs_…" \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
   -H "Content-Type: application/json" \
   -d '{"character_id": 2112345678}'
 ```
