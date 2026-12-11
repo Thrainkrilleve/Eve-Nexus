@@ -59,7 +59,7 @@ services:
 
   # Test database for cargo test. Not published on the host.
   postgres:
-    image: postgres:17.12-alpine
+    image: postgres:18.6-alpine
     restart: unless-stopped
     user: "70:70"
     environment:
