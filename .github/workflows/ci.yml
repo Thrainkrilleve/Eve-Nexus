@@ -221,7 +221,7 @@ jobs:
       # noexec, so this action's rustup-init cannot run there.
       - name: Install Rust toolchain
         if: steps.scope.outputs.run == 'true' && runner.environment != 'self-hosted'
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
           toolchain: "1.100.1"
 
@@ -403,7 +403,7 @@ jobs:
       # Pinned at 1.100.1, the same toolchain as docker/ci-runner. Do not go below 1.94.
       - name: Install Rust toolchain
         if: steps.scope.outputs.run == 'true' && runner.environment != 'self-hosted'
-        uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # stable
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # stable
         with:
           toolchain: "1.100.1"
           components: rustfmt, clippy
