@@ -1,0 +1,98 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# Every existing install runs scripts/upgrade-postgres.sh once, so it is tested end to end the
+# way they meet it: v0.4.0 (the last release on Postgres 17) runs and gets data, then the
+# Sovrel image built from this tree upgrades it to Postgres 18, rolls back, and upgrades again.
+# See scripts/test-upgrade-postgres.sh for each step.
+#
+# Not a required check. It builds the release image, so it runs only when something the
+# upgrade depends on changes, every Monday, and by hand. Run it by hand before a release.
+
+name: Postgres upgrade
+
+on:
+  pull_request:
+    branches: ["main"]
+    paths:
+      - "scripts/upgrade-postgres.sh"
+      - "scripts/test-upgrade-postgres.sh"
+      - "docker-compose.yml"
+      - "docker/postgres/**"
+      - "docker/backup/**"
+      - "migrations/**"
+      - "Dockerfile"
+      - ".github/workflows/pg-upgrade.yml"
+  push:
+    branches: ["main"]
+    paths:
+      - "scripts/upgrade-postgres.sh"
+      - "scripts/test-upgrade-postgres.sh"
+      - "docker-compose.yml"
+      - "docker/postgres/**"
+      - "docker/backup/**"
+      - "migrations/**"
+      - "Dockerfile"
+      - ".github/workflows/pg-upgrade.yml"
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pg-upgrade-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  upgrade:
+    name: Postgres 17 to 18 upgrade
+    # GitHub-hosted only: the test starts its own Compose stack with fixed subnets, which a
+    # shared self-hosted runner may already use.
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+    env:
+      # The last release on Postgres 17. When Postgres moves to its next major, test from the
+      # last release on 18 as well.
+      OLD_REF: v0.4.0
+    steps:
+      - name: Check out (SHA-256 repository)
+        env:
+          TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://github.com/${REPO}"
+          auth=$(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin "$SHA"
+          git checkout --quiet --detach FETCH_HEAD
+          git -c "http.extraheader=AUTHORIZATION: basic ${auth}" fetch --quiet --depth 1 origin \
+            "refs/tags/${OLD_REF}:refs/tags/${OLD_REF}"
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # The image a release would publish, from this tree. Layers are cached between runs.
+      - name: Build the Sovrel image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          load: true
+          tags: sovrel:pg-upgrade-test
+          cache-from: type=gha,scope=pg-upgrade
+          cache-to: type=gha,scope=pg-upgrade,mode=max
+
+      - name: Pull the old release's image
+        run: docker pull -q "ghcr.io/thrainkrilleve/sovrel:${OLD_REF}"
+
+      - name: Upgrade, roll back, upgrade again
+        env:
+          NEW_IMAGE: sovrel:pg-upgrade-test
+        run: |
+          set -euo pipefail
+          export OLD_IMAGE="ghcr.io/thrainkrilleve/sovrel:${OLD_REF}"
+          scripts/test-upgrade-postgres.sh

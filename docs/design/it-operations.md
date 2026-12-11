@@ -100,20 +100,32 @@ by hand on that install.
 **Each run:**
 
 1. **Check.** The target is a release tag, newer than what runs, and allowed by the policy. Read
-   the release notes for "needs a manual step" and stop there if it says so. `--check` stops
-   here.
+   the release notes for "needs a manual step" and stop there if it says so. Also stop if the
+   target's Postgres image is a new major for the data on disk: that is `sovrel upgrade
+   postgres`, never an update. `--check` stops here, and lists which services would be
+   recreated.
 2. **Verify.** Pull the image and check its signature (cosign, keyless, the release workflow's
    identity), then pin it by digest. Tags can be moved; a digest can't. An image that fails the
    check is never started.
 3. **Back up**, and wait for the offsite copy. A failed backup stops the update.
-4. **Migrate,** in a one-off container from the new image, as the schema owner.
-5. **Recreate only `sovrel`** on the new digest. Postgres, the tunnel and the backup service keep
-   running. Never `compose down`. [Keeping every component current](upgrades.md) proposes
-   recreating every service whose pinned image changed, so Postgres and tunnel fixes arrive too.
-6. **Check health:** `GET /api/v1/health` answers 200 within a few minutes, and the log shows no
-   start-up error.
-7. **On failure, roll back:** the previous digest and the backup from step 3.
-8. **Report** the outcome to the IT page and to Discord.
+4. **Postgres first,** if the release changed its image. Only a minor or patch gets here (same
+   data format, step 1 stops a major), so it restarts in place on the same volume.
+5. **Migrate,** in a one-off container from the new image, as the schema owner.
+6. **Recreate every service whose image changed,** not only `sovrel`: `sovrel`, then `backup`,
+   `cloudflared` and `caddy` (when its profile is on). A service whose image didn't change keeps
+   running. Never `compose down`. A release often moves only the Postgres, cloudflared or Caddy
+   tag for a security fix; recreating only `sovrel` would leave that fix sitting in the compose
+   file and never running.
+7. **Check health:** `GET /api/v1/health` answers 200 within a few minutes, the log shows no
+   start-up error, and every recreated service is running (Postgres and the backup service
+   healthy).
+8. **On failure, roll back:** every image step 4 or 6 changed goes back to its previous tag or
+   digest, then the backup from step 3. A Postgres minor can go back within its major.
+9. **Report** the outcome, with the services it recreated, to the IT page and to Discord.
+
+Until `sovrel update` exists, the update in [Operations](../wiki/Operations.md#upgrading) is
+`docker compose pull` and `docker compose up -d`, which already recreates every service whose
+image changed. It just doesn't back up, check or roll back first.
 
 There's no source build on the server. Building from source stays possible for developers, not
 for this path.
@@ -173,7 +185,7 @@ host work.
 | Version, and whether a newer release is out | The update check | Built |
 | Last backup, and whether it failed or is late | The `backup` service's status | Built |
 | Whether the last backup reached offsite | The `backup` service's status | Planned |
-| Update policy, last update, its result, a rollback if there was one | Written by `sovrel update` | Planned |
+| Update policy, last update, the services it recreated, its result, a rollback if there was one | Written by `sovrel update` | Planned |
 | Image digest and schema version | The running process | Planned |
 | Job queue: waiting, failed, each failure's last error | `background_jobs` | Planned |
 | Tunnel: connected, restarts | The `cloudflared` service (Sovrel no longer runs the connector, so how it reads this is open) | Planned |
@@ -247,8 +259,8 @@ because those things aren't on the web.
 1. **Commands and the cheat sheet.** `sovrel status`, `doctor`, `logs`, `jobs`, `backup now/list/export`,
    `restore` and `maintenance`, on Linux and Windows. The Operations page and the IT page's
    pop-out list them. Compose switches from building the image to the signed image by digest.
-2. **Updates.** `sovrel update` by hand, with signature check, backup, migrate as a step, health
-   check and rollback. Migrations leave the app's start-up, and the owner password leaves the
+2. **Updates.** `sovrel update` by hand, with signature check, backup, migrate as a step,
+   recreating every changed service, health check and rollback. Migrations leave the app's start-up, and the owner password leaves the
    app container.
 3. **Automatic updates and offsite backups.** The policy, the schedulers, encryption, the
    offsite targets, and the Discord notices.
