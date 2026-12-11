@@ -4,8 +4,8 @@
 // Publishes each page's Markdown next to it, for the "Copy page" button (components/PageTitle.astro)
 // and for anyone who wants the source: /wiki/Installation/ -> /wiki/Installation.md,
 // /ru/wiki/Installation/ -> /ru/wiki/Installation.md, a home page -> index.md in its folder.
-// The file is the page as written in docs/, minus HTML comments (licence headers, notes to
-// translators). starlight-page-actions does the same but only for pages in src/content/docs/.
+// The file is the page as written in docs/, minus its one-line HTML comments (licence headers,
+// notes to translators). starlight-page-actions does the same but only for pages in src/content/docs/.
 
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,8 +33,12 @@ export function pageMarkdown() {
           for await (const rel of glob(pattern, { cwd: DOCS_DIR })) {
             const file = rel.split(path.sep).join('/');
             const target = path.join(out, markdownPathOf(idOf(file)));
+            // Drop whole-line comments (licence headers, notes to translators). Lines are
+            // dropped, not edited, so nothing half-removed can be left behind.
             const text = readFileSync(path.join(DOCS_DIR, file), 'utf8')
-              .replace(/<!--[\s\S]*?-->\n?/g, '')
+              .split('\n')
+              .filter((line) => !/^\s*<!--.*-->\s*$/.test(line))
+              .join('\n')
               .replace(/^\n+/, '');
             mkdirSync(path.dirname(target), { recursive: true });
             writeFileSync(target, text);
