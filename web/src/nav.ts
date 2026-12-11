@@ -94,6 +94,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.members", to: "/leadership/members", icon: ShieldCheck, permission: "org.lead", live: true },
       { label: "nav.wallets", to: "/leadership/wallets", icon: Landmark, permission: "org.lead", live: true },
       { label: "nav.srpPayouts", to: "/manage/srp", icon: Wallet, permission: "org.lead|ops.srp.approve", live: true },
+      { label: "nav.buybackPrograms", to: "/manage/buyback", icon: HandCoins, permission: "ops.buyback.manage", live: true },
     ],
   },
   {

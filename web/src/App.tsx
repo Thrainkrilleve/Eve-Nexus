@@ -17,7 +17,7 @@ import { Members } from "./pages/Members";
 import { Wallets } from "./pages/Wallets";
 import { Structures } from "./pages/Structures";
 import { Timers } from "./pages/Timers";
-import { Buyback } from "./pages/Buyback";
+import { Buyback, BuybackProgram, BuybackPrograms } from "./pages/Buyback";
 import { Doctrines } from "./pages/Doctrines";
 import { MySrp, SrpQueue } from "./pages/Srp";
 import { Fleets, PapClaim } from "./pages/Fleets";
@@ -94,6 +94,7 @@ const PAGES: Record<string, React.ReactNode> = {
   "/srp": <MySrp />,
   "/manage/srp": <SrpQueue />,
   "/ops/buyback": <Buyback />,
+  "/manage/buyback": <BuybackPrograms />,
   "/ops/structures": <Structures />,
   "/admin/org": <Organisation />,
   "/admin/users": <Users />,
@@ -144,6 +145,14 @@ export function App() {
                 element={
                   <Guarded item={NAV_ITEMS.find((i) => i.to === "/admin/users")!}>
                     <UserDetail />
+                  </Guarded>
+                }
+              />
+              <Route
+                path="/manage/buyback/:id"
+                element={
+                  <Guarded item={NAV_ITEMS.find((i) => i.to === "/manage/buyback")!}>
+                    <BuybackProgram />
                   </Guarded>
                 }
               />

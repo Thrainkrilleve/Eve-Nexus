@@ -43,6 +43,7 @@ pub const ESI_CATEGORIES: &[&str] = &[
     "mail",
     "fleets",
     "fittings",
+    "places",
 ];
 pub const WASM: &str = "addon.wasm";
 pub const SIGNATURE: &str = "signature";

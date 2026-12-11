@@ -111,7 +111,7 @@ discord = true                 # post to a Discord channel an admin picks
 ```
 
 未知的键会被拒绝，所以拼写错误不会被悄悄放过。ESI 类别就是 系统管理 → 组织 上的那些：`core`、`skills`、`location`、`contacts`、
-`killmails`、`corp_contacts`、`wallet`、`assets`、`contracts`、`market`、`notifications`、`mail`、`fleets`、`fittings`。
+`killmails`、`corp_contacts`、`wallet`、`assets`、`contracts`、`market`、`notifications`、`mail`、`fleets`、`fittings`、`places`。
 
 ## 请求
 

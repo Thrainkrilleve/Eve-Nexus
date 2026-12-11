@@ -700,22 +700,31 @@ but the chosen ping can mention anyone.
 ### Buyback
 
 **Operations → Buyback** buys items from pilots at a share of the Jita price.
+**Management → Buyback Programs** is where programs are run.
 
-- **Setting up:** leaders of a page, and members of it with `ops.buyback.manage` (*Run buyback
-  programs*), start a program. Set:
+- **Who runs programs:** only people holding `ops.buyback.manage` (*Run buyback programs*),
+  for the pages they belong to or lead. Leading a page alone isn't enough: grant the permission
+  through a group (superadmins always have it).
+- **Starting a program:** on **Buyback Programs**, pick a page under **Start a program** and set:
   - the **buyback character** pilots contract to (one of your own characters, sharing
     *Contracts*);
-  - where to contract;
+  - where to contract. Type the name, or search: with *Find stations and structures* shared
+    for the buyback character, the search button lists the stations and the structures it can
+    dock at;
   - the share of Jita buy paid;
   - how long quotes hold.
+- **A program's page:** click a program for its numbers (ISK bought in the last 30 days and all
+  time, open quotes, problems, ISK per day, top items and sellers), its quotes, and its
+  settings.
 - **Selling:** pilots paste items (EVE's inventory copy, or `Tritanium x 1000` lines) and get
-  each priced at the program's share of the best Jita 4-4 buy order. Accepting gives a code. The
-  pilot then makes an item exchange contract to the buyback character, asking exactly the
-  total, with the code in the description.
+  each priced at the program's share of the best Jita 4-4 buy order. A long paste may come
+  back with some items still waiting for prices: press **Price it again**. Accepting gives a
+  code. The pilot then makes an item exchange contract to the buyback character, asking exactly
+  the total, with the code in the description.
 - **Checking:** every 5 minutes Sovrel reads the buyback character's contracts and marks each
   quote **matched**, or **problem** with the reason (wrong price, missing or extra items, made
-  late). Managers see every quote; **Check contracts now** reads at once. Accept the contract
-  in game as usual.
+  late). **Check contracts now** on the program's page reads at once. Accept the contract in
+  game as usual.
 - Program changes, quotes, cancels and checks are audit-logged.
 
 ### Holding corporations

@@ -127,7 +127,7 @@ discord = true                 # post to a Discord channel an admin picks
 Unbekannte Schlüssel werden abgelehnt, damit kein Tippfehler durchrutscht. Die ESI-Kategorien
 sind die unter Admin → Organisation: `core`, `skills`, `location`, `contacts`, `killmails`,
 `corp_contacts`, `wallet`, `assets`, `contracts`, `market`, `notifications`, `mail`, `fleets`,
-`fittings`.
+`fittings`, `places`.
 
 ## Anfragen
 

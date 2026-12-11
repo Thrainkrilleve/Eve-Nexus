@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { Fragment, useCallback, useEffect, useState } from "react";
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, Check, Copy, RefreshCw, Search } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { Loading, Note, card, input, td, th, typeIcon } from "./Account";
 import { Disclosure, type GrantTarget } from "../components/Disclosure";
@@ -58,6 +59,7 @@ interface MyCharacter {
   character_id: number;
   character_name: string;
   shares_contracts: boolean;
+  shares_places: boolean;
 }
 interface Overview {
   programs: Program[];
@@ -75,6 +77,43 @@ interface QuoteView {
   pending: string[];
   price_error: string | null;
   quote: Quote | null;
+}
+interface TopItem {
+  type_id: number;
+  name: string;
+  quantity: number;
+  isk: number;
+}
+interface TopSeller {
+  pilot_name: string | null;
+  quotes: number;
+  isk: number;
+}
+interface Day {
+  day: string;
+  quotes: number;
+  isk: number;
+}
+interface ProgramDetail {
+  program: Program;
+  stats: {
+    open: number;
+    open_isk: number;
+    problems: number;
+    matched_30d: number;
+    matched_30d_isk: number;
+    matched_isk: number;
+    sellers_30d: number;
+    expired_30d: number;
+  };
+  top_items: TopItem[];
+  top_sellers: TopSeller[];
+  days: Day[];
+}
+interface Place {
+  id: number;
+  name: string;
+  kind: "station" | "structure";
 }
 interface ProgramQuotes {
   quotes: Quote[];
@@ -227,7 +266,13 @@ export function Buyback() {
       )}
 
       {data.manageable_units.length > 0 && (
-        <Manage data={data} onChanged={load} />
+        <p className="text-sm text-slate-400">
+          You run buyback programs:{" "}
+          <Link to="/manage/buyback" className="text-accent hover:underline">
+            open Buyback Programs
+          </Link>
+          .
+        </p>
       )}
     </div>
   );
@@ -437,59 +482,313 @@ function Sell({
 // Managers
 // ---------------------------------------------------------------------------
 
-function Manage({
-  data,
-  onChanged,
-}: {
-  data: Overview;
-  onChanged: () => void;
-}) {
-  // Open on a page that already runs a program. Starting on the first page in the list made a
-  // program saved for another page (say the alliance) look unsaved after leaving and coming back.
-  const [unit, setUnit] = useState(
-    () =>
-      data.manageable_units.find((u) =>
-        data.programs.some((p) => p.unit_id === u.id && p.can_manage),
-      )?.id ?? data.manageable_units[0].id,
+/** Management → Buyback Programs: the programs the viewer runs, and starting a new one. */
+export function BuybackPrograms() {
+  const [data, setData] = useState<Overview | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const navigate = useNavigate();
+
+  const load = useCallback(() => {
+    apiGet<Overview>("/api/v1/buyback")
+      .then(setData)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
+  useEffect(load, [load]);
+
+  if (error && !data) return <Note>{error}</Note>;
+  if (!data) return <Loading />;
+  const mine = data.programs.filter((p) => p.can_manage);
+  const free = data.manageable_units.filter(
+    (u) => !mine.some((p) => p.unit_id === u.id),
   );
-  const program = data.programs.find((p) => p.unit_id === unit && p.can_manage);
+
+  return (
+    <div className="space-y-4">
+      <h1 className="text-xl font-semibold text-slate-100">Buyback Programs</h1>
+      {data.manageable_units.length === 0 ? (
+        <Note>
+          Running a buyback program needs the Run buyback programs permission
+          (ops.buyback.manage), from a group that grants it.
+        </Note>
+      ) : (
+        <>
+          <section className={`${card} space-y-3`}>
+            <h2 className="font-medium text-slate-100">Your programs</h2>
+            {mine.length === 0 ? (
+              <p className="text-sm text-slate-500">
+                No program yet. Start one below.
+              </p>
+            ) : (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr>
+                    <th className={th}>Program</th>
+                    <th className={th}>Page</th>
+                    <th className={th}>Pays</th>
+                    <th className={th}>Buyback character</th>
+                    <th className={th}>Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {mine.map((p) => (
+                    <tr
+                      key={p.id}
+                      className="cursor-pointer hover:bg-surface"
+                      onClick={() => navigate(`/manage/buyback/${p.id}`)}
+                    >
+                      <td className={td}>
+                        <Link
+                          to={`/manage/buyback/${p.id}`}
+                          className="text-slate-100 hover:underline"
+                        >
+                          {p.name}
+                        </Link>
+                      </td>
+                      <td className={td}>{p.unit_name}</td>
+                      <td className={td}>{p.rate_percent}% of Jita buy</td>
+                      <td className={td}>{p.receiver_name ?? "—"}</td>
+                      <td className={td}>
+                        {p.last_error ? (
+                          <span className="text-red-300">Needs attention</span>
+                        ) : p.enabled ? (
+                          <span className="text-emerald-300">
+                            Taking quotes
+                          </span>
+                        ) : (
+                          <span className="text-slate-400">Paused</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+          {free.length > 0 && (
+            <StartProgram
+              units={free}
+              characters={data.characters}
+              onStarted={load}
+            />
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function StartProgram({
+  units,
+  characters,
+  onStarted,
+}: {
+  units: Unit[];
+  characters: MyCharacter[];
+  onStarted: () => void;
+}) {
+  const [unit, setUnit] = useState(units[0].id);
   return (
     <section className={`${card} space-y-4`}>
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="font-medium text-slate-100">Run a buyback program</h2>
+        <h2 className="font-medium text-slate-100">Start a program</h2>
         <select
           className={input}
           value={unit}
-          onChange={(e) => {
-            const u = data.manageable_units.find(
-              (x) => x.id === e.target.value,
-            );
-            if (u) setUnit(u.id);
-          }}
+          onChange={(e) => setUnit(e.target.value)}
           aria-label="Page"
         >
-          {data.manageable_units.map((u) => {
-            const running = data.programs.find(
-              (p) => p.unit_id === u.id && p.can_manage,
-            );
-            return (
-              <option key={u.id} value={u.id}>
-                {u.name}
-                {running ? ` · ${running.name}` : ""}
-              </option>
-            );
-          })}
+          {units.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name}
+            </option>
+          ))}
         </select>
+        <span className="text-xs text-slate-500">
+          one program per page; members of the page and the pages under it can
+          sell
+        </span>
       </div>
       <ProgramEditor
         key={unit}
         unit={unit}
-        program={program}
-        characters={data.characters}
-        onChanged={onChanged}
+        characters={characters}
+        onChanged={onStarted}
       />
-      {program && <ProgramQuotesView key={program.id} program={program} />}
     </section>
+  );
+}
+
+/** Management → Buyback Programs → one program: stats, quotes and settings. */
+export function BuybackProgram() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState<ProgramDetail | null>(null);
+  const [characters, setCharacters] = useState<MyCharacter[]>([]);
+  const [error, setError] = useState<string | null>(null);
+
+  const load = useCallback(() => {
+    Promise.all([
+      apiGet<ProgramDetail>(`/api/v1/buyback/programs/${id}`),
+      apiGet<Overview>("/api/v1/buyback"),
+    ])
+      .then(([d, o]) => {
+        setDetail(d);
+        setCharacters(o.characters);
+      })
+      .catch((e) => setError(errorMessage(e)));
+  }, [id]);
+  useEffect(load, [load]);
+
+  if (error && !detail) return <Note>{error}</Note>;
+  if (!detail) return <Loading />;
+  const { program: p, stats } = detail;
+  const peak = Math.max(1, ...detail.days.map((d) => d.isk));
+
+  return (
+    <div className="space-y-4">
+      <Link
+        to="/manage/buyback"
+        className="inline-flex items-center gap-1 text-xs text-slate-400 hover:text-slate-100"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Buyback Programs
+      </Link>
+      <div>
+        <h1 className="text-xl font-semibold text-slate-100">{p.name}</h1>
+        <p className="text-sm text-slate-400">
+          {p.unit_name} · pays {p.rate_percent}% of Jita buy · quotes hold{" "}
+          {p.quote_hours}h · contracts to{" "}
+          {p.receiver_name ?? "the buyback character"}
+          {p.location && ` at ${p.location}`}
+          {!p.enabled && " · paused"}
+        </p>
+      </div>
+      {p.last_error && <Note>{p.last_error}</Note>}
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Tile
+          label="Bought, 30 days"
+          value={`${isk(stats.matched_30d_isk)} ISK`}
+        >
+          {stats.matched_30d} contract{stats.matched_30d === 1 ? "" : "s"} from{" "}
+          {stats.sellers_30d} pilot{stats.sellers_30d === 1 ? "" : "s"}
+        </Tile>
+        <Tile
+          label="Waiting for a contract"
+          value={`${isk(stats.open_isk)} ISK`}
+        >
+          {stats.open} open quote{stats.open === 1 ? "" : "s"}
+        </Tile>
+        <Tile label="Problems" value={String(stats.problems)}>
+          {stats.expired_30d} expired in 30 days
+        </Tile>
+        <Tile label="Bought, all time" value={`${isk(stats.matched_isk)} ISK`}>
+          {p.checked_at
+            ? `contracts checked ${new Date(p.checked_at).toLocaleTimeString()}`
+            : "contracts not checked yet"}
+        </Tile>
+      </div>
+
+      {detail.days.length > 0 && (
+        <section className={`${card} space-y-2`}>
+          <h2 className="text-sm font-medium text-slate-200">
+            Bought per day, last 30 days
+          </h2>
+          <div className="flex h-24 items-end gap-1">
+            {detail.days.map((d) => (
+              <div
+                key={d.day}
+                className="flex-1 rounded-t bg-accent/70"
+                style={{ height: `${Math.max(4, (d.isk / peak) * 100)}%` }}
+                title={`${d.day}: ${isk(d.isk, true)} ISK, ${d.quotes} contract${d.quotes === 1 ? "" : "s"}`}
+              />
+            ))}
+          </div>
+        </section>
+      )}
+
+      {(detail.top_items.length > 0 || detail.top_sellers.length > 0) && (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <section className={`${card} space-y-2`}>
+            <h2 className="text-sm font-medium text-slate-200">
+              Top items, 30 days
+            </h2>
+            <table className="w-full text-sm">
+              <tbody>
+                {detail.top_items.map((i) => (
+                  <tr key={i.type_id}>
+                    <td className={td}>
+                      <span className="inline-flex items-center gap-2">
+                        <img
+                          src={typeIcon(i.type_id)}
+                          alt=""
+                          className="h-5 w-5"
+                        />
+                        {i.name}
+                      </span>
+                    </td>
+                    <td className={`${td} text-right`}>
+                      {i.quantity.toLocaleString()}
+                    </td>
+                    <td className={`${td} text-right`}>{isk(i.isk)} ISK</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+          <section className={`${card} space-y-2`}>
+            <h2 className="text-sm font-medium text-slate-200">
+              Top sellers, 30 days
+            </h2>
+            <table className="w-full text-sm">
+              <tbody>
+                {detail.top_sellers.map((s, n) => (
+                  <tr key={n}>
+                    <td className={td}>{s.pilot_name ?? "—"}</td>
+                    <td className={`${td} text-right`}>
+                      {s.quotes} contract{s.quotes === 1 ? "" : "s"}
+                    </td>
+                    <td className={`${td} text-right`}>{isk(s.isk)} ISK</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </section>
+        </div>
+      )}
+
+      <section className={card}>
+        <ProgramQuotesView program={p} onChecked={load} />
+      </section>
+
+      <section className={`${card} space-y-3`}>
+        <h2 className="font-medium text-slate-100">Settings</h2>
+        <ProgramEditor
+          unit={p.unit_id}
+          program={p}
+          characters={characters}
+          onChanged={load}
+          onDeleted={() => navigate("/manage/buyback")}
+        />
+      </section>
+    </div>
+  );
+}
+
+function Tile({
+  label,
+  value,
+  children,
+}: {
+  label: string;
+  value: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={`${card} space-y-1`}>
+      <p className="text-xs text-slate-400">{label}</p>
+      <p className="text-lg font-semibold text-slate-100">{value}</p>
+      <p className="text-xs text-slate-500">{children}</p>
+    </div>
   );
 }
 
@@ -498,11 +797,13 @@ function ProgramEditor({
   program,
   characters,
   onChanged,
+  onDeleted,
 }: {
   unit: string;
   program?: Program;
   characters: MyCharacter[];
   onChanged: () => void;
+  onDeleted?: () => void;
 }) {
   const [name, setName] = useState(program?.name ?? "Buyback");
   const [receiver, setReceiver] = useState(
@@ -539,7 +840,7 @@ function ProgramEditor({
     if (!confirm("Delete this buyback program and all its quotes?")) return;
     try {
       await apiSend("DELETE", `/api/v1/buyback/units/${unit}`);
-      onChanged();
+      (onDeleted ?? onChanged)();
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -581,16 +882,18 @@ function ProgramEditor({
             ))}
           </select>
         </label>
-        <label className="space-y-1 text-xs text-slate-400">
-          <span>Where to contract</span>
-          <input
-            className={`${input} w-full`}
-            value={location}
-            maxLength={100}
-            onChange={(e) => setLocation(e.target.value)}
-            placeholder="Jita IV - Moon 4 - Caldari Navy Assembly Plant"
-          />
-        </label>
+        <PlaceField
+          value={location}
+          onChange={setLocation}
+          character={mine}
+          onShare={(c) =>
+            setGrant({
+              characterId: c.character_id,
+              characterName: c.character_name,
+              categories: ["places"],
+            })
+          }
+        />
         <label className="space-y-1 text-xs text-slate-400">
           <span>Pays this % of Jita buy</span>
           <input
@@ -671,7 +974,13 @@ function ProgramEditor({
 
 const FILTERS = ["all", "open", "problem", "matched", "expired"] as const;
 
-function ProgramQuotesView({ program }: { program: Program }) {
+function ProgramQuotesView({
+  program,
+  onChecked,
+}: {
+  program: Program;
+  onChecked?: () => void;
+}) {
   const [status, setStatus] = useState<(typeof FILTERS)[number]>("all");
   const [data, setData] = useState<ProgramQuotes | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -693,6 +1002,7 @@ function ProgramQuotesView({ program }: { program: Program }) {
     try {
       await apiSend("POST", `/api/v1/buyback/programs/${program.id}/check`);
       load();
+      onChecked?.();
     } catch (e) {
       setError(errorMessage(e));
     }
@@ -782,6 +1092,116 @@ function ProgramQuotesView({ program }: { program: Program }) {
             ))}
           </tbody>
         </table>
+      )}
+    </div>
+  );
+}
+
+/**
+ * "Where to contract": free text, with a search of stations and structures through the buyback
+ * character's Find stations and structures sharing (ESI search shows the structures it can dock at).
+ */
+function PlaceField({
+  value,
+  onChange,
+  character,
+  onShare,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  character?: MyCharacter;
+  onShare: (c: MyCharacter) => void;
+}) {
+  const [results, setResults] = useState<Place[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const search = async () => {
+    if (!character) return;
+    setSearching(true);
+    setError(null);
+    try {
+      const q = encodeURIComponent(value.trim());
+      setResults(
+        await apiGet<Place[]>(
+          `/api/v1/buyback/places?character_id=${character.character_id}&q=${q}`,
+        ),
+      );
+    } catch (e) {
+      setError(errorMessage(e));
+    }
+    setSearching(false);
+  };
+
+  return (
+    <div className="relative space-y-1 text-xs text-slate-400">
+      <label className="space-y-1">
+        <span>Where to contract</span>
+        <div className="flex gap-1.5">
+          <input
+            className={`${input} w-full`}
+            value={value}
+            maxLength={100}
+            onChange={(e) => {
+              onChange(e.target.value);
+              setResults(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && character?.shares_places) {
+                e.preventDefault();
+                search();
+              }
+            }}
+            placeholder="Jita IV - Moon 4 - Caldari Navy Assembly Plant"
+          />
+          {character?.shares_places && (
+            <button
+              type="button"
+              className={button}
+              disabled={searching || value.trim().length < 3}
+              onClick={search}
+              title="Search stations and structures"
+              aria-label="Search stations and structures"
+            >
+              <Search className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      </label>
+      {character && !character.shares_places && (
+        <button
+          type="button"
+          className="text-[11px] text-slate-500 hover:text-slate-200"
+          onClick={() => onShare(character)}
+        >
+          Search by name: share Find stations and structures for{" "}
+          {character.character_name}
+        </button>
+      )}
+      {error && <p className="text-red-300">{error}</p>}
+      {results && (
+        <ul className="absolute z-10 mt-1 max-h-60 w-full overflow-auto rounded-xl border border-line bg-surface p-1 shadow-lg">
+          {results.length === 0 ? (
+            <li className="px-2 py-1.5 text-slate-500">
+              Nothing found that {character?.character_name} can see.
+            </li>
+          ) : (
+            results.map((r) => (
+              <li key={r.id}>
+                <button
+                  type="button"
+                  className="w-full rounded-lg px-2 py-1.5 text-left text-slate-200 hover:bg-white/5"
+                  onClick={() => {
+                    onChange(r.name.slice(0, 100));
+                    setResults(null);
+                  }}
+                >
+                  {r.name} <span className="text-slate-500">({r.kind})</span>
+                </button>
+              </li>
+            ))
+          )}
+        </ul>
       )}
     </div>
   );

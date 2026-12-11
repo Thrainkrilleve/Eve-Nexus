@@ -10,13 +10,21 @@ create contracts or move ISK, so the pilot makes the contract in game and Sovrel
 
 ## Programs
 
-- **One program per page.** Leaders of the page, and members of it holding
-  `ops.buyback.manage` (*Run buyback programs*), set it up.
+- **One program per page.** Members or leaders of the page holding `ops.buyback.manage`
+  (*Run buyback programs*) set it up. Leading the page alone isn't enough (decided
+  2026-12-11): starting a buyback is a deliberate grant.
+- **Where managers work:** Management → Buyback Programs lists their programs and starts new
+  ones; each program has its own page with its numbers (`GET /buyback/programs/{id}`: ISK bought
+  in 30 days and all time, open quotes and their ISK, problems, sellers, ISK per day, top items
+  and sellers), its quotes and its settings. Operations → Buyback is for selling.
 - **Settings:**
   - the **buyback character** pilots contract to. It must be one of the manager's own
     characters, sharing *Contracts* (`esi-contracts.read_character_contracts.v1`, an existing
     category);
-  - where to contract;
+  - where to contract: free text, with a search (`GET /buyback/places`) of stations and the
+    structures the buyback character can dock at, through ESI search
+    (`esi-search.search_structures.v1`, the *Find stations and structures* category, optional and
+    asked only when a manager shares it; structure names ride along with it);
   - the share of the Jita buy price paid (default 90%);
   - how long a quote holds (default 24 hours, up to 7 days);
   - whether it is taking quotes.

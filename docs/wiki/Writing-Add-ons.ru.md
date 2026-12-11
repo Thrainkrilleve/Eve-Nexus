@@ -120,7 +120,7 @@ discord = true                 # post to a Discord channel an admin picks
 
 Неизвестные ключи отклоняются, так что опечатка не проскочит. Категории ESI — те же, что на странице
 Администрирование → Организация: `core`, `skills`, `location`, `contacts`, `killmails`, `corp_contacts`,
-`wallet`, `assets`, `contracts`, `market`, `notifications`, `mail`, `fleets`, `fittings`.
+`wallet`, `assets`, `contracts`, `market`, `notifications`, `mail`, `fleets`, `fittings`, `places`.
 
 ## Запросы
 

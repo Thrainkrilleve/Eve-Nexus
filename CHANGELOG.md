@@ -7,6 +7,10 @@
 
 ### Upgrading
 
+- **Buyback: only `ops.buyback.manage` holders run programs now.** Page leaders no longer can
+  without it. Grant *Run buyback programs* through a group to whoever should run them.
+- **Add `esi-search.search_structures.v1` to your EVE application** (developers.eveonline.com)
+  so managers can search stations and structures for buyback programs.
 - **PostgreSQL moves from 17 to 18, and this needs a manual step.** Check out the release, then
   run `scripts/upgrade-postgres.sh run` **before** `docker compose up -d`. It dumps the database,
   keeps the Postgres 17 data in the volume for a rollback, restores into Postgres 18 and checks
@@ -17,6 +21,14 @@
 
 ### New
 
+- **Buyback Programs.** Management → Buyback Programs lists the programs you run and starts new
+  ones. Each program has its own page: ISK bought in the last 30 days and all time, open quotes,
+  problems, ISK per day, top items and top sellers, its quotes and its settings. Operations →
+  Buyback is now only for selling.
+- **Find stations and structures.** "Where to contract" on a buyback program searches stations
+  and the structures the buyback character can dock at, through ESI search. It needs the new
+  optional *Find stations and structures* sharing (`esi-search.search_structures.v1`) on that
+  character.
 - **Add-on jobs and network.** An add-on can run background jobs on a schedule (every minute
   at the shortest, 60 seconds per run) and fetch from the hosts it lists, which the admin
   approves at install: https only, public addresses only, no redirects followed. Each add-on's

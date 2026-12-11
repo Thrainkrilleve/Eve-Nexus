@@ -3,8 +3,8 @@
 
 //! Buyback (migration 0041, docs/design/buyback.md).
 //!
-//! - **Programs:** one per org unit. Leaders of the unit, and members of it holding
-//!   `ops.buyback.manage`, set it up: the character pilots contract to (one of the manager's own,
+//! - **Programs:** one per org unit. Members or leaders of the unit holding
+//!   `ops.buyback.manage` (*Run buyback programs*) set it up; leading alone isn't enough: the character pilots contract to (one of the manager's own,
 //!   sharing *Contracts*), where to contract, the share of the Jita buy price paid, and how long
 //!   a quote holds.
 //! - **Quotes:** a pilot in the unit pastes items (EVE's inventory copy, or `Name x 10` lines) and
@@ -20,7 +20,7 @@ use crate::{
     AppState,
     admin::{AdminError, audit, bad, db_error, not_found},
     client_ip::ClientIp,
-    org, pilot,
+    org, pilot, scopes,
     session::{self, CurrentAccount},
     tokens::{self, RefreshError},
 };
@@ -65,6 +65,8 @@ pub fn router() -> Router<AppState> {
             "/buyback/units/{unit}",
             put(save_program).delete(remove_program),
         )
+        .route("/buyback/programs/{id}", get(program_detail))
+        .route("/buyback/places", get(search_places))
         .route("/buyback/programs/{id}/quote", post(quote))
         .route("/buyback/programs/{id}/quotes", get(program_quotes))
         .route("/buyback/programs/{id}/check", post(check_now))
@@ -136,14 +138,18 @@ struct Reach {
     manageable: BTreeSet<Uuid>,
 }
 
+/// Who can do what. Running a program needs `ops.buyback.manage` (superadmins hold every
+/// permission): holders run programs for the pages they belong to or lead. Leading a page
+/// alone doesn't let anyone start one. Pure.
 fn reach(members: Vec<Uuid>, led: Vec<Uuid>, manages: bool) -> Reach {
+    let members: BTreeSet<Uuid> = members.into_iter().chain(led).collect();
     Reach {
-        manageable: led
-            .iter()
-            .chain(if manages { members.iter() } else { [].iter() })
-            .copied()
-            .collect(),
-        members: members.into_iter().chain(led).collect(),
+        manageable: if manages {
+            members.clone()
+        } else {
+            BTreeSet::new()
+        },
+        members,
     }
 }
 
@@ -171,6 +177,18 @@ async fn program_for(
             .map_err(db_error)?;
     row.filter(|(u, _)| reach.members.contains(u) || reach.manageable.contains(u))
         .ok_or_else(|| not_found("Buyback program"))
+}
+
+/// Refuses anyone who can't run a program anywhere.
+fn must_manage_any(reach: &Reach) -> Result<(), AdminError> {
+    if reach.manageable.is_empty() {
+        Err((
+            StatusCode::FORBIDDEN,
+            "Running buyback programs needs the Run buyback programs permission".to_string(),
+        ))
+    } else {
+        Ok(())
+    }
 }
 
 fn must_manage(reach: &Reach, unit: Uuid) -> Result<(), AdminError> {
@@ -407,6 +425,8 @@ struct MyCharacter {
     character_id: i64,
     character_name: String,
     shares_contracts: bool,
+    /// Can search stations and structures (Find stations and structures).
+    shares_places: bool,
 }
 
 #[derive(Serialize)]
@@ -465,12 +485,15 @@ async fn overview(
     let characters: Vec<MyCharacter> = sqlx::query_as(
         "SELECT c.character_id, c.character_name,
                 COALESCE(t.status IN ('valid', 'missing_scopes') AND $2 = ANY(t.granted_scopes), FALSE)
-                    AS shares_contracts
+                    AS shares_contracts,
+                COALESCE(t.status IN ('valid', 'missing_scopes') AND $3 = ANY(t.granted_scopes), FALSE)
+                    AS shares_places
          FROM characters c LEFT JOIN esi_tokens t USING (character_id)
          WHERE c.account_id = $1 ORDER BY c.is_main DESC, c.character_name",
     )
     .bind(viewer.account_id)
     .bind(CONTRACTS_SCOPE)
+    .bind(scopes::SEARCH_STRUCTURES_SCOPE)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -941,6 +964,272 @@ async fn program_quotes(
         problems,
         matched_30d_isk,
     }))
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/buyback/programs/{id}: a program's page (managers)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, sqlx::FromRow)]
+struct TopItem {
+    type_id: i32,
+    name: String,
+    quantity: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct TopSeller {
+    pilot_name: Option<String>,
+    quotes: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Day {
+    day: chrono::NaiveDate,
+    quotes: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Stats {
+    open: i64,
+    open_isk: i64,
+    problems: i64,
+    matched_30d: i64,
+    matched_30d_isk: i64,
+    matched_isk: i64,
+    sellers_30d: i64,
+    expired_30d: i64,
+}
+
+#[derive(Serialize)]
+struct ProgramDetail {
+    program: ProgramRow,
+    stats: Stats,
+    /// Matched in the last 30 days, by ISK paid.
+    top_items: Vec<TopItem>,
+    top_sellers: Vec<TopSeller>,
+    /// Matched ISK per day for the last 30 days (days with none left out).
+    days: Vec<Day>,
+}
+
+async fn program_detail(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ProgramDetail>, AdminError> {
+    let reach = reach_of(&state, &viewer).await?;
+    let (unit, _) = program_for(&state, &reach, id).await?;
+    must_manage(&reach, unit)?;
+    let mut program: ProgramRow = sqlx::query_as(
+        "SELECT p.id, p.unit_id, u.name AS unit_name, p.name, p.receiver_character_id,
+                c.character_name AS receiver_name, p.location, p.rate_percent, p.quote_hours,
+                p.enabled, p.last_error, p.checked_at
+         FROM buyback_programs p JOIN org_units u ON u.id = p.unit_id
+         LEFT JOIN characters c ON c.character_id = p.receiver_character_id
+         WHERE p.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
+    program.can_manage = true;
+    let stats: Stats = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE status = 'open') AS open,
+                COALESCE(SUM(total) FILTER (WHERE status = 'open'), 0)::bigint AS open_isk,
+                COUNT(*) FILTER (WHERE status = 'problem') AS problems,
+                COUNT(*) FILTER (WHERE status = 'matched' AND matched_at > NOW() - INTERVAL '30 days')
+                    AS matched_30d,
+                COALESCE(SUM(total) FILTER (WHERE status = 'matched'
+                                            AND matched_at > NOW() - INTERVAL '30 days'), 0)::bigint
+                    AS matched_30d_isk,
+                COALESCE(SUM(total) FILTER (WHERE status = 'matched'), 0)::bigint AS matched_isk,
+                COUNT(DISTINCT account_id) FILTER (WHERE status = 'matched'
+                                                   AND matched_at > NOW() - INTERVAL '30 days')
+                    AS sellers_30d,
+                COUNT(*) FILTER (WHERE status = 'expired' AND expires_at > NOW() - INTERVAL '30 days')
+                    AS expired_30d
+         FROM buyback_quotes WHERE program_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
+    let top_items: Vec<TopItem> = sqlx::query_as(
+        "SELECT (i->>'type_id')::int AS type_id, MAX(i->>'name') AS name,
+                SUM((i->>'quantity')::bigint)::bigint AS quantity,
+                FLOOR(SUM((i->>'quantity')::float8 * (i->>'unit_price')::float8))::bigint AS isk
+         FROM buyback_quotes q, jsonb_array_elements(q.items) i
+         WHERE q.program_id = $1 AND q.status = 'matched'
+           AND q.matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY 1 ORDER BY isk DESC LIMIT 10",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let top_sellers: Vec<TopSeller> = sqlx::query_as(
+        "SELECT m.character_name AS pilot_name, COUNT(*) AS quotes,
+                SUM(q.total)::bigint AS isk
+         FROM buyback_quotes q
+         LEFT JOIN characters m ON m.account_id = q.account_id AND m.is_main
+         WHERE q.program_id = $1 AND q.status = 'matched'
+           AND q.matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY q.account_id, m.character_name ORDER BY isk DESC LIMIT 10",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let days: Vec<Day> = sqlx::query_as(
+        "SELECT (matched_at AT TIME ZONE 'UTC')::date AS day, COUNT(*) AS quotes,
+                SUM(total)::bigint AS isk
+         FROM buyback_quotes
+         WHERE program_id = $1 AND status = 'matched' AND matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY 1 ORDER BY 1",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    Ok(Json(ProgramDetail {
+        program,
+        stats,
+        top_items,
+        top_sellers,
+        days,
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/buyback/places?character_id=&q=: find a station or structure (managers)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct PlaceQuery {
+    character_id: i64,
+    q: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+struct Place {
+    id: i64,
+    name: String,
+    /// "station" or "structure".
+    kind: &'static str,
+}
+
+#[derive(Deserialize, Default)]
+struct SearchHits {
+    #[serde(default)]
+    station: Vec<i64>,
+    #[serde(default)]
+    structure: Vec<i64>,
+}
+
+/// Search results per kind, at most this many each.
+const MAX_PLACES: usize = 20;
+
+/// Places sorted by name, stations first on a tie; names the search didn't match left out
+/// (ESI matches anywhere in the name, and so does this). Pure.
+fn places_from(
+    q: &str,
+    stations: HashMap<i64, String>,
+    structures: HashMap<i64, String>,
+) -> Vec<Place> {
+    let needle = q.to_lowercase();
+    let mut out: Vec<Place> = stations
+        .into_iter()
+        .map(|(id, name)| Place {
+            id,
+            name,
+            kind: "station",
+        })
+        .chain(structures.into_iter().map(|(id, name)| Place {
+            id,
+            name,
+            kind: "structure",
+        }))
+        .filter(|p| p.name.to_lowercase().contains(&needle))
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name).then(a.kind.cmp(b.kind)));
+    out
+}
+
+async fn search_places(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Query(query): Query<PlaceQuery>,
+) -> Result<Json<Vec<Place>>, AdminError> {
+    let reach = reach_of(&state, &viewer).await?;
+    must_manage_any(&reach)?;
+    let q = query.q.trim();
+    if q.chars().count() < 3 || q.chars().count() > 100 {
+        return Err(bad("Type at least 3 letters of the station or structure"));
+    }
+    let granted: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT t.granted_scopes FROM characters c
+         LEFT JOIN esi_tokens t ON t.character_id = c.character_id
+                                AND t.status IN ('valid', 'missing_scopes')
+         WHERE c.character_id = $1 AND c.account_id = $2",
+    )
+    .bind(query.character_id)
+    .bind(viewer.account_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?
+    .ok_or_else(|| not_found("Character"))?;
+    let granted = granted.unwrap_or_default();
+    if !granted.iter().any(|s| s == scopes::SEARCH_STRUCTURES_SCOPE) {
+        return Err(bad(
+            "That character doesn't share Find stations and structures. Share it, then search again.",
+        ));
+    }
+    let token = tokens::access_token(&state, query.character_id)
+        .await
+        .map_err(|_| bad("That character's EVE login stopped working. Sign in with it again."))?
+        .token;
+    let search: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
+    let hits: SearchHits = pilot::esi_get(
+        &state,
+        &format!(
+            "/characters/{}/search?categories=station,structure&search={search}&strict=false",
+            query.character_id
+        ),
+        Some(&token),
+    )
+    .await
+    .map_err(|e| bad(format!("EVE search failed: {}", pilot::describe(&e))))?;
+    let station_ids: Vec<i64> = hits.station.into_iter().take(MAX_PLACES).collect();
+    let stations: HashMap<i64, String> =
+        esi_engine::structures::resolve_stations(&state.names, &station_ids)
+            .await
+            .map_err(db_error)?
+            .into_iter()
+            .map(|(id, n)| (id, n.name))
+            .collect();
+    let asks: Vec<esi_engine::structures::StructureAsk> = hits
+        .structure
+        .into_iter()
+        .take(MAX_PLACES)
+        .map(|structure_id| esi_engine::structures::StructureAsk {
+            structure_id,
+            solar_system_id: None,
+        })
+        .collect();
+    let structure_token = granted
+        .iter()
+        .any(|s| s == scopes::STRUCTURE_NAMES_SCOPE)
+        .then_some(token.as_str());
+    let structures = state
+        .names
+        .resolve_structures(query.character_id, structure_token, &asks)
+        .await
+        .map_err(db_error)?
+        .names;
+    Ok(Json(places_from(q, stations, structures)))
 }
 
 // ---------------------------------------------------------------------------
@@ -1501,6 +1790,60 @@ mod tests {
         assert_eq!(known.len(), 2);
         assert_eq!(pending, vec![2]);
         assert_eq!(error.as_deref(), Some("ESI returned status 503"));
+    }
+
+    /// Decided rule: running a program needs the permission. Leading a page alone isn't enough.
+    #[test]
+    fn only_permission_holders_run_programs() {
+        let (a, b, c) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        let leader = reach(vec![a], vec![b], false);
+        assert!(leader.manageable.is_empty());
+        assert!(must_manage(&leader, b).is_err());
+        assert!(must_manage_any(&leader).is_err());
+        // A leader still sees (and can sell to) the programs of the pages they lead.
+        assert_eq!(leader.members, BTreeSet::from([a, b]));
+
+        let holder = reach(vec![a], vec![b], true);
+        assert_eq!(holder.manageable, BTreeSet::from([a, b]));
+        assert!(must_manage(&holder, a).is_ok() && must_manage(&holder, c).is_err());
+        assert!(must_manage_any(&holder).is_ok());
+    }
+
+    #[test]
+    fn places_are_named_sorted_and_filtered() {
+        let stations = HashMap::from([
+            (
+                60003760,
+                "Jita IV - Moon 4 - Caldari Navy Assembly Plant".to_string(),
+            ),
+            (
+                60000001,
+                "Perimeter II - Moon 1 - Spacelane Patrol".to_string(),
+            ),
+        ]);
+        let structures = HashMap::from([
+            (
+                1_035_466_617_946,
+                "Jita - Tranquility Trading Tower".to_string(),
+            ),
+            (1_000_000_000_001, "Perimeter structure".to_string()),
+        ]);
+        let found = places_from("JITA", stations, structures);
+        assert_eq!(
+            found,
+            vec![
+                Place {
+                    id: 1_035_466_617_946,
+                    name: "Jita - Tranquility Trading Tower".into(),
+                    kind: "structure"
+                },
+                Place {
+                    id: 60003760,
+                    name: "Jita IV - Moon 4 - Caldari Navy Assembly Plant".into(),
+                    kind: "station"
+                },
+            ]
+        );
     }
 
     #[test]
