@@ -33,6 +33,27 @@
 - **Allowing an add-on later.** A pilot who answered "Not now" on an add-on's consent screen
   can now allow it on **Connected Services**, which lists every add-on that borrows EVE access,
   not only the allowed ones.
+- **Guests can't list add-on consents.** `/api/v1/me/addon-consents` was open to Guests, who
+  could see which add-ons the organisation runs and what EVE access they borrow. It is closed to
+  them now.
+- **A loan is cached only once it is recorded.** For add-ons and apps alike, a lent ESI token
+  went into the cache before the loan and its audit entry were saved; now it is cached after.
+- **Compiled add-on code is kept only for installed add-ons.** Packages under review, and the
+  code an update replaces, no longer stay in memory.
+- **Host calls stop at the call's deadline.** Every host call an add-on makes (fetch, Discord,
+  storage, Sovrel reads, ESI loans) is cut off when the request's 5 seconds or the job's 60
+  seconds run out. Before, a slow `fetch` could hold a request for about 15 seconds.
+- **Add-on calls to ESI share Sovrel's error budget.** `fetch` to `esi.evetech.net` is refused
+  while 50 or fewer of ESI's 100 errors a minute are left, and its answers (and any 420) update
+  Sovrel's tracker. Sovrel's own calls keep going down to 10.
+
+### Changed
+
+- **The Alliance Auth exporter is MIT.** `integrations/allianceauth` (`aa-sovrel-export`) is now
+  under the MIT license, because it runs inside Alliance Auth beside plugins whose licenses
+  can't be combined with AGPL code. Sovrel itself stays AGPL-3.0-only. The exporter's README
+  says it is unofficial (help through Sovrel's issues), and that large installs should use the
+  `sovrel_export` command rather than the download button.
 
 ## v0.4.0 (2026-12-10)
 

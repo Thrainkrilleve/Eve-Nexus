@@ -32,7 +32,7 @@ Es ist kostenlos und quelloffen.
 - Discord-Rollen und Spitznamen aktualisieren sich von selbst. Wer geht, verliert den Zugang
   automatisch.
 - Deine anderen Werkzeuge (Wikis, Flottentracker) können Sovrel als Anmeldung nutzen und die
-  Charaktere und Gruppen eines Piloten über die [Lese-API](design/read-api.md) abrufen.
+  Charaktere und Gruppen eines Piloten über die [Lese-API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) abrufen.
 
 **Auf Sicherheit gebaut**
 
@@ -40,7 +40,7 @@ Es ist kostenlos und quelloffen.
 - Admin-Rechte können einen zweiten Schritt verlangen: einen Passkey, Sicherheitsschlüssel oder
   eine Authenticator-App.
 - Ein Not-Aus sperrt alles, wenn etwas schiefgeht.
-- Releases sind signiert. Siehe das [Bedrohungsmodell](security/threat-model.md).
+- Releases sind signiert. Siehe das [Bedrohungsmodell](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md).
 
 ## Wo du anfängst
 
@@ -49,9 +49,8 @@ Es ist kostenlos und quelloffen.
 | Sovrel installieren | [Installation](wiki/Installation.md) (prüfe zuerst die [Voraussetzungen](wiki/Requirements.md)) |
 | Sovrel betreiben, aktualisieren oder sichern | [Betrieb](wiki/Operations.md) |
 | Etwas reparieren | [Fehlerbehebung](wiki/Troubleshooting.md), dann [Hilfe bekommen](wiki/Getting-Help.md) |
-| Eine andere App mit Sovrel verbinden | [OIDC-Anbieter](design/oidc-provider.md) und [Lese-API](design/read-api.md) |
-| Prüfen, wie Sovrel Daten schützt | [Bedrohungsmodell](security/threat-model.md) |
-| Sehen, was als Nächstes kommt | [Roadmap](ROADMAP.md) |
+| Eine andere App mit Sovrel verbinden | [OIDC-Anbieter](wiki/Connecting-Apps.md) und [Lese-API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| Prüfen, wie Sovrel Daten schützt | [Bedrohungsmodell](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
 
 Die Seiten hinter diesen Links sind noch nicht übersetzt und erscheinen auf Englisch.
 

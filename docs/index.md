@@ -30,14 +30,14 @@ pages. You run it yourself, on any machine with Docker. It's free and open sourc
 - Discord roles and nicknames update by themselves. Someone who leaves loses access
   automatically.
 - Your other tools (wikis, fleet trackers) can use Sovrel as their login, and read a pilot's
-  characters and groups through the [read API](design/read-api.md).
+  characters and groups through the [read API](wiki/Connecting-Apps.md#read-what-the-pilot-shares).
 
 **Built to be safe**
 
 - EVE logins are stored encrypted.
 - Admin powers can need a second step: a passkey, security key or authenticator app.
 - An emergency stop locks everything down if something goes wrong.
-- Releases are signed. See the [threat model](security/threat-model.md).
+- Releases are signed. See the [threat model](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md).
 
 ## Where to start
 
@@ -45,10 +45,11 @@ pages. You run it yourself, on any machine with Docker. It's free and open sourc
 |---|---|
 | Install Sovrel | [Installation](wiki/Installation.md) (check the [Requirements](wiki/Requirements.md) first) |
 | Run, upgrade or back up Sovrel | [Operations](wiki/Operations.md) |
+| Learn what pilots, leaders and admins can do | [Using Sovrel](wiki/Using-Sovrel.md) |
 | Fix something | [Troubleshooting](wiki/Troubleshooting.md), then [Getting help](wiki/Getting-Help.md) |
-| Connect another app to Sovrel | [OIDC provider](design/oidc-provider.md) and [Read API](design/read-api.md) |
-| Check how Sovrel protects data | [Threat model](security/threat-model.md) |
-| See what's coming next | [Roadmap](ROADMAP.md) |
+| Connect another app to Sovrel | [Connecting apps](wiki/Connecting-Apps.md) |
+| Write an add-on | [Writing add-ons](wiki/Writing-Add-ons.md) |
+| Check how Sovrel protects data | [Threat model](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
 
 The source code and releases are on [GitHub](https://github.com/Thrainkrilleve/Sovrel).
 Sovrel is licensed under the GNU Affero General Public License v3.0.

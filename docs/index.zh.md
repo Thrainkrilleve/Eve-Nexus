@@ -28,14 +28,14 @@
 
 - 在清晰的页面上（而不是在管理面板里）决定谁能进入、能做什么，以及群组、Discord 身份组和已连接的应用。
 - Discord 身份组和昵称会自动更新。离开的人会自动失去访问权限。
-- 你的其他工具（维基、舰队统计）可以用 Sovrel 登录，并通过[读取 API](design/read-api.md) 获取飞行员的角色和群组。
+- 你的其他工具（维基、舰队统计）可以用 Sovrel 登录，并通过[读取 API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) 获取飞行员的角色和群组。
 
 **为安全而设计**
 
 - EVE 登录凭据加密存储。
 - 管理员权限可以要求第二步验证：通行密钥、安全密钥或身份验证器应用。
 - 出现问题时，紧急开关可以锁定一切。
-- 发布版本经过签名。参见[威胁模型](security/threat-model.md)。
+- 发布版本经过签名。参见[威胁模型](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md)。
 
 ## 从哪里开始
 
@@ -44,9 +44,8 @@
 | 安装 Sovrel | [安装](wiki/Installation.md)（先查看[要求](wiki/Requirements.md)） |
 | 运行、更新或备份 Sovrel | [运维](wiki/Operations.md) |
 | 修复问题 | [故障排除](wiki/Troubleshooting.md)，然后[获取帮助](wiki/Getting-Help.md) |
-| 将其他应用连接到 Sovrel | [OIDC 提供方](design/oidc-provider.md)和[读取 API](design/read-api.md) |
-| 了解 Sovrel 如何保护数据 | [威胁模型](security/threat-model.md) |
-| 看看接下来会有什么 | [路线图](ROADMAP.md) |
+| 将其他应用连接到 Sovrel | [OIDC 提供方](wiki/Connecting-Apps.md)和[读取 API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| 了解 Sovrel 如何保护数据 | [威胁模型](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
 
 这些链接后面的页面尚未翻译，会以英文显示。
 

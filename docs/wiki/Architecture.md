@@ -4,7 +4,8 @@
 # Architecture
 
 How Sovrel is put together: the pieces, how a request flows through them, and where data lives.
-For the security side of the same picture, see the [threat model](../security/threat-model.md).
+For the security side of the same picture, see the [threat model](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md)
+on GitHub.
 
 ## The pieces
 
@@ -87,5 +88,6 @@ process).
 ## Where to read more
 
 - Code layout and how to build: [Development](Development.md).
-- Design notes for individual features: [`docs/design/`](../design/coalition-structure.md).
-- Security boundaries, cookies and known gaps: [Threat model](../security/threat-model.md).
+- Design notes for individual features: [`docs/design/`](https://github.com/Thrainkrilleve/Sovrel/tree/main/docs/design)
+  on GitHub.
+- Security boundaries, cookies and known gaps: [Threat model](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md).

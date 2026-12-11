@@ -11,12 +11,25 @@ crates/
   esi-engine/     ESI client (ETag cache, rate limits, error budget), job queue, SDE importer,
                   name resolution
   shared-models/  Shared SQLx / serde types
+  addon-kit/      The sovrel-addon kit: templates, build, pack, sign, dev
 migrations/       SQLx migrations, applied automatically at startup
 web/              React 19 + Vite + Tailwind 4 (built into core-api)
-docs/             Wiki, roadmap, design notes, decisions, threat model
+examples/addons/  Example add-ons (hello, zkill-feed)
+integrations/     The Alliance Auth exporter (MIT)
+docs/             The docs site (wiki/), plus the roadmap, design notes, decisions and threat
+                  model, which are kept on GitHub and not published on the site
 ```
 
 ## Build
+
+Linux:
+
+```bash
+(cd web && npm install && npm run build)   # first: core-api embeds web/dist
+cargo build --release -p core-api
+```
+
+Windows:
 
 ```powershell
 cd web; npm install; npm run build; cd ..   # first: core-api embeds web/dist
@@ -47,6 +60,16 @@ Tests that need PostgreSQL are skipped unless `DATABASE_URL` is set. Point it at
 **disposable** database: the tests apply migrations themselves and the queue test clears
 `background_jobs`. `SDE_LIVE=1` also runs a live import of CCP's current SDE.
 
+Linux:
+
+```bash
+docker run -d --name sovrel-pg -e POSTGRES_USER=sovrel_owner -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=sovrel -p 127.0.0.1:55432:5432 postgres:17-alpine
+export DATABASE_URL=postgres://sovrel_owner:devpass@127.0.0.1:55432/sovrel
+cargo test --workspace
+```
+
+Windows:
+
 ```powershell
 docker run -d --name sovrel-pg -e POSTGRES_USER=sovrel_owner -e POSTGRES_PASSWORD=devpass -e POSTGRES_DB=sovrel -p 127.0.0.1:55432:5432 postgres:17-alpine
 $env:DATABASE_URL = "postgres://sovrel_owner:devpass@127.0.0.1:55432/sovrel"
@@ -55,8 +78,18 @@ cargo test --workspace
 
 ## Running locally
 
-- **Server:** `cargo run -p core-api` with a `.env` holding at least `DATABASE_URL`,
-  `VAULT_MASTER_KEYS` and `EVE_CLIENT_ID`. It listens on `:8080`.
+- **Server:** `cargo run -p core-api` with a `.env` in the repository folder. It listens on
+  `:8080`. A minimal one, using the test database above and an EVE application whose callback
+  is `http://localhost:8080/sso/callback`:
+
+    ```ini
+    DATABASE_URL=postgres://sovrel_owner:devpass@127.0.0.1:55432/sovrel
+    VAULT_MASTER_KEYS=1:<64 hex characters, from: openssl rand -hex 32>
+    EVE_CLIENT_ID=<your EVE application's client id>
+    EVE_CLIENT_SECRET=<its secret key>
+    PUBLIC_URL=http://localhost:8080
+    ```
+
 - **Web app with hot reload:** run `npm run dev` in `web/` (port 5173). It proxies `/api`,
   `/sso` and `/oauth2` to `:8080`.
   - Set `PUBLIC_URL=http://localhost:5173` while you do this.
@@ -90,3 +123,6 @@ IDs are turned into names on the server.
 - **Server:** every change an admin or leader makes is written to `audit_logs`, and every write
   checks the request's origin.
 - **Commits:** the wiki changes in the same commit as any setup or behaviour change.
+- **CI:** what runs on every pull request, and how a private fork can use a self-hosted
+  runner, is in
+  [CI and branch protection](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/ci.md).
