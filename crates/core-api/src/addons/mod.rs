@@ -207,6 +207,9 @@ struct Review {
     added: Vec<String>,
     removed: Vec<String>,
     problems: Vec<Problem>,
+    /// The compiled code, kept by an install so the first call doesn't compile it again.
+    #[serde(skip)]
+    compiled: Option<runtime::AddonPre<runtime::Ctx>>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -230,21 +233,24 @@ async fn installed(db: &PgPool, slug: &str) -> Result<Option<Installed>, AdminEr
 async fn review(state: &AppState, upload_id: Uuid, bytes: Vec<u8>) -> Result<Review, AdminError> {
     let pkg = tokio::task::spawn_blocking(move || {
         let pkg = package::read(&bytes)?;
-        let compiled = match runtime::prepare(&pkg.wasm, pkg.wasm_sha256) {
-            Ok(pre) if !pkg.manifest.jobs.is_empty() && !runtime::runs_jobs(&pre) => Some(
+        let compiled = match runtime::compile(&pkg.wasm) {
+            Ok(pre) if !pkg.manifest.jobs.is_empty() && !runtime::runs_jobs(&pre) => Err(
                 "addon.toml lists jobs, but addon.wasm can't run them: build it for the \
                  addon-with-jobs world, which exports run-job"
                     .to_string(),
             ),
-            Ok(_) => None,
-            Err(e) => Some(e),
+            other => other,
         };
         Ok::<_, String>((pkg, compiled))
     })
     .await
     .map_err(|_| bad("Couldn't check the package"))?
     .map_err(bad)?;
-    let (pkg, compile_error) = pkg;
+    let (pkg, compiled) = pkg;
+    let (compiled, compile_error) = match compiled {
+        Ok(pre) => (Some(pre), None),
+        Err(e) => (None, Some(e)),
+    };
     let m = &pkg.manifest;
     let mut problems = Vec::new();
     if let Some(e) = compile_error {
@@ -367,6 +373,7 @@ async fn review(state: &AppState, upload_id: Uuid, bytes: Vec<u8>) -> Result<Rev
         added,
         removed,
         problems,
+        compiled,
     })
 }
 
@@ -486,7 +493,7 @@ async fn install(
     let Some((bytes, source)) = staged else {
         return Err(bad("That upload has expired; choose the package again"));
     };
-    let review = review(&state, input.upload_id, bytes.clone()).await?;
+    let mut review = review(&state, input.upload_id, bytes.clone()).await?;
     if let Some(p) = review.problems.iter().find(|p| p.blocking) {
         return Err(bad(p.text.clone()));
     }
@@ -555,6 +562,15 @@ async fn install(
     .await
     .map_err(db_error)?;
 
+    // Only the current package runs, so the code it replaces is dropped from memory below.
+    let replaced: Vec<Vec<u8>> = sqlx::query_scalar(
+        "SELECT sha256 FROM addon_packages WHERE addon_id = $1 AND is_current AND sha256 <> $2",
+    )
+    .bind(id)
+    .bind(&pkg.wasm_sha256[..])
+    .fetch_all(&mut *tx)
+    .await
+    .map_err(db_error)?;
     sqlx::query("UPDATE addon_packages SET is_current = FALSE WHERE addon_id = $1")
         .bind(id)
         .execute(&mut *tx)
@@ -618,6 +634,14 @@ async fn install(
     )
     .await?;
     tx.commit().await.map_err(db_error)?;
+    for sha in replaced {
+        if let Ok(sha) = <[u8; 32]>::try_from(sha) {
+            runtime::forget(&sha);
+        }
+    }
+    if let Some(pre) = review.compiled.take() {
+        runtime::keep(pkg.wasm_sha256, pre);
+    }
 
     let list = list(State(state), account).await?.0;
     list.into_iter()

@@ -18,6 +18,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MARKER = "SPDX-License-Identifier: AGPL-3.0-only"
 COPYRIGHT = "SPDX-FileCopyrightText: 2026 Thrainkrilleve"
+# Folders under another license. The Alliance Auth exporter runs inside Alliance Auth, next to
+# plugins under many licenses, so it is MIT.
+OTHER_LICENSES = {
+    "integrations/allianceauth/": "SPDX-License-Identifier: MIT",
+}
 
 # Migrations already applied (or merged) before this header convention.
 # sqlx compares each file to the checksum stored in `_sqlx_migrations`.
@@ -85,6 +90,14 @@ def rel(path: Path) -> str:
     return path.relative_to(ROOT).as_posix()
 
 
+def marker_for(path: Path) -> str:
+    name = rel(path)
+    for prefix, marker in OTHER_LICENSES.items():
+        if name.startswith(prefix):
+            return marker
+    return MARKER
+
+
 def exempt(path: Path) -> bool:
     return (
         path.parent == ROOT / "migrations" and path.name in EXEMPT_MIGRATIONS
@@ -105,12 +118,12 @@ def tracked_files() -> list[Path]:
     return sorted(found)
 
 
-def header_block(style: str) -> str:
+def header_block(style: str, marker: str) -> str:
     if style == "css":
-        lines = [f"/* {COPYRIGHT} */", f"/* {MARKER} */", ""]
+        lines = [f"/* {COPYRIGHT} */", f"/* {marker} */", ""]
     else:
         prefix = {"slash": "// ", "hash": "# ", "sql": "-- "}[style]
-        lines = [prefix + COPYRIGHT, prefix + MARKER, ""]
+        lines = [prefix + COPYRIGHT, prefix + marker, ""]
     return "\n".join(lines) + "\n"
 
 
@@ -129,10 +142,11 @@ def add_header(path: Path) -> bool:
     if style is None:
         return False
     text = path.read_text(encoding="utf-8")
-    if MARKER in text:
+    marker = marker_for(path)
+    if marker in text:
         return False
     at = insert_point(text, path)
-    path.write_text(text[:at] + header_block(style) + text[at:], encoding="utf-8")
+    path.write_text(text[:at] + header_block(style, marker) + text[at:], encoding="utf-8")
     return True
 
 
@@ -142,7 +156,7 @@ def main() -> int:
     written = 0
     for path in tracked_files():
         text = path.read_text(encoding="utf-8")
-        if MARKER in text:
+        if marker_for(path) in text:
             continue
         if write:
             add_header(path)
@@ -153,7 +167,8 @@ def main() -> int:
         print(f"added SPDX headers to {written} files")
         return 0
     if missing:
-        print("missing SPDX-License-Identifier: AGPL-3.0-only:", file=sys.stderr)
+        print("missing its SPDX-License-Identifier (AGPL-3.0-only, or MIT under", file=sys.stderr)
+        print("integrations/allianceauth/):", file=sys.stderr)
         for name in missing:
             print(f"  {name}", file=sys.stderr)
         return 1

@@ -1,5 +1,5 @@
 <!-- SPDX-FileCopyrightText: 2026 Thrainkrilleve -->
-<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!-- SPDX-License-Identifier: MIT -->
 
 # aa-sovrel-export
 
@@ -10,6 +10,9 @@ It only reads: no models, no migrations, no Celery tasks, no ESI calls, and ever
 read-only transaction. The file never holds ESI tokens, passwords, sessions, secrets or mail
 bodies. It does hold character names, owner hashes and Discord IDs, so keep it private and
 delete it once imported.
+
+This is not an Alliance Auth project and isn't supported by the Alliance Auth team. For help,
+use [Sovrel's issues](https://github.com/Thrainkrilleve/Sovrel/issues).
 
 ## Without installing anything
 
@@ -37,4 +40,13 @@ migrate. Superusers get **Export to Sovrel** in the menu, and there is a command
 python manage.py sovrel_export export.json.gz
 ```
 
+The **Download export** button builds the whole file while the browser waits. On a large install
+(a few thousand users or more) that can run past the web server's timeout; use the command
+instead.
+
 Remove it the same way: take it out of `INSTALLED_APPS`, restart, `pip uninstall aa-sovrel-export`.
+
+## License
+
+MIT, unlike the rest of Sovrel (AGPL-3.0-only): this app runs inside Alliance Auth, next to
+plugins under many licenses, and MIT fits beside all of them. See [LICENSE](LICENSE).

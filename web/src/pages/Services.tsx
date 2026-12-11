@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { type AddonConsent, laterKey, needsConsent } from "../lib/addonConsents";
+import { useMe } from "../lib/me";
 
 /** Mirrors `StatusResponse` in crates/core-api/src/discord.rs. */
 interface DiscordStatus {
@@ -69,6 +70,9 @@ export function Services() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome] = useState(() => new URLSearchParams(window.location.search).get("discord"));
+  const { state } = useMe();
+  // Guests may not list add-ons: that would tell them which ones the organisation runs.
+  const guest = state.status === "ready" && state.me.guest;
 
   const load = useCallback(() => {
     apiGet<DiscordStatus>("/api/v1/discord")
@@ -77,10 +81,14 @@ export function Services() {
     apiGet<ConnectedApp[]>("/api/v1/services/apps")
       .then(setApps)
       .catch((e) => setError(errorMessage(e)));
+    if (guest) {
+      setAddons([]);
+      return;
+    }
     apiGet<AddonConsent[]>("/api/v1/me/addon-consents")
       .then(setAddons)
       .catch(() => setAddons([]));
-  }, []);
+  }, [guest]);
   useEffect(load, [load]);
 
   // Clean the outcome out of the address bar so a reload doesn't repeat it.

@@ -10,6 +10,8 @@
 //! - No redirects followed: a 3xx comes back to the add-on as it is.
 //! - 1 MB per request body, 5 MB per answer, 10 seconds per call, [`PER_MINUTE`] calls a minute
 //!   per add-on.
+//! - Calls to ESI share Sovrel's error budget: they are refused while it is low, and each
+//!   answer's error-limit headers (or a 420) count for Sovrel's own calls too.
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -19,10 +21,17 @@ use std::time::{Duration, Instant};
 use url::Url;
 use uuid::Uuid;
 
+use esi_engine::rate_limit::RateLimitTracker;
+
 use super::runtime::{HttpRequest, HttpResponse};
 use crate::oidc::manifest::public_ip;
 
 pub const PER_MINUTE: u32 = 600;
+const ESI_HOST: &str = "esi.evetech.net";
+/// Add-on calls to ESI stop while this many errors or fewer are left in ESI's window (100 a
+/// minute per IP, and a 420 bans the server's IP). Sovrel's own calls go on down to 10, so a
+/// failing add-on can't get the server banned or starve Sovrel.
+const ESI_ERROR_FLOOR: u32 = 50;
 const TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_BODY: usize = 1024 * 1024;
 const MAX_ANSWER: usize = 5 * 1024 * 1024;
@@ -89,9 +98,17 @@ pub async fn fetch(
     addon: Uuid,
     slug: &str,
     hosts: &[String],
+    esi_limiter: &RateLimitTracker,
     req: HttpRequest,
 ) -> Result<HttpResponse, String> {
     let (url, host) = check_url(&req.url, hosts)?;
+    let esi = host == ESI_HOST;
+    if esi && let Some(wait) = esi_limiter.error_budget_below(ESI_ERROR_FLOOR).await {
+        return Err(format!(
+            "ESI's error limit is nearly used up; ESI calls are paused for {} seconds",
+            wait.as_secs().max(1)
+        ));
+    }
     let method = match req.method.to_ascii_uppercase().as_str() {
         "GET" => reqwest::Method::GET,
         "HEAD" => reqwest::Method::HEAD,
@@ -168,6 +185,9 @@ pub async fn fetch(
             }
         })?;
     let status = resp.status().as_u16();
+    if esi {
+        esi_limiter.record_error_limit(status, resp.headers()).await;
+    }
     let headers = resp
         .headers()
         .iter()

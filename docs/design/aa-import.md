@@ -36,7 +36,8 @@ AA is sensitive, so the plugin is built to change nothing:
 - **Never exported:** ESI tokens, passwords and password hashes, sessions, API keys, the Discord
   bot token, webhook URLs, OAuth client secrets, and mail bodies (Sovrel never stores mail text).
 
-Lives in this repository under `integrations/allianceauth/`, released with Sovrel, AGPL-3.0.
+Lives in this repository under `integrations/allianceauth/`, released with Sovrel, under MIT (not
+Sovrel's AGPL-3.0), because it runs inside Alliance Auth beside plugins under many licenses.
 The same `exporter.py` also runs without installing anything, through
 `python manage.py shell` (see its README), so an install can be exported before anyone decides
 to add the app.

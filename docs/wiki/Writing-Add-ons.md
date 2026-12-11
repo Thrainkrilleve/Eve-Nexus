@@ -214,12 +214,18 @@ keep data behind the API, not in the files.
 | Job | 60 seconds |
 | Memory | 64 MB |
 | Running at once | 4 requests and jobs together, per Sovrel |
-| Network call | 10 seconds and 5 MB; 600 calls a minute |
+| Network call | 10 seconds and 5 MB, and no longer than the request or job has left; 600 calls a minute |
+| Calls to ESI | Refused while 50 or fewer of ESI's 100 errors a minute are left |
 | Discord | 30 posts a minute |
 | Package | 20 MB |
 
 A call that breaks a limit is stopped: a request gets 502 or 504, and a job gets an error. Sovrel
 and other add-ons keep running.
+
+ESI's error limit is counted per server, so an add-on's failing ESI calls count against Sovrel's
+own. Sovrel watches the error headers on every ESI answer an add-on gets. While the budget is
+low, `fetch` to `esi.evetech.net` returns an error saying how long ESI calls are paused, and
+Sovrel keeps the rest of the budget for itself.
 
 A TypeScript add-on carries its JavaScript engine, so it is about 4 MB packed against tens of
 kilobytes for Rust, and Sovrel takes about a second to compile it when it is installed.
