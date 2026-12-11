@@ -6,7 +6,7 @@ This is the only supported way to install it. Plan on about an hour the first ti
 the [Requirements](Requirements.md) first.
 
 1. [Register an EVE application](#1-register-an-eve-application)
-2. [Get Sovrel and choose the image](#2-get-sovrel-and-choose-the-image)
+2. [Get Sovrel and check the image](#2-get-sovrel-and-check-the-image)
 3. [Fill in the settings](#3-fill-in-the-settings)
 4. [First start](#4-first-start)
 5. [Sign in and make yourself superadmin](#5-sign-in-and-make-yourself-superadmin)
@@ -41,7 +41,7 @@ the [Requirements](Requirements.md) first.
 The **Secret Key** is a **Secret**. Store it in a password manager. If it leaks, regenerate it on the
 same page and update `EVE_CLIENT_SECRET`.
 
-## 2. Get Sovrel and choose the image
+## 2. Get Sovrel and check the image
 
 Clone the repository and check out the release you want to run, so the compose file matches
 the image:
@@ -55,12 +55,10 @@ git checkout v0.4.0
 Release tags are protected and can't be moved or deleted. The
 [releases page](https://github.com/Thrainkrilleve/Sovrel/releases) lists them.
 
-Then pick where the Sovrel image comes from.
-
-### Recommended: the signed release image
-
-Each release publishes a container image to `ghcr.io/thrainkrilleve/sovrel` for `linux/amd64`
-and `linux/arm64`, tagged with the version (for example `v0.4.0`). The release workflow signs it
+Sovrel runs from the signed release image: Compose pulls it, and nothing is built on your
+server except the small `cloudflared` connector image (from `docker/cloudflared/Dockerfile`).
+Each release publishes the image to `ghcr.io/thrainkrilleve/sovrel` for `linux/amd64` and
+`linux/arm64`, tagged with the version (for example `v0.4.0`). The release workflow signs it
 with [cosign](https://docs.sigstore.dev/) using GitHub's OIDC identity, so there is no key to
 download: the signature proves the image was built by this repository's release workflow from a
 `v*` tag. Check it before you run it:
@@ -73,12 +71,22 @@ cosign verify ghcr.io/thrainkrilleve/sovrel:v0.4.0 \
 
 A good result lists the signature and says the claims were validated. Any error means the image
 was not built by the release workflow: don't run it. The output includes the image's
-`docker-manifest-digest` (`sha256:…`). Each image also carries an SBOM and a build provenance
-attestation (`docker buildx imagetools inspect <image> --format '{{ json .Provenance }}'`).
+`docker-manifest-digest` (`sha256:…`), which the release notes also show. Each image also
+carries an SBOM and a build provenance attestation
+(`docker buildx imagetools inspect <image> --format '{{ json .Provenance }}'`).
 
-Tell Compose to use that image, by digest, so the image you checked is the one you run. Create
-`docker-compose.override.yml` next to `docker-compose.yml` (Compose reads it automatically, and
-`git` leaves it alone):
+Pin that digest in `.env` (next step) so the image you checked is the one you run, even if a
+tag were ever pushed again:
+
+```ini
+SOVREL_IMAGE=ghcr.io/thrainkrilleve/sovrel@sha256:<digest from cosign verify>
+```
+
+Without `SOVREL_IMAGE`, Compose runs the release tag named in `docker-compose.yml`.
+
+**v0.4.0 and older:** their `docker-compose.yml` builds the image on the server and has no
+`SOVREL_IMAGE`. To run the signed image there, create `docker-compose.override.yml` next to it
+(Compose reads it automatically; it needs Compose 2.24 or newer for `!reset`):
 
 ```yaml
 services:
@@ -86,17 +94,6 @@ services:
     build: !reset null
     image: ghcr.io/thrainkrilleve/sovrel@sha256:<digest from cosign verify>
 ```
-
-`!reset` needs Docker Compose 2.24 or newer. It stops Compose from building the image itself.
-
-### Or: build the image on this server
-
-Leave out the override file. The first `docker compose up` then builds Sovrel from the checkout,
-which takes about 10 minutes (later builds reuse the cache) and needs about 3 GB of disk for the
-build cache.
-
-Either way, Compose builds the small `cloudflared` connector image locally from
-`docker/cloudflared/Dockerfile`; there is no published image for it.
 
 ## 3. Fill in the settings
 
@@ -127,14 +124,13 @@ In `.env`, set at least:
 | `VAULT_MASTER_KEYS` | `1:` followed by the 64 hex characters you just generated. **Back it up.** |
 | `EVE_CLIENT_ID`, `EVE_CLIENT_SECRET` | From step 1 |
 | `PUBLIC_URL` | The address pilots use, for example `https://auth.example.com` (`http://localhost:8080` for local testing) |
+| `SOVREL_IMAGE` | Recommended: `ghcr.io/thrainkrilleve/sovrel@sha256:…`, the digest you checked in step 2 |
 
-Compose refuses to start while any of these is empty, and names the missing one.
+Compose refuses to start while any of the first six is empty, and names the missing one.
 
 `docker-compose.yml` builds `DATABASE_URL` and `DATABASE_MIGRATE_URL` from the two passwords,
-and sets `BIND_ADDR`, `TRUSTED_PROXIES` and `CF_HEADER_PEERS` itself. The `.env.example` lines
-for `DATABASE_URL`, `BIND_ADDR` and `TRUSTED_PROXIES` have no effect under Compose. Every
-setting is explained in [Configuration](Configuration.md), including which ones Compose passes
-to Sovrel.
+and sets `BIND_ADDR`, `TRUSTED_PROXIES` and `CF_HEADER_PEERS` itself. Every setting is
+explained in [Configuration](Configuration.md).
 
 **Back up `VAULT_MASTER_KEYS` now,** somewhere other than the server (a password manager). If you
 lose it, every stored token is unreadable and every pilot must sign in again. The whole `.env`
@@ -147,8 +143,8 @@ docker compose up -d
 docker compose logs -f sovrel
 ```
 
-Sovrel waits for PostgreSQL to report healthy, then creates its tables. A healthy first start
-logs, in order:
+Compose pulls the images. Sovrel then waits for PostgreSQL to report healthy and creates its
+tables. A healthy first start logs, in order:
 
 ```text
 EVE SSO configured client_id=…
@@ -231,8 +227,9 @@ hostname and the DNS record for you. You need a domain on Cloudflare.
    `CLOUDFLARE_TUNNEL_TOKEN` in `.env` and run `docker compose up -d`. The public hostname's
    service is `http://sovrel:8080`. Open `https://auth.example.com` and sign in there from now on.
 
-Sovrel does not store the Cloudflare API token either: paste it again to change the hostname or
-to remove the tunnel. Sovrel does not start or stop `cloudflared`. **Remove** deletes the tunnel
+Sovrel stores the Cloudflare API token encrypted with the vault key, so changing the hostname
+or removing the tunnel later doesn't need it again; paste a new one there to replace it. It
+moves to the new key when you rotate the vault key. Sovrel does not start or stop `cloudflared`. **Remove** deletes the tunnel
 and its DNS record at Cloudflare. Stop the connector with `docker compose stop cloudflared` if
 Cloudflare says a connection is still up.
 
@@ -294,16 +291,12 @@ location / {
 ```
 
 Connections to the published port reach Sovrel from the Docker network's gateway, which
-`docker-compose.yml` does not list in `TRUSTED_PROXIES`, so Sovrel ignores those headers as
-shipped. **Admin → System Health** shows the address as "Connecting peer". Add it to
-`TRUSTED_PROXIES` in `docker-compose.override.yml`, keeping the addresses the compose file
-already trusts:
+Compose doesn't trust by default, so Sovrel ignores those headers until you list it. Sign in
+and open **Admin → System Health**: it shows that address as "Connecting peer". Put it in
+`.env` and run `docker compose up -d`:
 
-```yaml
-services:
-  sovrel:
-    environment:
-      TRUSTED_PROXIES: 127.0.0.1/32,172.31.250.10/32,172.31.250.11/32,<connecting peer>/32
+```ini
+TRUSTED_PROXIES_EXTRA=<connecting peer>
 ```
 
 Option B avoids this step.

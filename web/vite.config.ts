@@ -12,7 +12,12 @@ export default defineConfig({
     proxy: {
       "/api": "http://127.0.0.1:8080",
       "/sso": "http://127.0.0.1:8080",
-      "/oauth2": "http://127.0.0.1:8080",
+      // The OIDC provider's server endpoints. /oauth/consent and /oauth/logout are web app
+      // pages, so they stay on Vite.
+      "^/oauth/(authorize|token|revoke|jwks|userinfo|end_session)": "http://127.0.0.1:8080",
+      // Discovery documents, and Discord account linking.
+      "/.well-known": "http://127.0.0.1:8080",
+      "/discord": "http://127.0.0.1:8080",
     },
   },
   build: {

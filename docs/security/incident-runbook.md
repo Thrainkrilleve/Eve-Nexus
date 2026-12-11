@@ -98,9 +98,10 @@ revoked once the client id is set.
    keeps the passwords it was created with, so change each role's password in the database
    (`docker compose exec postgres psql -U sovrel_owner -d sovrel`, then
    `ALTER ROLE sovrel_owner PASSWORD '…';` and `ALTER ROLE sovrel_app PASSWORD '…';`) as well
-   as in `.env`, then run `docker compose up -d`. Sovrel does not store the Cloudflare API
-   token or the connector token. Rotate the API token at
-   Cloudflare if it may have been copied, and replace `CLOUDFLARE_TUNNEL_TOKEN`.
+   as in `.env`, then run `docker compose up -d`. Sovrel stores the Cloudflare API token
+   sealed with the vault key, so treat it as copied: roll it at Cloudflare and paste the new
+   one on Admin → Tunnel (**Change**). The connector token is not stored; replace
+   `CLOUDFLARE_TUNNEL_TOKEN` if it may have been copied.
 3. Confirm the audit log contains `emergency.revoke` and one `emergency.character_revoked`
    per character.
 4. Tell pilots to sign in again. Tell them the previous EVE grant was revoked.

@@ -99,9 +99,19 @@ jobs:
           notes=$(printf '%s\n\n%s\n' \
             "Image: ${IMAGE}@${DIGEST}" \
             "Keyless cosign signature. Buildx attached an SBOM and a provenance attestation to the image.")
-          gh release create "${GITHUB_REF_NAME}" \
-            --repo "${GITHUB_REPOSITORY}" \
-            --draft \
-            --title "${GITHUB_REF_NAME}" \
-            --generate-notes \
-            --notes "$notes"
+          # A release made by hand for this tag (before or during the build) gets the image
+          # digest added to its notes, instead of a second, draft release beside it.
+          if body=$(gh release view "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" --json body --jq .body 2>/dev/null); then
+            case "$body" in
+              *"${IMAGE}@${DIGEST}"*) ;;
+              *) gh release edit "${GITHUB_REF_NAME}" --repo "${GITHUB_REPOSITORY}" \
+                   --notes "$(printf '%s\n\n%s\n' "$notes" "$body")" ;;
+            esac
+          else
+            gh release create "${GITHUB_REF_NAME}" \
+              --repo "${GITHUB_REPOSITORY}" \
+              --draft \
+              --title "${GITHUB_REF_NAME}" \
+              --generate-notes \
+              --notes "$notes"
+          fi
