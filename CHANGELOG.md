@@ -40,6 +40,17 @@
 
 ### Fixed
 
+- **Buyback pricing no longer hangs.** Jita prices were read one item at a time inside the
+  request, so a long paste kept "Price it" waiting for minutes and past Cloudflare's 100-second
+  timeout. Prices are now read eight at a time, every page of orders is read, and the request
+  answers within about 40 seconds: items still waiting are listed, and pressing **Price it
+  again** finishes them, since every price that arrived is kept.
+- **Buyback contract checks carry on past a bad contract.** One contract whose items ESI
+  wouldn't return stopped every other quote of the program from being checked, with no message.
+  The others are now checked, and the program shows which contract couldn't be read.
+- **Buyback opens on a page that runs a program.** The manager form always started on the
+  first page in its list, so a program saved for another page (an alliance, say) looked unsaved
+  after coming back. The list now also shows which pages run a program.
 - **Allowing an add-on later.** A pilot who answered "Not now" on an add-on's consent screen
   can now allow it on **Connected Services**, which lists every add-on that borrows EVE access,
   not only the allowed ones.

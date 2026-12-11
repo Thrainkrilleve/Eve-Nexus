@@ -36,6 +36,8 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::Duration;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 pub const MANAGE: &str = "ops.buyback.manage";
@@ -45,6 +47,11 @@ const HUB: &str = "jita";
 const FORGE_REGION: i64 = 10000002;
 const JITA_4_4: i64 = 60003760;
 const PRICE_TTL_MINUTES: i64 = 60;
+/// ESI price reads in flight at once for one quote.
+const PRICE_FETCHES: usize = 8;
+/// How long a quote waits for ESI prices before answering with what it has. Well under
+/// Cloudflare's 100-second proxy timeout.
+const PRICE_DEADLINE: Duration = Duration::from_secs(40);
 const MAX_TYPES: usize = 200;
 const MAX_PASTE: usize = 100_000;
 /// Expired quotes are still looked for this long, to flag a late contract.
@@ -184,12 +191,112 @@ struct Order {
     price: f64,
 }
 
-/// Best Jita 4-4 buy price per type (None: nobody buys it there), read from ESI when the stored
-/// one is older than an hour.
-async fn jita_buy(
-    state: &AppState,
+/// The best buy price in Jita 4-4 among a region's orders; None when nobody buys there. Pure.
+fn best_jita_buy(orders: &[Order]) -> Option<f64> {
+    orders
+        .iter()
+        .filter(|o| o.location_id == JITA_4_4)
+        .map(|o| o.price)
+        .fold(None, |m: Option<f64>, p| Some(m.map_or(p, |m| m.max(p))))
+}
+
+/// Jita prices for a quote.
+struct Prices {
+    /// Best Jita 4-4 buy per type (None: nobody buys it there).
+    known: HashMap<i32, Option<f64>>,
+    /// Types not priced before the deadline, or whose ESI read failed. Pricing again picks up
+    /// where this left off, because every price that arrived was stored.
+    pending: Vec<i32>,
+    /// Why the first failed read failed, if one did.
+    error: Option<String>,
+}
+
+/// Runs `fetch` for every type, at most `limit` at a time, and stops waiting at `deadline`.
+/// Returns what arrived, the types still missing (sorted) and the first error. Pure apart
+/// from `fetch`.
+async fn fetch_bounded<F, Fut>(
     types: &[i32],
-) -> Result<HashMap<i32, Option<f64>>, AdminError> {
+    limit: usize,
+    deadline: Duration,
+    fetch: F,
+) -> (HashMap<i32, Option<f64>>, Vec<i32>, Option<String>)
+where
+    F: Fn(i32) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<f64>, String>> + Send + 'static,
+{
+    let stop = tokio::time::Instant::now() + deadline;
+    let mut queue = types.iter().copied();
+    let mut running: JoinSet<(i32, Result<Option<f64>, String>)> = JoinSet::new();
+    let mut known = HashMap::new();
+    let mut error = None;
+    let spawn = |running: &mut JoinSet<_>, t: i32| {
+        let fut = fetch(t);
+        running.spawn(async move { (t, fut.await) });
+    };
+    for t in queue.by_ref().take(limit.max(1)) {
+        spawn(&mut running, t);
+    }
+    loop {
+        match tokio::time::timeout_at(stop, running.join_next()).await {
+            Ok(Some(Ok((t, Ok(price))))) => {
+                known.insert(t, price);
+            }
+            Ok(Some(Ok((_, Err(e))))) => {
+                error.get_or_insert(e);
+            }
+            // A panicked fetch: its type stays pending.
+            Ok(Some(Err(_))) => {}
+            Ok(None) => break,
+            // Out of time: whatever is still running is dropped (stored prices are kept).
+            Err(_) => break,
+        }
+        if let Some(t) = queue.next() {
+            spawn(&mut running, t);
+        }
+    }
+    running.abort_all();
+    let mut pending: Vec<i32> = types
+        .iter()
+        .copied()
+        .filter(|t| !known.contains_key(t))
+        .collect();
+    pending.sort_unstable();
+    pending.dedup();
+    (known, pending, error)
+}
+
+/// Reads one type's Jita buy price from ESI (every page of the region's buy orders for it)
+/// and stores it.
+async fn fetch_jita_buy(state: AppState, type_id: i32) -> Result<Option<f64>, String> {
+    let path = format!("/markets/{FORGE_REGION}/orders?order_type=buy&type_id={type_id}");
+    let orders: Vec<Order> = state
+        .esi
+        .get_all_x_pages::<Order>(&path, &format!("pilot-nocache:{path}"), None, None)
+        .await
+        .map_err(|e| pilot::describe(&e))?
+        .map(|p| p.items)
+        .unwrap_or_default();
+    let best = best_jita_buy(&orders);
+    sqlx::query(
+        "INSERT INTO market_hub_prices (type_id, hub, buy_max, fetched_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (type_id, hub) DO UPDATE SET buy_max = $3, fetched_at = NOW()",
+    )
+    .bind(type_id)
+    .bind(HUB)
+    .bind(best)
+    .execute(&state.db)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(best)
+}
+
+/// Best Jita 4-4 buy price per type, read from ESI when the stored one is older than an hour.
+///
+/// Prices are read several at a time and the request stops waiting after
+/// [`PRICE_DEADLINE`], so a long paste can't hold the page (or a proxy's timeout) for
+/// minutes. Types not priced in time come back as pending.
+async fn jita_buy(state: &AppState, types: &[i32]) -> Result<Prices, AdminError> {
     let fresh: Vec<(i32, Option<f64>)> = sqlx::query_as(
         "SELECT type_id, buy_max FROM market_hub_prices
          WHERE hub = $1 AND type_id = ANY($2)
@@ -201,42 +308,35 @@ async fn jita_buy(
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
-    let mut out: HashMap<i32, Option<f64>> = fresh.into_iter().collect();
-    for &t in types {
-        if out.contains_key(&t) {
-            continue;
-        }
-        let orders: Vec<Order> = pilot::esi_get(
-            state,
-            &format!("/markets/{FORGE_REGION}/orders?order_type=buy&type_id={t}"),
-            None,
-        )
-        .await
-        .map_err(|e| {
-            bad(format!(
-                "Could not read Jita prices: {}",
-                pilot::describe(&e)
-            ))
-        })?;
-        let best = orders
-            .iter()
-            .filter(|o| o.location_id == JITA_4_4)
-            .map(|o| o.price)
-            .fold(None, |m: Option<f64>, p| Some(m.map_or(p, |m| m.max(p))));
-        sqlx::query(
-            "INSERT INTO market_hub_prices (type_id, hub, buy_max, fetched_at)
-             VALUES ($1, $2, $3, NOW())
-             ON CONFLICT (type_id, hub) DO UPDATE SET buy_max = $3, fetched_at = NOW()",
-        )
-        .bind(t)
-        .bind(HUB)
-        .bind(best)
-        .execute(&state.db)
-        .await
-        .map_err(db_error)?;
-        out.insert(t, best);
+    let mut known: HashMap<i32, Option<f64>> = fresh.into_iter().collect();
+    let missing: Vec<i32> = types
+        .iter()
+        .copied()
+        .filter(|t| !known.contains_key(t))
+        .collect();
+    if missing.is_empty() {
+        return Ok(Prices {
+            known,
+            pending: Vec::new(),
+            error: None,
+        });
     }
-    Ok(out)
+    let (got, pending, error) = fetch_bounded(&missing, PRICE_FETCHES, PRICE_DEADLINE, |t| {
+        fetch_jita_buy(state.clone(), t)
+    })
+    .await;
+    if got.is_empty()
+        && known.is_empty()
+        && let Some(e) = &error
+    {
+        return Err(bad(format!("Could not read Jita prices: {e}")));
+    }
+    known.extend(got);
+    Ok(Prices {
+        known,
+        pending,
+        error,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -553,6 +653,10 @@ struct QuoteView {
     unknown: Vec<String>,
     /// Items nobody buys in Jita: leave them out of the contract.
     not_bought: Vec<String>,
+    /// Items whose Jita price didn't arrive in time: pricing again finishes them.
+    pending: Vec<String>,
+    /// Why an ESI price read failed, when one did and items are still pending.
+    price_error: Option<String>,
     /// Set when accepted.
     quote: Option<QuoteRow>,
 }
@@ -636,10 +740,16 @@ async fn quote(
         .map_err(db_error)?;
     let types: Vec<i32> = merged.keys().copied().collect();
     let prices = jita_buy(&state, &types).await?;
+    let pending: Vec<String> = prices
+        .pending
+        .iter()
+        .filter_map(|t| merged.get(t).map(|(name, _)| name.clone()))
+        .collect();
     let items: Vec<QuotedItem> = merged
         .into_iter()
+        .filter(|(t, _)| prices.known.contains_key(t))
         .map(|(t, (name, quantity))| {
-            let jita = prices.get(&t).copied().flatten();
+            let jita = prices.known.get(&t).copied().flatten();
             QuotedItem {
                 type_id: t,
                 name,
@@ -661,6 +771,8 @@ async fn quote(
         rate_percent: rate,
         unknown,
         not_bought,
+        pending,
+        price_error: prices.error.filter(|_| !prices.pending.is_empty()),
         quote: None,
     };
     if !input.accept {
@@ -670,6 +782,12 @@ async fn quote(
         return Err(bad(format!(
             "EVE has no item called: {}. Fix or remove those lines first.",
             view.unknown.join(", ")
+        )));
+    }
+    if !view.pending.is_empty() {
+        return Err(bad(format!(
+            "Sovrel is still getting Jita prices for: {}. Price it again in a moment.",
+            view.pending.join(", ")
         )));
     }
     if !view.not_bought.is_empty() {
@@ -1011,6 +1129,7 @@ async fn check_program_contracts(
     .fetch_all(db)
     .await
     .map_err(|e| e.to_string())?;
+    let mut unread: Vec<String> = Vec::new();
     for OpenQuote {
         id,
         account_id: account,
@@ -1031,7 +1150,9 @@ async fn check_program_contracts(
         else {
             continue;
         };
-        let contract_items: Vec<EsiContractItem> = pilot::esi_get(
+        // One contract that can't be read must not hold up every other quote of the program:
+        // note it and go on; the next sweep tries it again.
+        let contract_items: Vec<EsiContractItem> = match pilot::esi_get(
             state,
             &format!(
                 "/characters/{receiver}/contracts/{}/items",
@@ -1040,8 +1161,20 @@ async fn check_program_contracts(
             Some(&token),
         )
         .await
-        .map_err(|e| pilot::describe(&e))?;
-        let quoted: Vec<QuotedItem> = serde_json::from_value(items).map_err(|e| e.to_string())?;
+        {
+            Ok(i) => i,
+            Err(e) => {
+                unread.push(format!("{code}: {}", pilot::describe(&e)));
+                continue;
+            }
+        };
+        let quoted: Vec<QuotedItem> = match serde_json::from_value(items) {
+            Ok(q) => q,
+            Err(e) => {
+                unread.push(format!("{code}: {e}"));
+                continue;
+            }
+        };
         let problems = contract_problems(&quoted, total, expires_at, contract, &contract_items);
         let matched = problems.is_empty();
         sqlx::query(
@@ -1075,6 +1208,14 @@ async fn check_program_contracts(
         .execute(db)
         .await
         .map_err(|e| e.to_string())?;
+    }
+    if !unread.is_empty() {
+        return fail(format!(
+            "Could not read the items of {} contract(s), will try again: {}",
+            unread.len(),
+            unread.join("; ")
+        ))
+        .await;
     }
     sqlx::query("UPDATE buyback_programs SET last_error = NULL, checked_at = NOW() WHERE id = $1")
         .bind(program)
@@ -1295,6 +1436,71 @@ mod tests {
         assert_eq!(total_of(&[a]), 2);
         let (x, y) = (random_code(), random_code());
         assert!(x.starts_with("BB-") && x.len() == 11 && x != y);
+    }
+
+    #[test]
+    fn best_buy_is_jita_4_4_only() {
+        let orders = vec![
+            Order {
+                location_id: JITA_4_4,
+                price: 4.0,
+            },
+            Order {
+                location_id: 60008494,
+                price: 9.0,
+            },
+            Order {
+                location_id: JITA_4_4,
+                price: 5.5,
+            },
+        ];
+        assert_eq!(best_jita_buy(&orders), Some(5.5));
+        assert_eq!(best_jita_buy(&orders[1..2]), None);
+        assert_eq!(best_jita_buy(&[]), None);
+    }
+
+    /// Regression: prices were read one type at a time with no limit on the total, so a long
+    /// paste kept "Price it" waiting for minutes (and past Cloudflare's proxy timeout).
+    #[tokio::test(start_paused = true)]
+    async fn prices_are_read_in_parallel_and_stop_at_the_deadline() {
+        let types: Vec<i32> = (1..=80).collect();
+        let started = tokio::time::Instant::now();
+        let (known, pending, error) =
+            fetch_bounded(&types, 8, Duration::from_secs(40), |t| async move {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Ok(Some(f64::from(t)))
+            })
+            .await;
+        assert_eq!(known.len(), 80);
+        assert!(pending.is_empty() && error.is_none());
+        // 80 one-second reads, 8 at a time: 10 seconds, not 80.
+        assert_eq!(started.elapsed().as_secs(), 10);
+
+        // Slow ESI: whatever isn't back by the deadline is pending, and the call returns.
+        let started = tokio::time::Instant::now();
+        let (known, pending, _) =
+            fetch_bounded(&types, 8, Duration::from_secs(40), |t| async move {
+                tokio::time::sleep(Duration::from_secs(if t <= 8 { 1 } else { 600 })).await;
+                Ok(None)
+            })
+            .await;
+        assert_eq!(started.elapsed().as_secs(), 40);
+        assert_eq!(known.len(), 8);
+        assert_eq!(pending, (9..=80).collect::<Vec<_>>());
+
+        // A failed read leaves its type pending and reports why; the others still arrive.
+        let (known, pending, error) =
+            fetch_bounded(&types[..3], 8, Duration::from_secs(40), |t| async move {
+                if t == 2 {
+                    Err("ESI returned status 503".to_string())
+                } else {
+                    Ok(Some(1.0))
+                }
+            })
+            .await;
+        assert_eq!(known.len(), 2);
+        assert_eq!(pending, vec![2]);
+        assert_eq!(error.as_deref(), Some("ESI returned status 503"));
     }
 
     #[test]

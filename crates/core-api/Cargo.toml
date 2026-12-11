@@ -53,3 +53,7 @@ ed25519-dalek.workspace = true
 zip.workspace = true
 semver.workspace = true
 toml.workspace = true
+
+[dev-dependencies]
+# Paused clocks for timing tests (buyback pricing deadline).
+tokio = { workspace = true, features = ["test-util"] }

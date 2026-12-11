@@ -30,7 +30,9 @@ create contracts or move ISK, so the pilot makes the contract in game and Sovrel
 - **Pricing:**
   - Each item is priced at the program's share of the **best buy order in Jita 4-4**, read
     from ESI (`/markets/10000002/orders`).
-  - Prices are kept an hour.
+  - Prices are kept an hour. Missing ones are read eight at a time (every page of orders), and
+    a quote waits at most 40 seconds for them: items still waiting are listed, and pricing
+    again finishes them.
   - Items nobody buys in Jita can't be priced, and must be left out.
   - The total is rounded down to whole ISK.
 - **Accepting:**
@@ -55,6 +57,9 @@ The contract's items are read and compared with the quote. The quote becomes:
   it was made before the quote expired;
 - **problem**, with the reasons: a wrong price, missing or extra items, items asked in return,
   or made late.
+
+A contract whose items can't be read is skipped and named in the program's error; the other
+quotes are still checked, and the next sweep tries it again.
 
 The contract's status (outstanding, finished, …) is kept up to date. Open quotes with no contract
 expire; expired quotes are still looked for for 7 days, so a late contract is flagged.

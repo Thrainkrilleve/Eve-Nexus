@@ -71,6 +71,9 @@ interface QuoteView {
   rate_percent: number;
   unknown: string[];
   not_bought: string[];
+  /** Items whose Jita price didn't arrive in time; pricing again finishes them. */
+  pending: string[];
+  price_error: string | null;
   quote: Quote | null;
 }
 interface ProgramQuotes {
@@ -346,11 +349,16 @@ function Sell({
               disabled={busy || !items.trim()}
               onClick={() => price(false)}
             >
-              Price it
+              {busy && !view
+                ? "Getting prices…"
+                : view?.pending.length
+                  ? "Price it again"
+                  : "Price it"}
             </button>
             {view &&
               view.unknown.length === 0 &&
-              view.not_bought.length === 0 && (
+              view.not_bought.length === 0 &&
+              view.pending.length === 0 && (
                 <button
                   className={primary}
                   disabled={busy}
@@ -365,6 +373,14 @@ function Sell({
       {error && <Note>{error}</Note>}
       {view && view.unknown.length > 0 && (
         <Note>EVE has no item called: {view.unknown.join(", ")}.</Note>
+      )}
+      {view && view.pending.length > 0 && (
+        <Note>
+          Still getting Jita prices for {view.pending.length} item
+          {view.pending.length === 1 ? "" : "s"} ({view.pending.join(", ")}).
+          Prices that arrived are kept, so press Price it again to finish.
+          {view.price_error && ` Last error: ${view.price_error}`}
+        </Note>
       )}
       {view && view.not_bought.length > 0 && (
         <Note>
@@ -428,7 +444,14 @@ function Manage({
   data: Overview;
   onChanged: () => void;
 }) {
-  const [unit, setUnit] = useState(data.manageable_units[0].id);
+  // Open on a page that already runs a program. Starting on the first page in the list made a
+  // program saved for another page (say the alliance) look unsaved after leaving and coming back.
+  const [unit, setUnit] = useState(
+    () =>
+      data.manageable_units.find((u) =>
+        data.programs.some((p) => p.unit_id === u.id && p.can_manage),
+      )?.id ?? data.manageable_units[0].id,
+  );
   const program = data.programs.find((p) => p.unit_id === unit && p.can_manage);
   return (
     <section className={`${card} space-y-4`}>
@@ -445,11 +468,17 @@ function Manage({
           }}
           aria-label="Page"
         >
-          {data.manageable_units.map((u) => (
-            <option key={u.id} value={u.id}>
-              {u.name}
-            </option>
-          ))}
+          {data.manageable_units.map((u) => {
+            const running = data.programs.find(
+              (p) => p.unit_id === u.id && p.can_manage,
+            );
+            return (
+              <option key={u.id} value={u.id}>
+                {u.name}
+                {running ? ` · ${running.name}` : ""}
+              </option>
+            );
+          })}
         </select>
       </div>
       <ProgramEditor
