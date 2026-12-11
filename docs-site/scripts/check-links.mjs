@@ -4,12 +4,13 @@
 // Fails the build on a broken link between pages, or a link to a heading that isn't there.
 // It reads the built site in dist/, so it checks what readers get, in every language.
 // (starlight-links-validator only understands pages kept in src/content/docs/; ours are in docs/.)
+// The redirects in public/_redirects are not checked.
 
 import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 
 const dist = path.resolve(process.argv[2] ?? 'dist');
-const base = (process.env.DOCS_BASE ?? '/en/main/').replace(/\/?$/, '/');
+const base = (process.env.DOCS_BASE ?? '/').replace(/\/?$/, '/');
 
 const htmlFiles = [];
 (function walk(dir) {

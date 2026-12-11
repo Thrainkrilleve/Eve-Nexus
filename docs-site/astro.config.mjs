@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// Trial: the docs site on Starlight instead of Material for MkDocs.
-// Build: npm ci && npm run build   (output in dist/)
-// DOCS_BASE is the path the site is served under. Read the Docs serves each version under
-// /<language>/<version>/, so CI sets it per branch or tag; it defaults to /en/main/.
+// The docs site: Starlight (Astro), built from the Markdown pages in docs/.
+// Build: npm ci && npm run build   (output in dist/). See README.md.
+// The site is served at the root of docs.thrainkrill.space. DOCS_BASE serves it under a path
+// instead. Avoid a path that starts with a language code such as /en/: Astro then takes that
+// code for the reader's language, and untranslated pages show their menus in English.
 
 import { readFileSync } from 'node:fs';
 import { defineConfig } from 'astro/config';
@@ -13,7 +14,7 @@ import starlight from '@astrojs/starlight';
 import { LOCALES, idOf } from './src/pages.mjs';
 import { sovrelMarkdown } from './src/plugins/sovrel-markdown.mjs';
 
-const base = process.env.DOCS_BASE ?? '/en/main/';
+const base = process.env.DOCS_BASE ?? '/';
 
 // Sidebar labels come from the same JSON files Weblate translates.
 const strings = (file) => JSON.parse(readFileSync(new URL(`./src/content/i18n/${file}.json`, import.meta.url), 'utf8'));
@@ -40,7 +41,11 @@ export default defineConfig({
         root: { label: 'English', lang: 'en' },
         ...LOCALES,
       },
+      // Styling: colours, fonts and layout go in custom.css (Starlight's --sl-* variables or any
+      // CSS). To change markup, override a component here, e.g. Header: './src/components/Header.astro'.
+      // https://starlight.astro.build/guides/overriding-components/
       customCss: ['./src/styles/custom.css'],
+      components: {},
       // Starlight's own Markdown extras (notes, heading links) only run on pages in its folder
       // unless told otherwise.
       markdown: { processedDirs: ['../docs/'] },

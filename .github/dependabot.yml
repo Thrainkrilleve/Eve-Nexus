@@ -36,6 +36,21 @@ updates:
         update-types:
           - major
 
+  - package-ecosystem: npm
+    directory: /docs-site
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 10
+    groups:
+      docs-minor-and-patch:
+        update-types:
+          - minor
+          - patch
+      docs-major:
+        update-types:
+          - major
+
   - package-ecosystem: github-actions
     directory: /
     schedule:

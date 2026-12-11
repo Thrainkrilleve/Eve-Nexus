@@ -5,7 +5,7 @@
 // unchanged on the Starlight site:
 //  1. Drop the page's `# ` heading: Starlight shows the title itself (see loader.mjs).
 //  2. Turn links between pages (`Installation.md#2-set-up-postgresql`) into site URLs
-//     (`/en/main/wiki/installation/#2-set-up-postgresql`), in the reader's language.
+//     (`/wiki/Installation/#2-set-up-postgresql`), in the reader's language.
 //     A link to a file the site doesn't publish goes to the file on GitHub instead.
 
 import path from 'node:path';
