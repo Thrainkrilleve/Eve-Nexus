@@ -29,7 +29,7 @@ Working roadmap for the repository.
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
 - **Next:** the rest of the Alliance Auth import (slice 2, app data, and slice 3, held
-  history), the IT / admin operations screen and the setup wizard, in the
+  history), IT operations (host commands and a read-only IT page) and the setup wizard, in the
   [build order](#build-order-agreed-2026-12-05). The [scope model change](design/scope-model.md)
   is done: slice 1 shipped in v0.2.1, slices 2 and 3 in v0.3.0.
 - **Phase 4 operations, done:** [Structures](design/structures.md) and the
@@ -262,11 +262,14 @@ What comes after the OIDC provider, in this order:
    `fetch` to approved hosts), slice 4 (members, ESI loans with pilot consent, Discord
    posts) and slice 5 (the `sovrel-addon` kit, Rust and TypeScript templates, the wiki guide
    and the Kill feed add-on, the first add-on beyond the example) are built.
-6. **IT / admin operations screen.** An admin screen that automates install, update,
-   backup and restore, health, logs, the tunnel, and config checks for the people running
-   Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases
-   and tags. Automatic database backups moved ahead of it (2026-12-08): a daily `backup`
-   service in Docker Compose, shown on System Health.
+6. **IT operations: host commands, and a read-only IT page.** Reworked 2026-12-11
+   ([design](design/it-operations.md)): the server looks after itself (daily backups with an
+   offsite copy, and automatic updates if the operator turns them on), and the `sovrel` host
+   command does the rare or dangerous work (update, rollback, restore, export, `doctor`), on
+   Linux or Windows with Docker Engine or Docker Desktop. The IT page shows status and a
+   cheat sheet of the commands, and keeps only low-risk actions. Automatic database backups
+   moved ahead of it (2026-12-08): a daily `backup` service in Docker Compose, shown on
+   System Health.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
 
 ## Phase 4 details (added 2026-12-08)
