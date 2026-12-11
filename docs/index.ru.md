@@ -47,11 +47,11 @@
 |---|---|
 | Установить Sovrel | [Установка](wiki/Installation.md) (сначала проверь [требования](wiki/Requirements.md)) |
 | Запускать, обновлять или делать резервные копии Sovrel | [Эксплуатация](wiki/Operations.md) |
+| Узнать, что могут пилоты, лидеры и админы | [Работа с Sovrel](wiki/Using-Sovrel.md) |
 | Что-то починить | [Устранение неполадок](wiki/Troubleshooting.md), затем [помощь](wiki/Getting-Help.md) |
-| Подключить другое приложение к Sovrel | [OIDC-провайдер](wiki/Connecting-Apps.md) и [API чтения](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| Подключить другое приложение к Sovrel | [Подключение приложений](wiki/Connecting-Apps.md) |
+| Написать дополнение | [Написание дополнений](wiki/Writing-Add-ons.md) |
 | Проверить, как Sovrel защищает данные | [Модель угроз](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
-
-Страницы по этим ссылкам ещё не переведены и показываются на английском.
 
 Исходный код и релизы — на [GitHub](https://github.com/Thrainkrilleve/Sovrel).
 Sovrel распространяется под лицензией GNU Affero General Public License v3.0.

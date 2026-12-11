@@ -8,6 +8,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import GithubSlugger from 'github-slugger';
 import { fileURLToPath } from 'node:url';
 
 export const DOCS_DIR = fileURLToPath(new URL('../../docs/', import.meta.url));
@@ -86,4 +87,65 @@ export function titleOf(absPath) {
     }
   }
   return path.basename(absPath, '.md');
+}
+
+/**
+ * The anchor ids of a page's headings below the title, in order, as GitHub and the site make
+ * them from the English text. A translated page gets the same ids as its English page (see
+ * plugins/sovrel-markdown.mjs), so `Installation.md#2-set-up-postgresql` works in every language.
+ */
+export function headingIdsOf(absPath) {
+  const slugger = new GithubSlugger();
+  const out = [];
+  let fence = null;
+  let seenTitle = false;
+  for (const line of readFileSync(absPath, 'utf8').split('\n')) {
+    const f = line.match(/^\s*(```+|~~~+)/);
+    if (f) {
+      if (!fence) fence = f[1];
+      else if (f[1].startsWith(fence)) fence = null;
+      continue;
+    }
+    if (fence) continue;
+    const h = line.match(/^(#{1,6}) (.+?)\s*#*\s*$/);
+    if (!h) continue;
+    if (h[1].length === 1 && !seenTitle) {
+      seenTitle = true;
+      continue;
+    }
+    out.push({ depth: h[1].length, id: slugger.slug(plainText(h[2])) });
+  }
+  return out;
+}
+
+/** Heading Markdown to the text a reader sees: links, code marks and emphasis removed. */
+function plainText(md) {
+  return md
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .split(/(`[^`]*`)/)
+    .map((part) => (part.startsWith('`') ? part.slice(1, -1) : part.replace(/\*\*|__|\*/g, '')))
+    .join('');
+}
+
+/** The page's first paragraph as plain text, cut to about 160 characters: its search description. */
+export function descriptionOf(absPath) {
+  const lines = readFileSync(absPath, 'utf8').split('\n');
+  let i = lines.findIndex((l) => /^# /.test(l));
+  const para = [];
+  for (i += 1; i < lines.length; i++) {
+    const l = lines[i].trim();
+    if (!l) {
+      if (para.length) break;
+      continue;
+    }
+    if (/^(#|<!--|!\[|```|\||- |\d+\. |>|:::)/.test(l)) {
+      if (para.length) break;
+      continue;
+    }
+    para.push(l);
+  }
+  const text = plainText(para.join(' ')).replace(/\s+/g, ' ').trim();
+  if (text.length <= 160) return text || undefined;
+  const cut = text.slice(0, 157);
+  return `${cut.slice(0, cut.lastIndexOf(' '))}…`;
 }
