@@ -3,8 +3,9 @@
 
 # Keeping every component current
 
-Status: **proposal, 2026-12-11.** Built so far: the Dependabot rule and the move to Postgres 18
-(`scripts/upgrade-postgres.sh`). It extends
+Status: **proposal, 2026-12-11.** Built so far: the Dependabot rule, the move to Postgres 18
+(`scripts/upgrade-postgres.sh`) and its end-to-end test in CI. The `sovrel update` fix below is
+in the design only, because `sovrel update` itself isn't built yet. It extends
 [IT operations](it-operations.md): the host commands, `sovrel update` and `sovrel rollback` are
 defined there.
 
@@ -39,8 +40,11 @@ upgrade breaks a running service. Two kinds of change need different handling:
    volume was mounted at `/var/lib/postgresql/data`. Fixed: Postgres and Caddy majors are no
    longer proposed, and the move to 18 goes through the upgrade script below.
 2. **`sovrel update` as designed would never deliver a Postgres or Caddy security fix.** Step 5
-   of the update recreates only `sovrel`; Postgres, the tunnel and the backup service "keep
+   of the update recreated only `sovrel`; Postgres, the tunnel and the backup service "kept
    running". A Postgres minor in a new release would sit in the compose file and never start.
+   Fixed in the design ([IT operations, Updates](it-operations.md#updates)); `sovrel update`
+   isn't built yet, and today's manual update (`docker compose pull`, `docker compose up -d`)
+   never had the problem.
 3. **OS fixes reach installs only with a Sovrel release.** The images run `apt-get upgrade` at
    build time, and the Trivy job scans the tree (lockfiles, Dockerfiles), not the released images.
    Between releases, a fixed Debian CVE stays unfixed on every install.
@@ -65,8 +69,10 @@ upgrade breaks a running service. Two kinds of change need different handling:
    building it on the host. One less thing to build on the server, and finding 6 goes away.
 5. **`sovrel update` recreates every service whose pinned image changed,** not only `sovrel`.
    Postgres minors restart in place (same data format) inside the update window, after the
-   backup. The order: backup, migrate, recreate changed services (Postgres first, then
-   `sovrel`), health check. Rollback puts back every image it changed. Closes finding 2.
+   backup. The order: backup, Postgres, migrate, `sovrel`, then the other changed services,
+   health check. A Postgres major stops the update and points to `sovrel upgrade postgres`.
+   Rollback puts back every image it changed. In the design now; closes finding 2 when
+   `sovrel update` is built.
 
 With `sovrel update policy patch`, a security fix in Postgres, cloudflared, Caddy or Debian then
 reaches an install within a day of the patch release, with no operator step.
@@ -151,20 +157,26 @@ the script was refused by the image as expected.
 - **CI runs the test suite and the upgrade test on every supported Postgres major** (a matrix of
   the current and the previous major) while both are supported.
 - **An end-to-end test of the upgrade script in CI:** start the last release on the old major,
-  load the seed data, run the upgrade, check counts, health and a rollback. Runs on pull requests
-  that touch Postgres tags or the script, and nightly. Not built yet; the script was tested by
-  hand as above.
+  load the seed data, run the upgrade, check counts, health and a rollback. **Built:**
+  `.github/workflows/pg-upgrade.yml` runs `scripts/test-upgrade-postgres.sh` on pull requests
+  that touch the compose file, the Postgres or backup files, migrations, the `Dockerfile` or the
+  script, weekly, and by hand. It builds the Sovrel image from the tree, so the new release's
+  own migrations run on the upgraded database. It also checks that the new release refuses to
+  start before the script has run. Not a required check, because it builds the release image.
 - **Before a major is adopted,** CI runs the suite on it in a non-blocking job, so problems show up
   months early.
 
 ## Build slices
 
 1. **Dependabot holds Postgres and Caddy majors.** Done.
-2. **Minor flow:** the tag-match check, `sovrel update` recreating changed services, the nightly
-   image scan, the published cloudflared image.
+2. **Minor flow:** the tag-match check, the nightly image scan, the published cloudflared image.
+   `sovrel update` recreating changed services is designed and gets built with IT operations
+   slice 2.
 3. **Debian bookworm to trixie,** as a normal PR through CI.
 4. **Postgres 17 to 18 by dump and restore** (chosen 2026-12-11). Done as a script; it moves
-   into the host tool with IT operations slice 1. Still to do: the end-to-end test in CI.
+   into the host tool with IT operations slice 1. Tested end to end in CI
+   (`.github/workflows/pg-upgrade.yml`): v0.4.0 on 17 with data, the image from the tree on 18,
+   rollback, upgrade again, `forget-old`.
 5. **First real use:** the next Sovrel minor release, which moves installs to 18.
 
 ## Open questions
