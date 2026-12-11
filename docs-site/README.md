@@ -21,6 +21,14 @@ npm run dev            # live preview while you edit a page
 `npm run build` fails on a broken link between pages or a link to a heading that isn't there,
 in any language. CI runs it on every pull request (`.github/workflows/docs.yml`).
 
+## Hosting
+
+The site is on Cloudflare Pages, project `sovrel-docs`, deployed by `.github/workflows/docs.yml`:
+a push to `main` updates the live site, and a pull request from this repository gets a preview
+at `<branch>.sovrel-docs.pages.dev`. The workflow needs two repository secrets:
+`CLOUDFLARE_API_TOKEN` (a custom token with Account > Cloudflare Pages > Edit) and
+`CLOUDFLARE_ACCOUNT_ID`. Without them the site is still built and checked, just not deployed.
+
 The site is built for the root of its domain. `DOCS_BASE` builds it under a path instead. Don't
 use a path that starts with a language code such as `/en/`: Astro then takes that code for the
 reader's language, and untranslated pages show their menus in English.

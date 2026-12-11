@@ -3,7 +3,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/ci.yml?branch=main&label=CI&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/ci.yml)
 [![Images](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/release.yml?label=images&logo=github)](https://github.com/Thrainkrilleve/Sovrel/actions/workflows/release.yml)
 [![Release](https://img.shields.io/github/v/release/Thrainkrilleve/Sovrel?label=release&color=0a7bbb)](https://github.com/Thrainkrilleve/Sovrel/releases/latest)
-[![Docs](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/docs.yml?branch=main&label=docs&logo=readthedocs&logoColor=white)](https://docs.thrainkrill.space/)
+[![Docs](https://img.shields.io/github/actions/workflow/status/Thrainkrilleve/Sovrel/docs.yml?branch=main&label=docs&logo=cloudflarepages&logoColor=white)](https://docs.thrainkrill.space/)
 [![License](https://img.shields.io/github/license/Thrainkrilleve/Sovrel?color=green)](LICENSE)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17597/badge)](https://www.bestpractices.dev/projects/17597)
 [![Discord](https://img.shields.io/badge/discord-join-5865F2?logo=discord&logoColor=white)](https://discord.gg/SpJGhxCha2)

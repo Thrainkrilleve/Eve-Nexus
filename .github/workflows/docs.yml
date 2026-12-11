@@ -1,10 +1,12 @@
 # SPDX-FileCopyrightText: 2026 Thrainkrilleve
 # SPDX-License-Identifier: AGPL-3.0-only
 
-# Builds the docs site (Starlight, in docs-site/) and uploads it to Read the Docs.
-# The site is built for the root of docs.thrainkrill.space: one version, no /en/main/.
-# Without the READTHEDOCS_TOKEN secret (forks, Dependabot)
-# the site is still built, so broken links fail here, but nothing is uploaded.
+# Builds the docs site (Starlight, in docs-site/) and deploys it to Cloudflare Pages.
+# The site is served at the root of docs.thrainkrill.space: one version, no /en/main/.
+#  - push to main: the live site.
+#  - pull request from this repository: a preview at <branch>.sovrel-docs.pages.dev.
+#  - anything else (tags, forks, Dependabot, no secrets yet): built and checked, not deployed.
+# Secrets: CLOUDFLARE_API_TOKEN (Account > Cloudflare Pages > Edit) and CLOUDFLARE_ACCOUNT_ID.
 
 name: Docs
 
@@ -29,7 +31,7 @@ jobs:
     if: ${{ !contains(fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"'), 'self-hosted') || github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ${{ fromJSON(vars.CI_RUNS_ON || '"ubuntu-latest"') }}
     env:
-      HAS_RTD_TOKEN: ${{ secrets.READTHEDOCS_TOKEN != '' }}
+      HAS_CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - name: Check out (SHA-256 repository)
         env:
@@ -66,10 +68,21 @@ jobs:
           ASTRO_TELEMETRY_DISABLED: "1"
         run: npm run build
 
-      - name: Upload to Read the Docs
-        if: ${{ env.HAS_RTD_TOKEN == 'true' }}
-        uses: readthedocs/upload-action@80f3c6547919b97858e61ffbe3a4990a25959f9a # v1
-        with:
-          token: ${{ secrets.READTHEDOCS_TOKEN }}
-          project-slug: sovrel
-          html: docs-site/dist
+      - name: Deploy to Cloudflare Pages
+        if: >-
+          ${{ env.HAS_CF_TOKEN == 'true' && (
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+          ) }}
+        working-directory: docs-site
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          # Passed through the environment, so a branch name can't change the command.
+          DEPLOY_BRANCH: ${{ github.event_name == 'pull_request' && github.head_ref || 'main' }}
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          set -euo pipefail
+          # wrangler is pinned in docs-site/package-lock.json.
+          npx wrangler pages deploy dist \
+            --project-name=sovrel-docs --branch="$DEPLOY_BRANCH" --commit-dirty=true

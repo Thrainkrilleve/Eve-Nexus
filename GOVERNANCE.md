@@ -44,7 +44,7 @@ one maintainer, so this is a plan, not yet a guarantee.
 |---|---|
 | Source repository, issues, releases, security advisories | GitHub |
 | Container images | GitHub Container Registry (`ghcr.io`) |
-| Documentation site | Read the Docs project `sovrel` |
+| Documentation site | Cloudflare Pages project `sovrel-docs` |
 | Docs and telemetry domains | DNS and Cloudflare Workers |
 | Telemetry receiver and its database | Cloudflare Workers and D1 |
 | OpenSSF Best Practices entry | bestpractices.dev project 17597 |
