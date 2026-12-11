@@ -10,7 +10,7 @@
 
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DOCS_DIR, PAGES, slugOf, splitLocale } from '../pages.mjs';
+import { DOCS_DIR, PAGES, headingIdsOf, slugOf, splitLocale } from '../pages.mjs';
 
 const GITHUB = 'https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/';
 
@@ -50,6 +50,47 @@ export function sovrelMarkdown({ base }) {
       definition(node, ctx) {
         const url = rewrite(node.url);
         if (url) ctx.setProperty(node, 'url', url);
+      },
+    };
+  };
+}
+
+/**
+ * Gives a translated page's headings the anchor ids of its English page, so links to a heading
+ * (`Installation.md#2-set-up-postgresql`, or an old link from outside) work in every language.
+ * A translation must keep the English page's headings: same number, same levels, same order.
+ * The build fails if it doesn't, naming the page.
+ */
+export function sovrelHeadingIds() {
+  return ({ fileURL }) => {
+    const abs = fileURL && fileURLToPath(fileURL);
+    if (!abs || !abs.startsWith(DOCS_DIR)) return null;
+    const rel = path.relative(DOCS_DIR, abs).split(path.sep).join('/');
+    const { locale, source } = splitLocale(rel);
+    if (!locale) return null;
+    const english = headingIdsOf(path.join(DOCS_DIR, source));
+    let i = 0;
+    return {
+      name: 'sovrel-heading-ids',
+      element: {
+        filter: ['h2', 'h3', 'h4', 'h5', 'h6'],
+        visit(node, ctx) {
+          const want = english[i++];
+          const depth = Number(node.tagName[1]);
+          if (!want || want.depth !== depth) {
+            throw new Error(
+              `${rel}: heading ${i} ("${ctx.textContent(node)}", h${depth}) doesn't match ${source} ` +
+                `(${want ? `h${want.depth} #${want.id}` : 'no heading there'}). ` +
+                'A translation keeps the English headings: same number, levels and order.',
+            );
+          }
+          ctx.setProperty(node, 'id', want.id);
+        },
+      },
+      after() {
+        if (i !== english.length) {
+          throw new Error(`${rel}: ${i} headings, but ${source} has ${english.length}. A translation keeps the English headings.`);
+        }
       },
     };
   };

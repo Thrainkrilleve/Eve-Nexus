@@ -1,11 +1,20 @@
 {
   "sidebar.home": "Startseite",
+  "sidebar.using-sovrel": "Sovrel benutzen",
   "sidebar.running-sovrel": "Sovrel betreiben",
   "sidebar.overview": "Überblick",
   "sidebar.requirements": "Voraussetzungen",
+  "sidebar.installation": "Installation",
   "sidebar.configuration": "Konfiguration",
   "sidebar.operations": "Betrieb",
   "sidebar.troubleshooting": "Fehlerbehebung",
+  "sidebar.incident-runbook": "Notfallplan",
   "sidebar.getting-help": "Hilfe bekommen",
-  "sidebar.development": "Entwicklung"
+  "sidebar.architecture": "Architektur",
+  "sidebar.telemetry": "Telemetrie",
+  "sidebar.building-on-sovrel": "Auf Sovrel aufbauen",
+  "sidebar.connecting-apps": "Apps anbinden",
+  "sidebar.writing-add-ons": "Add-ons schreiben",
+  "sidebar.development": "Entwicklung",
+  "sidebar.translating": "Übersetzen"
 }
