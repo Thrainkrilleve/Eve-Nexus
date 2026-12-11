@@ -19,7 +19,7 @@
 #![allow(clippy::too_many_arguments)]
 
 wit_bindgen::generate!({
-    path: "../../../crates/core-api/wit",
+    path: "../../../crates/addon-kit/wit",
     world: "addon-with-jobs",
 });
 

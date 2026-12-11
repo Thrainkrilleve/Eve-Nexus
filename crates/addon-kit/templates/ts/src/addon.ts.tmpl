@@ -1,0 +1,67 @@
+// {{name}}: a Sovrel add-on.
+//
+// - GET /          the pilot's visit count and how often the job ran
+// - POST /visits   counts a visit
+// - DELETE /visits resets every count; needs the add-on's `reset` permission
+// - the `tick` job counts its own runs
+//
+// Host calls are imported from Sovrel; src/types (made by `npm run types`) describes them.
+// A call that fails throws its error message.
+
+import { getCaller, log } from "sovrel:addon/host@{{wit_version}}";
+import * as kv from "sovrel:addon/kv@{{wit_version}}";
+import type { Request, Response } from "sovrel:addon/types@{{wit_version}}";
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+
+function answer(status: number, body: unknown): Response {
+  return { status, body: enc.encode(JSON.stringify(body)) };
+}
+
+/** A number stored as text, 0 when missing. */
+function number(key: string): number {
+  const v = kv.get(key);
+  return v ? Number(dec.decode(v)) || 0 : 0;
+}
+
+function route(req: Request): Response {
+  // Every request comes from a signed-in pilot.
+  const caller = getCaller();
+  if (!caller) throw new Error("no caller");
+  const mine = `visits/${caller.accountId}`;
+  const route = `${req.method} ${req.path}`;
+  if (route === "GET /") {
+    return answer(200, { visits: number(mine), ticks: number("ticks") });
+  }
+  if (route === "POST /visits") {
+    const n = number(mine) + 1;
+    kv.set(mine, enc.encode(String(n)));
+    return answer(200, { visits: n, ticks: number("ticks") });
+  }
+  if (route === "DELETE /visits") {
+    if (!caller.permissions.includes("reset")) {
+      return answer(403, { error: "You can't reset the counts" });
+    }
+    const keys = kv.listKeys("visits/", undefined, 1000);
+    kv.batch(keys.map((k) => ({ tag: "delete", val: k })));
+    log("info", "Visit counts reset");
+    return answer(200, { reset: true });
+  }
+  return answer(404, { error: "Not found" });
+}
+
+export function handleRequest(req: Request): Response {
+  try {
+    return route(req);
+  } catch (e) {
+    log("error", String(e));
+    return answer(500, { error: "Something went wrong" });
+  }
+}
+
+/** Throw to fail the run; five failures in a row pause the job. */
+export function runJob(name: string): void {
+  if (name !== "tick") throw `no job named ${name}`;
+  kv.set("ticks", enc.encode(String(number("ticks") + 1)));
+}

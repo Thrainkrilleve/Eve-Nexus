@@ -3,7 +3,7 @@
 
 # Add-ons installed inside Sovrel
 
-Status: agreed 2026-12-10. Slices 1 (runtime and install), 2 (pages), 3 (jobs and network) and 4 (reading Sovrel and ESI) built 2026-12-10. Choices made: an add-on can have its own
+Status: agreed 2026-12-10. All five slices built 2026-12-10: runtime and install, pages, jobs and network, reading Sovrel and ESI, and the author kit. Choices made: an add-on can have its own
 pages, its own API and data, background jobs, and read Sovrel and borrow ESI; admins install
 from an upload or a URL; network access only to hosts the add-on declares.
 
@@ -212,6 +212,15 @@ Sovrel publishes:
 - `sovrel-addon` CLI: `new`, `build`, `pack` (zip + sign), `keygen`, and `dev`, which runs the
   add-on against a local Sovrel with hot reload;
 - a guide in the wiki: the manifest, each host call, the limits, and how to publish.
+
+As built (slice 5): the kit is the `sovrel-addon` crate (`crates/addon-kit`). It holds the
+package format, which Sovrel now uses from it, and the WIT (moved from `crates/core-api/wit`).
+The Rust template uses plain `cargo build --target wasm32-wasip2` with `wit-bindgen` rather
+than `cargo component`. The TypeScript template uses `jco componentize` with StarlingMonkey,
+about 4 MB packed. `dev` polls the folder each second, then installs through the admin API
+with the `SOVREL_SESSION` cookie, a server on this machine only unless `--remote` is given. It
+replaces the review screen, not the passkey step. Made files carry no Sovrel license header.
+`core-api addon` runs the same commands. The first real add-on is `examples/addons/zkill-feed`.
 
 ## Data
 

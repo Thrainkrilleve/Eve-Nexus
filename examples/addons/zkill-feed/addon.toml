@@ -1,0 +1,32 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+slug = "zkill-feed"
+name = "Kill feed"
+version = "0.1.0"
+description = "Your organisation's kills and losses from zKillboard, on a page and in a Discord channel."
+author = "Sovrel"
+homepage = "https://github.com/Thrainkrilleve/Sovrel/tree/main/examples/addons/zkill-feed"
+sovrel_version = ">=0.5"
+
+[[pages]]
+path = "feed"
+title = "Kill feed"
+section = "apps"
+
+[permissions]
+settings = "Change what the kill feed posts to Discord"
+
+[[jobs]]
+name = "poll"
+every = "10m"
+
+[storage]
+quota_mb = 20
+
+[network]
+hosts = ["zkillboard.com", "esi.evetech.net"]
+
+[sovrel]
+members = true
+discord = true

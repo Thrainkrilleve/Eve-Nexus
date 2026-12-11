@@ -1,0 +1,38 @@
+# What your add-on is and what it asks for. The admin sees all of it before installing.
+# Every key is described in the wiki: "Writing add-ons".
+slug = "{{slug}}"
+name = "{{name}}"
+version = "0.1.0"
+description = "What {{name}} does, in one sentence."
+# author = "Your name or corporation"
+# homepage = "https://github.com/you/{{slug}}"
+# The Sovrel versions it runs on.
+sovrel_version = ">=0.5"
+
+# A page in Sovrel's menu, served from ui/home.html at /addons/{{slug}}/home.
+[[pages]]
+path = "home"
+title = "{{name}}"
+section = "apps"
+
+# Permissions of its own; they show in Access Control as addon.{{slug}}.<code>.
+[permissions]
+reset = "Reset everyone's visit counts"
+
+# A background job: run-job("tick") every 15 minutes.
+[[jobs]]
+name = "tick"
+every = "15m"
+
+[storage]
+quota_mb = 10
+
+# Hosts it may call with fetch, https only.
+# [network]
+# hosts = ["esi.evetech.net"]
+
+# Reading Sovrel: members, ESI tokens pilots agree to lend, a Discord channel.
+# [sovrel]
+# members = true
+# esi_categories = ["location"]
+# discord = true

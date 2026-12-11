@@ -1,0 +1,16 @@
+{
+  "name": "{{slug}}",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "types": "jco guest-types wit --world-name addon-with-jobs -o src/types",
+    "check": "tsc -p .",
+    "build": "npm run types && npm run check && jco componentize src/addon.ts --wit wit --world-name addon-with-jobs --disable http fetch-event -o addon.wasm"
+  },
+  "devDependencies": {
+    "@bytecodealliance/componentize-js": "^0.25.0",
+    "@bytecodealliance/jco": "^1.43.0",
+    "typescript": "^7.0.2"
+  }
+}

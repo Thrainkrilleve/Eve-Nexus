@@ -1,0 +1,3 @@
+/target
+/addon.wasm
+*.sovrel-addon

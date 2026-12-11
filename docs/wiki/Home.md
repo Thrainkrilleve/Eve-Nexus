@@ -15,6 +15,7 @@ any of this; they just sign in with EVE Online.
 | Ask for help on Discord or GitHub | [Getting Help](Getting-Help.md) |
 | See how the pieces fit together | [Architecture](Architecture.md) |
 | Build Sovrel or work on its code | [Development](Development.md) |
+| Write an add-on | [Writing add-ons](Writing-Add-ons.md) |
 | See what the optional usage report sends | [Telemetry](Telemetry.md) |
 
 ## What Sovrel is, in one paragraph

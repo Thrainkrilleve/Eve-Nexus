@@ -920,83 +920,9 @@ Its data is in Sovrel's database, so every backup has it. Audit log: `addon.inst
 
 ### Writing one
 
-**Jobs.** List each job in `addon.toml` and build for the `addon-with-jobs` world, which adds
-the `run-job` export. Sovrel calls `run-job(name)` on schedule, with no caller; return an error
-to count a failure.
-
-```toml
-[[jobs]]
-name = "status"
-every = "5m"             # minutes, hours or days: 1m to 30d
-```
-
-A package that lists jobs but whose code has no `run-job` can't be installed.
-
-**Network.** List the hosts, then call `fetch` from the `net` interface:
-
-```toml
-[network]
-hosts = ["esi.evetech.net"]   # exact names: no wildcards, no IP addresses
-```
-
-`fetch({ method, url, headers, body })` returns `{ status, headers, body }` or an error message.
-https on port 443 only; a 3xx comes back as it is.
-
-**Reading Sovrel.** Ask in `addon.toml`, then use the `org` interface:
-
-```toml
-[sovrel]
-members = true                  # members(), groups(), states(), anyone's characters()
-esi_categories = ["location"]   # esi-token(character), for pilots who agreed
-discord = true                  # discord-send(text), to the channel an admin sets
-```
-
-- `characters(account-id)`: the caller's own always; anyone else's needs `members`.
-- `esi-token(character-id)` returns `{ access-token, expires-in, scopes, character-id }`, an
-  access token only, narrowed to the lent scopes. Every refusal about the character is the same
-  error, so an add-on can't tell who exists or who agreed. Works in jobs, for any pilot who
-  agreed.
-- `discord-send(text)`: up to 2,000 characters.
-
-**Pages.** Put the page's files under `ui/` and list it in `addon.toml`:
-
-```toml
-[[pages]]
-path = "visits"          # opens at /addons/<slug>/visits
-title = "Hello"
-section = "apps"         # personal, operations, management, apps or admin
-permission = "view"      # optional: one of the add-on's own [permissions]
-```
-
-The page is `ui/visits.html` (or `ui/visits/index.html`, or `ui/index.html` for a single-page
-app). It must load the bridge, `<script src="/addon-ui/sovrel-addon.js"></script>`, and keep its
-scripts in files (no inline scripts). The bridge gives `window.Sovrel`:
-
-- `await Sovrel.call("POST", "/visits", body)` calls the add-on's own API as the pilot and
-  returns `{ status, body }`;
-- `await Sovrel.me()`: the pilot's main character and which of the add-on's permissions they
-  hold;
-- `await Sovrel.theme()`: `{ mode, accent }`, to match Sovrel's colours;
-- `Sovrel.navigate("/ops/timers")` opens a Sovrel page; the frame fits its height to the page by
-  itself.
-
-The page has no network (`fetch` is blocked): everything goes through `Sovrel.call`. Its files
-are served without a session, so keep data out of them and behind the add-on's API.
-
-The interface is `crates/core-api/wit/sovrel-addon.wit` (`sovrel:addon@0.1.0`). The example in
-`examples/addons/hello` (Rust) greets the pilot, counts visits in storage and checks a
-permission. A package is a zip of `addon.toml`, `addon.wasm` and optionally `ui/`:
-
-```sh
-rustup target add wasm32-wasip2
-cd examples/addons/hello && cargo build --release --target wasm32-wasip2
-core-api addon keygen my-addon.key          # once; keep it secret
-core-api addon pack <folder> hello-0.1.0.sovrel-addon --key my-addon.key
-```
-
-`<folder>` holds `addon.toml` and the built `.wasm` renamed to `addon.wasm`. In Docker, run the
-commands with `docker compose exec sovrel core-api addon ...`. Templates, a guide and a
-`sovrel-addon` tool come later.
+[Writing add-ons](Writing-Add-ons.md) covers the `sovrel-addon` kit, the Rust and TypeScript
+templates, every host call, the limits and how to publish. On the server, `core-api addon ...`
+(in Docker, `docker compose exec sovrel core-api addon ...`) runs the kit's commands.
 
 ## Access control
 

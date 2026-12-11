@@ -1,0 +1,19 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+:root { --accent: #d4a64a; color-scheme: dark; }
+body { margin: 0; padding: 16px 20px; font: 13px system-ui, sans-serif; color: #e2e8f0; background: transparent; }
+h3 { margin: 20px 0 6px; font-size: 15px; }
+.note { color: #94a3b8; font-size: 12px; }
+button { padding: 5px 11px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+button:hover, button.on { border-color: var(--accent); }
+button.on { color: var(--accent); }
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 600; color: #94a3b8; font-size: 11px; text-transform: uppercase; padding: 6px 8px; border-bottom: 1px solid #334155; }
+td { padding: 6px 8px; border-bottom: 1px solid #1e293b; white-space: nowrap; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.kill { color: #4ade80; }
+.loss { color: #f87171; }
+.sub { color: #94a3b8; font-size: 11px; }
+label { display: block; margin: 6px 0; }
+input[type="number"] { width: 140px; padding: 4px 6px; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #e2e8f0; }

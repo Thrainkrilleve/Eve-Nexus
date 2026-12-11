@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>{{name}}</title>
+    <link rel="stylesheet" href="style.css" />
+    <!-- The bridge to Sovrel: window.Sovrel.me(), .call(), .theme(), .navigate(). -->
+    <script src="/addon-ui/sovrel-addon.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <h2 id="greeting">{{name}}</h2>
+    <p>You have opened this page <strong id="visits">…</strong> times.</p>
+    <p>
+      <button id="count" type="button">Count a visit</button>
+      <button id="reset" type="button" hidden>Reset everyone's counts</button>
+    </p>
+    <p id="ticks" class="note"></p>
+  </body>
+</html>
