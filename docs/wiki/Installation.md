@@ -241,7 +241,7 @@ The output should say `INSERT 0 1`. Refresh the page and the **Admin** section a
 Only do this for people who should have full control. A superadmin bypasses every permission check.
 The `is_main` match means a renamed alt is not enough. Then open **Security** and add a passkey
 or security key: granting superadmin to anyone else from the web asks for it
-([Admin MFA](../design/admin-mfa.md)).
+([Admin MFA](Operations.md#admin-mfa-passkeys-and-authenticator-app)).
 
 ## 7. Put it behind HTTPS
 

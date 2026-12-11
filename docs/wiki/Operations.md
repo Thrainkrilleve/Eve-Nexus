@@ -2,9 +2,6 @@
 
 Day-to-day running: upgrades, backups, keys, logs and health.
 
-CI runs on GitHub-hosted runners. A private fork can run it on a self-hosted runner
-instead; setup and disk limits are in [CI and branch protection](../security/ci.md).
-
 ## Upgrading
 
 **Docker Compose:**
@@ -296,8 +293,7 @@ and comes back when you turn it on. Every module starts on.
 **What Sovrel asks pilots for.** Each EVE scope category is **Automatic** unless you pick a
 level by hand. Automatic means *Requested* while a module that's on, or an enabled app that
 borrows it, needs the category, and *Optional* otherwise; the page says what needs it. A level
-you choose by hand (Off, Optional or Requested) stays until you set it back to Automatic. See
-[Scopes follow features](../design/scopes-follow-features.md).
+you choose by hand (Off, Optional or Requested) stays until you set it back to Automatic.
 
 ### Account overview
 
@@ -578,7 +574,7 @@ but the chosen ping can mention anyone.
 
 ### Fleets and PAPs
 
-**Operations → Fleets & PAPs** records who was in a fleet ([design](../design/fleets.md)).
+**Operations → Fleets & PAPs** records who was in a fleet.
 
 - **Who creates fleets:** pilots with `ops.fleets.manage` (give it to an FC group on **Admin →
   Access control**) for their own corporation, alliance or coalition; leaders for the pages
@@ -597,8 +593,7 @@ but the chosen ping can mention anyone.
 
 ### Doctrines and fittings
 
-**Operations → Doctrines** lists the ships and fits your groups fly
-([design](../design/doctrines.md)).
+**Operations → Doctrines** lists the ships and fits your groups fly.
 
 - **Who manages:** pilots with `ops.doctrines.manage` (*Create and edit doctrines*, give it to a
   fitting or FC group on **Admin → Access control**) for their own corporation, alliance or
@@ -615,8 +610,7 @@ but the chosen ping can mention anyone.
   short, from the *Skills & clones* category. Leaders of the page also see **Who can fly it**
   among their members.
 - **Ship stats:** each fit shows DPS and volley, EHP and resistances, capacitor, speed and align
-  time, targeting and lock times, and fitting use, worked out by EVEShip.fit's dogma engine
-  ([design](../design/fit-simulator.md)). Pick *All skills V* or one of your characters to see
+  time, targeting and lock times, and fitting use, worked out by EVEShip.fit's dogma engine. Pick *All skills V* or one of your characters to see
   the fit with their skills; anything they couldn't fit (CPU, powergrid, slots) shows in amber.
   Under *Modules, ammo and drones* you can turn each module off, on, running or overheated,
   pick the ammo or script in each module and choose how many drones or fighter squadrons are
@@ -629,7 +623,7 @@ but the chosen ping can mention anyone.
 
 ### Ship replacement (SRP)
 
-**My SRP** and **Management → SRP Payouts** ([design](../design/srp.md)).
+**My SRP** and **Management → SRP Payouts**.
 
 - **Claiming:** pilots claim a loss of their own characters from the last 30 days. Losses from
   characters that share *Kills* are listed; any other loss can be claimed by pasting its ESI
@@ -644,8 +638,7 @@ but the chosen ping can mention anyone.
 - Claims, decisions, payments and exports are audit-logged.
 ### Buyback
 
-**Operations → Buyback** buys items from pilots at a share of the Jita price
-([design](../design/buyback.md)).
+**Operations → Buyback** buys items from pilots at a share of the Jita price.
 
 - **Setting up:** leaders of a page, and members of it with `ops.buyback.manage` (*Run buyback
   programs*), start a program. Set:
@@ -711,6 +704,11 @@ italic, links, lists, headings, quotes, code); raw HTML is never rendered, and l
 Alliance Auth's Secure Groups come over as smart group rules (see below); filters Sovrel has no
 rule for are listed in the preview and left out.
 
+**What comes across today:** accounts, characters, States, groups, memberships, pending group
+requests, Discord links and smart groups. Data from Alliance Auth's other apps (blacklist,
+fleets and PAPs, fittings, SRP, timers, HR applications, buyback, BigBrother, CorpTools history)
+doesn't come across yet; the export header lists those apps as skipped. Set them up by hand.
+
 Pilots sign in with EVE as before and land in their imported account. They have no ESI tokens
 in Sovrel yet, so they share their categories again. AA States that list single characters
 (often a *Blacklist* State) have no Sovrel equivalent: add those characters to the blacklist by
@@ -764,28 +762,8 @@ app once and hands it its client id and secret, so nothing is copied by hand (th
 once, for 15 minutes). **Update from app** on the client reads the manifest again and shows what
 changed before you save. Only public `https` addresses are read.
 
-For app authors, the manifest:
-
-```json
-{
-  "name": "Wormies",
-  "client_type": "confidential",
-  "redirect_uris": ["https://map.example.com/auth/sovrel/callback"],
-  "scopes": ["openid", "profile", "characters", "groups", "offline_access"],
-  "refresh_tokens": true,
-  "esi_categories": ["location"],
-  "setup_uri": "https://map.example.com/auth/sovrel/setup",
-  "url": "https://map.example.com/"
-}
-```
-
-`url` is where members open the app from Sovrel's Apps menu. Without it, the menu opens the
-site behind the first redirect URI.
-
-The setup page is opened as `setup_uri?issuer=<Sovrel address>&code=svsu_…`. The app's server
-checks that `issuer` is a Sovrel it expects, then calls `POST <issuer>/ext/v1/app-setup` with
-`{"code": "…"}` and stores the `client_id` and `client_secret` it gets back. A code works once.
-Everything else comes from `<issuer>/.well-known/openid-configuration`.
+App authors: how to write a manifest and a setup page is in
+[Connecting apps](Connecting-Apps.md#let-admins-add-your-app-in-one-step).
 
 **The Apps menu.** Every app that's enabled appears in an **Apps** section of members' menu,
 for the pilots its access rules let sign in (superadmins see every app). It opens in a new tab,
@@ -818,7 +796,7 @@ access: a page a pilot may not open doesn't show, wherever it's placed.
    borrow short-lived EVE access for pilots' characters (`POST /ext/v1/esi-token` with its
    client id and secret), limited to those categories, to what each pilot agreed to on the
    consent screen, and to what each character shares. Pilots see which apps borrowed what on
-   **Connected Services**. See the [ESI token loan](../design/esi-token-loan.md) design note.
+   **Connected Services**. See [Borrow EVE access](Connecting-Apps.md#borrow-eve-access).
 
 **Example, Wormies** (the wormhole mapper, at `https://map.example.com`): a confidential
 client with redirect `https://map.example.com/auth/allianceauth/callback`, scopes
@@ -827,32 +805,15 @@ the mapper, and the **Location** loan category. Wormies reads `character_id`,
 `character_name`, `characters`, `groups` and `state` from userinfo; set its permission claim to
 `app_access`.
 
-**Example, a generic OIDC client** (wiki at `https://wiki.example.com`):
-
-| Setting in the app | Value |
-|---|---|
-| Issuer / discovery | `https://auth.example.com` |
-| Client ID | the id from the registry (`svc_…`) |
-| Client secret | the secret shown once, or empty for a public client |
-| Redirect URI | `https://wiki.example.com/oauth/callback` |
-| Scopes | `openid profile groups` |
-| PKCE | required, method S256 |
-
-Use your own `PUBLIC_URL` as the issuer. Discovery
-(`PUBLIC_URL/.well-known/openid-configuration`) lists the authorize, token, userinfo, JWKS,
-revocation, and end-session addresses. ID tokens are ES256; validate them against
-`PUBLIC_URL/oauth/jwks` (`iss` is `PUBLIC_URL`, `aud` is the client id).
-
-`sub` is the Sovrel account, not a character id. `name` is the main character. `groups` and
-`state` are slugs. A pilot who loses the State or group, or who is blacklisted, cannot get a
-new token.
+The issuer other apps use is your `PUBLIC_URL`. How an app signs pilots in, reads the read API
+and borrows ESI, with code, is in [Connecting apps](Connecting-Apps.md).
 
 ## Add-ons
 
 **Admin → Add-ons** (`admin.addons.manage`) installs add-ons: features anyone can write that
 run inside Sovrel, in a sandbox. An add-on is a WebAssembly component. It reaches only what it
-declared and you approved: no files, no network (yet), no environment, and none of Sovrel's own
-tables. See the [design](../design/addons.md).
+declared and you approved: no files, no environment, no network beyond the hosts you approve,
+and none of Sovrel's own tables.
 
 An add-on can have its **own API, storage, pages, background jobs and network access** to the
 hosts you approve, and, as its package asks and you approve, **read Sovrel's members**, **borrow
@@ -1010,8 +971,7 @@ An account panel shows:
 
 Pilots can also change their own main on **Characters → Make main**.
 
-Blacklisting is not here yet: it arrives with Reporter and HR
-(`docs/design/character-and-user-management.md`).
+Blacklisting is on **Admin → Blacklist**: blacklisted characters can't sign in.
 
 ## Audit log
 

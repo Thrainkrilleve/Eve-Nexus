@@ -4,7 +4,7 @@
 # Translating Sovrel
 
 Thanks for helping translate Sovrel. This page is also shown to translators in Weblate. How
-languages work under the hood is in the [design note](design/i18n.md).
+languages work under the hood is in the [design note](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/design/i18n.md).
 
 ## Submitting translations
 
@@ -28,7 +28,7 @@ languages work under the hood is in the [design note](design/i18n.md).
 - For Discord buttons and menus, use Discord's own wording in your language.
 
 You can also send translations as a pull request on GitHub: see
-[Adding a language](design/i18n.md#adding-a-language).
+[Adding a language](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/design/i18n.md#adding-a-language).
 
 ## Review
 

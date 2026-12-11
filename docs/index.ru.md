@@ -31,7 +31,7 @@
   понятных страницах, а не в админ-панели.
 - Роли и ники в Discord обновляются сами. Кто уходит, автоматически теряет доступ.
 - Другие твои инструменты (вики, трекеры флотов) могут использовать Sovrel для входа и получать
-  персонажей и группы пилота через [API чтения](design/read-api.md).
+  персонажей и группы пилота через [API чтения](wiki/Connecting-Apps.md#read-what-the-pilot-shares).
 
 **Безопасность в основе**
 
@@ -39,7 +39,7 @@
 - Права админа могут требовать второй шаг: ключ доступа, ключ безопасности или приложение-
   аутентификатор.
 - Аварийный выключатель блокирует всё, если что-то пошло не так.
-- Релизы подписаны. См. [модель угроз](security/threat-model.md).
+- Релизы подписаны. См. [модель угроз](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md).
 
 ## С чего начать
 
@@ -48,9 +48,8 @@
 | Установить Sovrel | [Установка](wiki/Installation.md) (сначала проверь [требования](wiki/Requirements.md)) |
 | Запускать, обновлять или делать резервные копии Sovrel | [Эксплуатация](wiki/Operations.md) |
 | Что-то починить | [Устранение неполадок](wiki/Troubleshooting.md), затем [помощь](wiki/Getting-Help.md) |
-| Подключить другое приложение к Sovrel | [OIDC-провайдер](design/oidc-provider.md) и [API чтения](design/read-api.md) |
-| Проверить, как Sovrel защищает данные | [Модель угроз](security/threat-model.md) |
-| Узнать, что будет дальше | [Дорожная карта](ROADMAP.md) |
+| Подключить другое приложение к Sovrel | [OIDC-провайдер](wiki/Connecting-Apps.md) и [API чтения](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| Проверить, как Sovrel защищает данные | [Модель угроз](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
 
 Страницы по этим ссылкам ещё не переведены и показываются на английском.
 

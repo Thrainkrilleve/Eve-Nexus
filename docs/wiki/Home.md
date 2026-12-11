@@ -13,8 +13,11 @@ any of this; they just sign in with EVE Online.
 | Upgrade, back up, rotate keys, read logs | [Operations](Operations.md) |
 | Fix something that's broken | [Troubleshooting](Troubleshooting.md) |
 | Ask for help on Discord or GitHub | [Getting Help](Getting-Help.md) |
+| See what pilots, leaders and admins do | [Using Sovrel](Using-Sovrel.md) |
+| Respond to a leak or a stolen login | [Incident runbook](../security/incident-runbook.md) |
 | See how the pieces fit together | [Architecture](Architecture.md) |
 | Build Sovrel or work on its code | [Development](Development.md) |
+| Connect another app (sign-in, read API, ESI) | [Connecting apps](Connecting-Apps.md) |
 | Write an add-on | [Writing add-ons](Writing-Add-ons.md) |
 | See what the optional usage report sends | [Telemetry](Telemetry.md) |
 
@@ -23,7 +26,7 @@ any of this; they just sign in with EVE Online.
 Sovrel is a single server program (`core-api`) plus a PostgreSQL database. Pilots sign in through
 EVE Online's SSO. Sovrel stores their characters and encrypted ESI tokens, works out what each
 account may access, and serves the web interface from the same program. There's no separate
-web server or worker process to run today. It talks to four CCP services: EVE SSO, ESI, the static
+web server or worker process to run. It talks to four CCP services: EVE SSO, ESI, the static
 data export (SDE) and the image server. Discord and a Cloudflare Tunnel are optional.
 
 ```
@@ -32,14 +35,10 @@ data export (SDE) and the image server. Discord and a Cloudflare Tunnel are opti
                                        login.eveonline.com, esi.evetech.net, sde.evetech.net
 ```
 
-## Current status
+## Which version
 
-The current release is **v0.2.1** ([changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md)). What works today: sign-in with EVE Online and alt
-linking; States, groups and access rules; Discord roles and nicknames; the character and member
-pages for leaders; background checks for leadership and HR; Sovrel as the login for your other
-apps (OIDC) and the read API; admin MFA with passkeys and authenticator apps; the emergency
-stop; and System Health. Timers, structures, fleets, doctrines, SRP and the other modules on the
-[roadmap](../ROADMAP.md) are not built yet and are hidden from the menu until they are.
+These pages follow the `main` branch. What changed in each release, and how to upgrade to it,
+is in the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
 
 ## Conventions on these pages
 

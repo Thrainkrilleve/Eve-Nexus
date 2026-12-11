@@ -137,7 +137,91 @@ signed-out visitors never reach the add-on.
 - their account id, main character and State;
 - which of the add-on's own permissions they hold, without the `addon.<slug>.` prefix.
 
-Check a permission before doing what it guards.
+Check a permission before doing what it guards. In Rust:
+
+```rust
+wit_bindgen::generate!({ path: "wit", world: "addon-with-jobs" });
+
+use serde_json::json;
+use sovrel::addon::host::{get_caller, log, Level};
+use sovrel::addon::kv;
+
+struct Addon;
+
+fn answer(status: u16, body: serde_json::Value) -> Response {
+    Response { status, body: body.to_string().into_bytes() }
+}
+
+fn route(req: &Request) -> Result<Response, String> {
+    let caller = get_caller().ok_or("no caller")?;
+    match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/notes") => {
+            let note = kv::get(&format!("note/{}", caller.account_id))?;
+            let text = note.map(|v| String::from_utf8_lossy(&v).into_owned());
+            Ok(answer(200, json!({ "note": text })))
+        }
+        ("DELETE", "/notes") => {
+            if !caller.permissions.iter().any(|p| p == "settings") {
+                return Ok(answer(403, json!({ "error": "Not allowed" })));
+            }
+            let keys = kv::list_keys("note/", None, 1000)?;
+            kv::batch(&keys.into_iter().map(kv::Op::Delete).collect::<Vec<_>>())?;
+            Ok(answer(200, json!({ "deleted": true })))
+        }
+        _ => Ok(answer(404, json!({ "error": "Not found" }))),
+    }
+}
+
+impl Guest for Addon {
+    fn handle_request(req: Request) -> Response {
+        route(&req).unwrap_or_else(|e| {
+            log(Level::Error, &e);
+            answer(500, json!({ "error": "Something went wrong" }))
+        })
+    }
+
+    fn run_job(_name: String) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+export!(Addon);
+```
+
+The same in TypeScript:
+
+```ts
+import { getCaller, log } from "sovrel:addon/host@0.1.2";
+import * as kv from "sovrel:addon/kv@0.1.2";
+import type { Request, Response } from "sovrel:addon/types@0.1.2";
+
+const enc = new TextEncoder();
+const dec = new TextDecoder();
+const answer = (status: number, body: unknown): Response => ({
+  status,
+  body: enc.encode(JSON.stringify(body)),
+});
+
+export function handleRequest(req: Request): Response {
+  try {
+    const caller = getCaller();
+    if (!caller) throw new Error("no caller");
+    if (req.method === "GET" && req.path === "/notes") {
+      const v = kv.get(`note/${caller.accountId}`);
+      return answer(200, { note: v ? dec.decode(v) : null });
+    }
+    return answer(404, { error: "Not found" });
+  } catch (e) {
+    log("error", String(e));
+    return answer(500, { error: "Something went wrong" });
+  }
+}
+
+export function runJob(_name: string): void {}
+```
+
+The version in the import names (`@0.1.2`) is the WIT version in your `wit/` folder;
+`sovrel-addon new` writes the right one.
 
 ## Host calls
 
@@ -164,6 +248,50 @@ A call that fails returns an `Err` in Rust and throws the message in TypeScript.
 | `org.esi-token(character)` | An access token for one character. Needs `esi_categories`; more below. |
 | `org.discord-send(text)` | Up to 2,000 characters to the add-on's Discord channel, mentions off. Needs `discord`. |
 
+**Calling a listed host.** `fetch` takes the method, the full https URL, headers and a body,
+and returns the status, headers and body. A non-2xx answer is not an error; check the status:
+
+```rust
+use sovrel::addon::net::{fetch, HttpRequest};
+
+let resp = fetch(&HttpRequest {
+    method: "GET".into(),
+    url: "https://esi.evetech.net/status".into(),
+    headers: vec![("x-compatibility-date".into(), "2025-08-26".into())],
+    body: vec![],
+})?;
+if resp.status != 200 {
+    return Err(format!("ESI answered {}", resp.status));
+}
+let status: serde_json::Value = serde_json::from_slice(&resp.body).map_err(|e| e.to_string())?;
+```
+
+**Borrowing a pilot's ESI access**, here for the caller's main:
+
+```rust
+use sovrel::addon::org;
+
+let main = get_caller().and_then(|c| c.main_character_id).ok_or("no main")?;
+let token = org::esi_token(main)?; // fails the same way for every refusal
+let resp = fetch(&HttpRequest {
+    method: "GET".into(),
+    url: format!("https://esi.evetech.net/characters/{main}/location"),
+    headers: vec![
+        ("authorization".into(), format!("Bearer {}", token.access_token)),
+        ("x-compatibility-date".into(), "2025-08-26".into()),
+    ],
+    body: vec![],
+})?;
+```
+
+**Reading members and posting to Discord:**
+
+```rust
+let members = org::members()?;
+let in_fc = members.iter().filter(|m| m.groups.iter().any(|g| g == "fc")).count();
+org::discord_send(&format!("{in_fc} FCs are registered."))?;
+```
+
 `esi-token` works only for characters whose pilot agreed to lend this add-on its categories.
 The first time a pilot opens one of its pages, Sovrel asks them, and they can take it back on
 Connected Services. What you get:
@@ -185,6 +313,30 @@ To count a failure, return an error (Rust) or throw (TypeScript). Five failures 
 the job until an admin presses **Run now**. A run that is still going when the next one is due
 is skipped.
 
+```toml
+[[jobs]]
+name = "poll"
+every = "10m"
+```
+
+```rust
+fn run_job(name: String) -> Result<(), String> {
+    match name.as_str() {
+        "poll" => {
+            let resp = fetch(&HttpRequest {
+                method: "GET".into(),
+                url: "https://zkillboard.com/api/kills/allianceID/99000001/".into(),
+                headers: vec![("accept".into(), "application/json".into())],
+                body: vec![],
+            })?;
+            kv::set("last-poll", &resp.body)?;
+            Ok(())
+        }
+        _ => Err(format!("no job named {name}")),
+    }
+}
+```
+
 ## Pages
 
 A page is `ui/<path>.html`, `ui/<path>/index.html`, or `ui/index.html` for a single-page app.
@@ -205,6 +357,41 @@ It loads the bridge with `<script src="/addon-ui/sovrel-addon.js"></script>`, wh
 
 The frame fits its height to the page by itself. Page files are served without a session, so
 keep data behind the API, not in the files.
+
+`ui/notes.html`:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Notes</title>
+    <script src="/addon-ui/sovrel-addon.js"></script>
+    <script src="notes.js" defer></script>
+  </head>
+  <body>
+    <h2 id="hello">Notes</h2>
+    <p id="note"></p>
+  </body>
+</html>
+```
+
+`ui/notes.js`:
+
+```js
+(async function () {
+  const theme = await Sovrel.theme();
+  document.documentElement.style.setProperty("--accent", theme.accent);
+
+  const me = await Sovrel.me();
+  document.getElementById("hello").textContent = `Notes for ${me.character_name ?? "you"}`;
+
+  // Calls GET /api/v1/addons/<slug>/notes as the pilot.
+  const r = await Sovrel.call("GET", "/notes");
+  document.getElementById("note").textContent =
+    r.status === 200 ? r.body.note ?? "No note yet." : r.body.error;
+})();
+```
 
 ## Limits
 
