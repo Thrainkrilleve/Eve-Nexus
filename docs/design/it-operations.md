@@ -73,6 +73,7 @@ the same subcommands that need the database run in-process. The host tool calls 
 | `sovrel backup list` | Local and offsite backups, with size and whether each was verified | Planned |
 | `sovrel backup export <name> <path>` | Copies one backup out, still encrypted | Planned |
 | `sovrel restore <name>` | Restore, as below | Planned (today: `pg_restore` by hand, in Operations) |
+| `sovrel upgrade postgres` | A new Postgres major by dump and restore, with the old data kept for rollback. See [Keeping every component current](upgrades.md) | Planned (today: `scripts/upgrade-postgres.sh`) |
 | `sovrel logs [--since 1h]` | Sovrel's log, from `docker compose logs` | Planned |
 | `sovrel jobs [failed]`, `sovrel jobs retry <id>` | The job queue | Planned |
 | `sovrel maintenance <on\|off>` | Maintenance mode, for when the site is unreachable | Planned |

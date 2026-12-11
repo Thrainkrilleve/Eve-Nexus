@@ -276,7 +276,8 @@ jobs:
           fi
           cargo deny --log-level warn --manifest-path ./Cargo.toml --all-features check
 
-  # 3. Format, lint and test the Rust workspace against Postgres 17
+  # 3. Format, lint and test the Rust workspace against Postgres 18. The job's name still says
+  # 17 because the Main ruleset requires a check by that name; rename both together.
   rust:
     name: Backend (Rust + Postgres 17)
     needs: frontend
@@ -359,7 +360,7 @@ jobs:
             -e POSTGRES_PASSWORD=sovrel_ci_pass \
             -e POSTGRES_DB=sovrel_test \
             -p 127.0.0.1:5432:5432 \
-            postgres:17.12-alpine
+            postgres:18.7-alpine
           for _ in $(seq 1 30); do
             if docker exec sovrel-ci-pg pg_isready -U sovrel -d sovrel_test; then
               echo "DATABASE_URL=postgres://sovrel:sovrel_ci_pass@127.0.0.1:5432/sovrel_test" >> "$GITHUB_ENV"

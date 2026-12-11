@@ -3,7 +3,8 @@
 
 # Keeping every component current
 
-Status: **proposal, 2026-12-11.** Nothing here is built except the Dependabot rule. It extends
+Status: **proposal, 2026-12-11.** Built so far: the Dependabot rule and the move to Postgres 18
+(`scripts/upgrade-postgres.sh`). It extends
 [IT operations](it-operations.md): the host commands, `sovrel update` and `sovrel rollback` are
 defined there.
 
@@ -35,8 +36,8 @@ upgrade breaks a running service. Two kinds of change need different handling:
 1. **Dependabot proposed Postgres 18 as an ordinary bump (PR 73).** Merging it would break live
    installs. The 18 image also moved its data folder: `PGDATA` is now
    `/var/lib/postgresql/18/docker` and the image's `VOLUME` is `/var/lib/postgresql`, while our
-   volume is mounted at `/var/lib/postgresql/data`. Fixed in part by this PR: Postgres and Caddy
-   majors are no longer proposed.
+   volume was mounted at `/var/lib/postgresql/data`. Fixed: Postgres and Caddy majors are no
+   longer proposed, and the move to 18 goes through the upgrade script below.
 2. **`sovrel update` as designed would never deliver a Postgres or Caddy security fix.** Step 5
    of the update recreates only `sovrel`; Postgres, the tunnel and the backup service "keep
    running". A Postgres minor in a new release would sit in the compose file and never start.
@@ -89,40 +90,49 @@ reaches an install within a day of the patch release, with no operator step.
 - **Every major move ships in a Sovrel minor release whose notes say "needs a manual step"**, so
   automatic updates stop and the operator runs the step.
 
-### `sovrel upgrade postgres [--to <major>]`
+### Moving to a new Postgres major
 
-Dump and restore, into a new volume, with the old volume left untouched as the way back.
+Built as `scripts/upgrade-postgres.sh` (`check`, `run`, `rollback`, `forget-old`), run on the host
+from the install folder; how to use it is in Operations → Upgrading PostgreSQL. It becomes
+`sovrel upgrade postgres` when the host tool exists. Dump and restore, inside the same volume,
+with the old data kept as the way back.
 
-1. **Preflight** (`sovrel doctor` checks plus): the target major is one this Sovrel release
-   supports; free disk holds the database twice over plus a dump; the newest backup is good.
-2. **Maintenance on.** Stop `sovrel` and `backup`. Nothing writes to the database from here on.
-3. **Dump** with the old major's `pg_dump -Fc`, read back with `pg_restore --list`, as the backup
-   service does today. Also copy it offsite when that exists.
-4. **Stop the old Postgres.** Its volume (`pgdata`) is kept, not renamed and not deleted.
-5. **Start the new major on a new volume** (`pgdata-18`) mounted at `/var/lib/postgresql`, the
-   image's new layout, with `PGDATA` left at the image's default. The init script creates
-   `sovrel_app` as on a fresh install. The new cluster gets data checksums, on by default since 18.
-6. **Restore** with the new major's `pg_restore` as `sovrel_owner`. Then `vacuumdb --analyze-in-stages`.
-7. **Check:** row counts of every table match the dump's; `_sqlx_migrations` matches; Sovrel
-   starts against it with migrations verified; `GET /api/v1/health` answers 200.
-8. **Switch the backup service to the new major** and take a first backup on it.
-9. **Leave maintenance on** for the operator to turn off, as `sovrel restore` does.
-10. **Clean up later:** `sovrel upgrade postgres --forget-old` removes the old volume, refused for
-    the first 14 days.
+**The volume layout.** From 18 the image keeps data in `<major>/docker` under one mount at
+`/var/lib/postgresql`. A 17 install has its data at the volume's root. The script moves old data
+to `kept/<major>` (with `kept/<major>.origin` saying where it came from) and never deletes it
+until `forget-old`. Moving within one volume is a rename: no copy and no extra disk.
 
-**Rollback:** until step 9, `sovrel rollback` stops the new Postgres and points the compose file
-back at the old image and the untouched old volume. No data is lost: nothing wrote to the
-database in between. After maintenance is turned off, rolling back loses every write since, as
-any rollback does. A dump from 18 is not guaranteed to load into 17, so there is no "carry the
-new writes back".
+**The guard against an empty database comes from the image.** When the 18 image finds no data at
+`18/docker` but finds `PG_VERSION` at the mount's root or in any other `*/docker`, it exits with
+an error instead of initialising. So a release that moves to 18, started before the script, fails
+loudly rather than giving Sovrel an empty database. `kept/` doesn't match those paths, which is
+why the script moves old data there. The same check covers 18 to 19.
 
-**A guard against an empty database.** If a release with the new major's compose file starts
-before the upgrade has run, the new Postgres finds an empty `pgdata-18`, initialises it, and
-Sovrel would migrate a fresh, empty schema: a working site with no data. To stop that,
-`sovrel install` writes `SOVREL_DB_INITIALIZED=1` to `.env`, and a new init script refuses to
-initialise a database when that is set, unless `sovrel upgrade postgres` set
-`SOVREL_DB_RESTORING=1` for the run. The container fails with "this install already has a
-database: run `sovrel upgrade postgres`". `sovrel doctor` adds the setting to older installs.
+`run`:
+
+1. **Check:** the compose file names one Postgres image, the volume holds an older major, and
+   there is free disk for twice the database.
+2. **Stop** `sovrel`, `backup` and `postgres`.
+3. **Dump** with the new major's `pg_dump` (it reads older servers) from a temporary container of
+   the old major on the old data, on the Compose network, into the backup folder. Read it back
+   with `pg_restore --list`, and record every table's row count.
+4. **Set the old data aside** in `kept/<major>`.
+5. **Start the new major** through Compose. The image initialises it as on a fresh install,
+   including the `sovrel_app` role, with data checksums (on by default since 18).
+6. **Restore** in one transaction, `vacuumdb --analyze-in-stages`, and compare row counts.
+7. **Start** `backup` and `sovrel`, wait for the container to report healthy, and take a first
+   backup on the new major.
+
+A failure from step 4 to 7 stops everything and puts the old data back, so the previous release
+starts as it was. `rollback --yes` does the same later, after saving the new major's database as
+a dump; everything written since the upgrade is then only in that dump, because a newer major's
+dump isn't guaranteed to load into an older one.
+
+Tested on Docker 29 with Compose 5.7: a 17.12 database with all migrations applied and 200,000
+extra rows, upgraded to 18.7; a failed health check putting 17 back; a rollback after writes,
+with the old release starting on the restored data; a stack shut down with `docker compose down`
+before the run; and a fresh install starting straight on 18. Starting 18 on 17's data without
+the script was refused by the image as expected.
 
 **Why dump and restore, not `pg_upgrade`:**
 
@@ -132,7 +142,6 @@ database: run `sovrel upgrade postgres`". `sovrel doctor` adds the setting to ol
   common answer is a third-party image, which our signature chain doesn't cover.
 - From 17 to 18, `pg_upgrade` also fails on the checksum mismatch unless the new cluster is made
   with `--no-data-checksums`, which gives up the new default.
-- It moves the data folder to the 18 layout and leaves the old volume intact for rollback.
 
 `pg_upgrade --link` stays an option for a large install later. The 18 layout (one volume at
 `/var/lib/postgresql`, one folder per major) is what makes it possible.
@@ -141,26 +150,23 @@ database: run `sovrel upgrade postgres`". `sovrel doctor` adds the setting to ol
 
 - **CI runs the test suite and the upgrade test on every supported Postgres major** (a matrix of
   the current and the previous major) while both are supported.
-- **A new end-to-end test for `sovrel upgrade postgres`:** start the last release on the old major,
+- **An end-to-end test of the upgrade script in CI:** start the last release on the old major,
   load the seed data, run the upgrade, check counts, health and a rollback. Runs on pull requests
-  that touch Postgres tags or the upgrade code, and nightly.
+  that touch Postgres tags or the script, and nightly. Not built yet; the script was tested by
+  hand as above.
 - **Before a major is adopted,** CI runs the suite on it in a non-blocking job, so problems show up
   months early.
 
 ## Build slices
 
-1. **This PR:** Dependabot holds Postgres and Caddy majors. Done.
+1. **Dependabot holds Postgres and Caddy majors.** Done.
 2. **Minor flow:** the tag-match check, `sovrel update` recreating changed services, the nightly
    image scan, the published cloudflared image.
 3. **Debian bookworm to trixie,** as a normal PR through CI.
-4. **`sovrel upgrade postgres`** with the empty-database guard and its end-to-end test. Needs the
-   host tool from IT operations slice 1.
-5. **First real use:** a Sovrel minor that moves installs from 17 to the chosen major.
+4. **Postgres 17 to 18 by dump and restore** (chosen 2026-12-11). Done as a script; it moves
+   into the host tool with IT operations slice 1. Still to do: the end-to-end test in CI.
+5. **First real use:** the next Sovrel minor release, which moves installs to 18.
 
 ## Open questions
 
-1. **Which Postgres major first:** 18 now (18.7, mature, and it proves the tool early), or wait
-   for 19.2 (around May 2027) and go straight from 17 to 19. 17 is supported until November 2029,
-   so neither is urgent.
-2. **Order of slices 2 and 4:** the minor flow is what keeps installs patched, so it goes first
-   unless a major is needed sooner.
+1. **Order of slices 2 and 3:** the minor flow is what keeps installs patched, so it goes next.

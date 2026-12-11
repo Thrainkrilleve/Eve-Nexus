@@ -14,7 +14,7 @@ on GitHub.
                                                                                      │
                      ┌───────────────────────────────────────────────────────────────┤
                      ▼                    ▼                     ▼                     ▼
-                PostgreSQL 17     EVE SSO, ESI, SDE        Discord API      telemetry receiver
+                PostgreSQL 18     EVE SSO, ESI, SDE        Discord API      telemetry receiver
                                   (CCP)                    (optional)       (opt-in, off by default)
 ```
 
