@@ -33,11 +33,15 @@ export function pageMarkdown() {
           for await (const rel of glob(pattern, { cwd: DOCS_DIR })) {
             const file = rel.split(path.sep).join('/');
             const target = path.join(out, markdownPathOf(idOf(file)));
-            // Drop whole-line comments (licence headers, notes to translators). Lines are
-            // dropped, not edited, so nothing half-removed can be left behind.
+            // Drop the one-line comments our pages carry (licence headers, notes to translators).
+            // This tidies our own files; it is not a filter for untrusted HTML.
+            const isCommentLine = (line) => {
+              const t = line.trim();
+              return t.startsWith('<!--') && t.endsWith('-->');
+            };
             const text = readFileSync(path.join(DOCS_DIR, file), 'utf8')
               .split('\n')
-              .filter((line) => !/^\s*<!--.*-->\s*$/.test(line))
+              .filter((line) => !isCommentLine(line))
               .join('\n')
               .replace(/^\n+/, '');
             mkdirSync(path.dirname(target), { recursive: true });
