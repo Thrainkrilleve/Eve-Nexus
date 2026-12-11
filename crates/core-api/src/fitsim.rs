@@ -11,6 +11,8 @@
 //!   sets up an imported fit ([`Engine::simulation`]): drones launched up to what the ship can
 //!   control, one of each limited group running, ammo loaded. The fit page can then change any
 //!   module's state, charge or drone count ([`Sim::apply`]).
+//! - **Implants and boosters:** every published implant and booster in the data, by slot
+//!   ([`Engine::augments`]); a profile flies with the ones it is given ([`Engine::stats_with`]).
 //! - **Stats:** read from the engine's attributes by name, including the ones EVEShip.fit adds
 //!   (DPS, volley, EHP, align time, capacitor stability).
 
@@ -27,6 +29,10 @@ use tokio::sync::Mutex;
 
 /// Skills are category 16 in the SDE.
 const SKILL_CATEGORY: i32 = 16;
+/// Implants and boosters (boosters include cerebral accelerators and other consumables).
+const IMPLANT_CATEGORY: i32 = 20;
+/// More implants and boosters than anyone can plug in at once; only stops abuse.
+pub const MAX_AUGMENTS: usize = 64;
 const DRONE_CATEGORY: i32 = 18;
 const FIGHTER_CATEGORY: i32 = 87;
 const CHARGE_GROUPS: [&str; 5] = [
@@ -51,6 +57,8 @@ pub struct Engine {
     sde: Sde,
     /// Published types by group, built on first use: where the charges for a module are found.
     by_group: OnceLock<HashMap<i32, Vec<i32>>>,
+    /// Every published implant and booster, built on first use.
+    augments: OnceLock<Augments>,
 }
 
 static LOADED: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
@@ -118,6 +126,7 @@ impl Engine {
             version,
             sde,
             by_group: OnceLock::new(),
+            augments: OnceLock::new(),
         }
     }
 
@@ -376,10 +385,97 @@ impl Engine {
             .map(|(id, _)| id)
     }
 
-    /// The stats of `fit` flown with `skills`.
+    /// Every published implant and booster in the data, by slot: implants by `implantness`
+    /// (1 to 10, and the odd cosmetic slot), boosters by `boosterness` (which takes in
+    /// cerebral accelerators and other consumables). Each slot's choices are sorted by name.
+    pub fn augments(&self) -> &Augments {
+        self.augments.get_or_init(|| {
+            let mut implants: BTreeMap<u16, Vec<Choice>> = BTreeMap::new();
+            let mut boosters: BTreeMap<u16, Vec<Choice>> = BTreeMap::new();
+            for t in self
+                .sde
+                .types()
+                .filter(|t| t.published() && t.category_id() == IMPLANT_CATEGORY)
+            {
+                let choice = Choice {
+                    type_id: t.id(),
+                    name: t.name().to_string(),
+                };
+                if let Some(slot) = self.own(t.id(), "implantness") {
+                    implants.entry(slot as u16).or_default().push(choice);
+                } else if let Some(slot) = self.own(t.id(), "boosterness") {
+                    boosters.entry(slot as u16).or_default().push(choice);
+                }
+            }
+            let slots = |m: BTreeMap<u16, Vec<Choice>>| {
+                m.into_iter()
+                    .map(|(slot, mut choices)| {
+                        choices.sort_by(|a, b| a.name.cmp(&b.name));
+                        AugmentSlot { slot, choices }
+                    })
+                    .collect()
+            };
+            Augments {
+                implants: slots(implants),
+                boosters: slots(boosters),
+            }
+        })
+    }
+
+    /// Where an implant or booster goes; `None` for anything else.
+    fn augment_slot(&self, type_id: i32) -> Option<Slot> {
+        let t = self.sde.get_type(type_id)?;
+        if !t.published() || t.category_id() != IMPLANT_CATEGORY {
+            return None;
+        }
+        if let Some(n) = self.own(type_id, "implantness") {
+            return u8::try_from(n as i64).ok().map(Slot::Implant);
+        }
+        self.own(type_id, "boosterness")
+            .and_then(|n| u16::try_from(n as i64).ok())
+            .map(Slot::Booster)
+    }
+
+    /// The implants and boosters of `ids` that can be plugged in together: anything that is
+    /// not one is dropped, and of two for the same slot the later one stays.
+    pub fn clean_augments(&self, ids: &[i32]) -> Vec<i32> {
+        let mut by_slot: Vec<(Slot, i32)> = Vec::new();
+        for &id in ids.iter().take(MAX_AUGMENTS) {
+            let Some(slot) = self.augment_slot(id) else {
+                continue;
+            };
+            by_slot.retain(|(s, _)| *s != slot);
+            by_slot.push((slot, id));
+        }
+        by_slot.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// The stats of `fit` flown with `skills` and no implants or boosters, for the tests.
+    #[cfg(test)]
     pub fn stats(&self, fit: &Fit, skills: &BTreeMap<i32, u8>) -> Stats {
+        self.stats_with(fit, skills, &[])
+    }
+
+    /// The stats of `fit` flown with `skills` and the implants and boosters of `augments`
+    /// (see [`Engine::clean_augments`]). Boosters run without side effects.
+    pub fn stats_with(&self, fit: &Fit, skills: &BTreeMap<i32, u8>, augments: &[i32]) -> Stats {
         let mut fit = fit.clone();
         fit.character.skills = skills.clone();
+        for id in self.clean_augments(augments) {
+            if let Some(slot) = self.augment_slot(id) {
+                fit.items.push(FitItem {
+                    type_id: id,
+                    slot,
+                    quantity: 1,
+                    state: State::Active,
+                    charge: None,
+                    mutation: None,
+                    fighter_abilities: None,
+                    booster_side_effects: Default::default(),
+                    spool: None,
+                });
+            }
+        }
         let calc = calculate(
             &self.sde,
             &fit,
@@ -701,6 +797,21 @@ fn slot_label(slot: Slot) -> Option<&'static str> {
 pub struct Choice {
     pub type_id: i32,
     pub name: String,
+}
+
+/// One implant or booster slot and what can go in it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct AugmentSlot {
+    pub slot: u16,
+    pub choices: Vec<Choice>,
+}
+
+/// Every implant and booster a pilot can fly with, by slot.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Augments {
+    pub implants: Vec<AugmentSlot>,
+    /// Boosters, cerebral accelerators and other consumables.
+    pub boosters: Vec<AugmentSlot>,
 }
 
 /// A module or drone stack of a simulated fit, as the fit page shows it.
@@ -1630,6 +1741,45 @@ Dragonfly II x12
             );
             // EVE: 64 / 71 / 69 / 74.
             assert_eq!(pct(t.shield.resists), [63.5, 70.8, 68.5, 73.8]);
+
+            // And the pilot's implants: Mid-grade Nirvana Alpha to Epsilon in slots 1 to 5,
+            // 'Squire' Power Grid Management EG-603 in slot 6.
+            let implants: Vec<i32> = [
+                "Mid-grade Nirvana Alpha",
+                "Mid-grade Nirvana Beta",
+                "Mid-grade Nirvana Gamma",
+                "Mid-grade Nirvana Delta",
+                "Mid-grade Nirvana Epsilon",
+                "Inherent Implants 'Squire' Power Grid Management EG-603",
+            ]
+            .map(|n| type_id(e, n))
+            .to_vec();
+            assert_eq!(e.clean_augments(&implants), implants);
+            let u = e.stats_with(&sim.fit(), &iv, &implants);
+            // EVE: shield 417,620, powergrid 814,343.8, EHP 1,832,079. The Nirvana set raises
+            // shield HP; the EG-603 adds 3% powergrid.
+            close(u.shield.hp, 417_628.13, "shield with implants");
+            close(u.powergrid.total, 814_343.75, "powergrid with implants");
+            close(u.ehp.round(), 1_832_080.0, "ehp with implants");
+            // Two of the same slot: the later one stays; anything else is dropped.
+            let alpha = type_id(e, "Mid-grade Nirvana Alpha");
+            let high = type_id(e, "High-grade Nirvana Alpha");
+            assert_eq!(
+                e.clean_augments(&[alpha, high, type_id(e, "Ballistic Control System II")]),
+                vec![high]
+            );
+            let catalog = e.augments();
+            assert!(
+                catalog
+                    .implants
+                    .iter()
+                    .any(|s| s.slot == 1 && s.choices.iter().any(|c| c.type_id == alpha))
+            );
+            assert!(catalog.boosters.iter().any(|s| {
+                s.choices
+                    .iter()
+                    .any(|c| c.name == "Standard Cerebral Accelerator")
+            }));
         }
 
         #[test]

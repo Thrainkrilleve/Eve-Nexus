@@ -73,13 +73,20 @@ No pilot data leaves the server: the download is a plain GET of a public package
   - Drones launch, the most damaging first, up to what the ship's bandwidth and *Drones V*
     allow. Fighters launch a full squadron per tube, as far as the tubes for their class
     allow.
-  No fleet boosts, no implants, no boosters, an even damage profile (25% of each type),
-  high-security space.
+  No fleet boosts, an even damage profile (25% of each type), high-security space.
+- **Implants and boosters:** every published implant and booster in the data file, by slot:
+  implants by their `implantness` (slots 1 to 10, plus the odd cosmetic slot), boosters by
+  their `boosterness`, which takes in cerebral accelerators and the other consumables a pilot
+  can take (category 20 holds nothing else). Set bonuses, like the Nirvana set,
+  come from the data and work as in EVE. Each character starts with the implants of its active
+  clone, as the *Skills & clones* sync stored them; *All skills V* starts with none. Boosters
+  run without their side effects.
 - **Changing it:** the fit page lists every module and drone stack. Each module can be set
   offline, online, active or overheated (as far as it can go), each weapon or other
   charge-taking module can load any charge it takes, and each drone stack can have any number
   of its drones in space, each fighter stack any number of squadrons (full ones first, then
-  what is left). Every change is sent back and the stats are worked out again for all
+  what is left). Each profile's implant and booster slots can be set to anything that goes in
+  that slot, or emptied. Every change is sent back and the stats are worked out again for all
   profiles. Changes are not saved: they last until the page is left or *Reset* is pressed.
 - **Skill profiles:**
   - *All skills V*: every published skill at level 5.
@@ -108,18 +115,23 @@ Scan resolution is shown without its fraction, as EVE's fitting window shows it 
 ### Comparing with EVE's fitting window
 
 EVE shows the stats of the character flying the ship, with their implants, boosters and any
-fleet boosts, so its numbers only match Sovrel's for the same skills and nothing else applied.
+fleet boosts, so its numbers match Sovrel's for the same skills, implants and boosters.
 A sieged Caiman checked against EVE (test below) shows the usual causes of a difference:
 
 - **Skills.** Four skills at IV account for the align time (one of Advanced Spaceship Command,
-  Capital Ships or Evasive Maneuvering, each 5% a level: 271.0 s against 254.0 s), fighter bay (Fighter Hangar Management: 48,000 against 50,000 m³), fighter
-  damage (Fighters: 0.96 of all V) and shield resists (Caldari Dreadnought: about one point
-  lower each). Compare against the pilot's own profile, not *All skills V*.
-- **Implants, boosters and fleet boosts,** which Sovrel doesn't simulate yet. They only make
-  EVE's numbers higher than an all-V profile. In the Caiman's case EVE showed 3% more
-  powergrid (what the *EG-603* implant gives), 4.7% more launcher damage and 26% more shield
-  HP than the fit can reach at all V; an implant or a fleet boost such as *Shield Extension*
-  is the likely cause, but which one can't be told from the stats alone.
+  Capital Ships or Evasive Maneuvering, each 5% a level: 271.0 s against 254.0 s), fighter bay
+  (Fighter Hangar Management: 48,000 against 50,000 m³), fighter damage (Fighters: 0.96 of all
+  V) and shield resists (Caldari Dreadnought: about one point lower each). Compare against the pilot's own profile, not *All skills V*.
+- **Implants and boosters.** The Caiman's pilot has Mid-grade Nirvana Alpha to Epsilon and
+  the 'Squire' EG-603: with them the simulator gives EVE's shield HP (417,620), powergrid
+  (814,343.8) and EHP (1,832,079). A character's own profile starts with its active clone's
+  implants, so it matches without changes; boosters have to be set by hand.
+- **Fleet boosts,** which Sovrel doesn't simulate.
+- **A different fit.** EVE showed 4.7% more launcher damage than the stored doctrine fit
+  gives. No skill, implant or booster (alone, or two together with a missile skill at IV)
+  comes to that, and the engine's torpedo damage matches a hand calculation, so the ship in
+  game most likely has other low slots (a different Ballistic Control System) than the
+  doctrine.
 - **The CPU line.** EVE's fitting window shows CPU left over as well as used; 98.5 is what is
   left of 1,325 when 1,226.5 is used.
 
@@ -129,17 +141,24 @@ A sieged Caiman checked against EVE (test below) shows the usual causes of a dif
   doctrine's page and pages under it; 404 for anyone else). Returns the data version, the fit's
   modules and drone stacks as set up (`items`: name, slot, state, highest state, charge and the
   charges it can load, drones in space), and one entry per profile: *All skills V* first, then
-  the viewer's characters. Read-only, not audited.
+  the viewer's characters, each with the implants and boosters it flies with (`augments`).
+  Read-only, not audited.
+- `GET /api/v1/doctrines/augments`: every implant and booster in the data file, by slot
+  (`implants`, `boosters`: slot and choices). Game data only, the same for anyone signed in.
 - `POST /api/v1/doctrines/fits/{fit}/stats`, body `{"items": [{"state", "charge",
-  "launched"}]}`, one entry per item of the GET answer in the same order: the same answer for
-  the fit as set. A state above what a module can reach is lowered to it, a charge it can't
+  "launched"}], "augments": [{"character_id", "types"}]}`, one item entry per item of the GET
+  answer in the same order, and implants and boosters for any profile (`character_id` null for
+  *All skills V*) to fly with instead of its own: the same answer for the fit as set. Of
+  `types`, anything that isn't an implant or booster is dropped, and of two for one slot the
+  later stays. A state above what a module can reach is lowered to it, a charge it can't
   load unloads it, and a drone count is held to the stack. Nothing is stored. Skills stay on
   the server: the page sends only the modules' settings.
 - The fit panel gets a **Ship stats** section under the EFT text, loaded after the rest of the
   panel. A picker chooses the profile (*All skills V* by default). Below it, *Modules, ammo and
   drones* lists the fit by rack, with Off / On / Run / Heat buttons, an ammo picker per
   charge-taking module and an "in space" count per drone stack, and *Reset* to go back to the
-  fit as set up. The stats show in a compact grid, with fitting warnings below in amber.
+  fit as set up. Under it, *Implants* and *Boosters and consumables* show a picker per slot
+  for the profile chosen. The stats show in a compact grid, with fitting warnings below in amber.
 
 ## Tests
 
@@ -154,7 +173,8 @@ A sieged Caiman checked against EVE (test below) shows the usual causes of a dif
   turn Bastion off, unload the guns, recall the drones and are held to what each item can do.
   A sieged Caiman (XL torpedoes, shield tank, light fighters) checked against EVE's fitting window,
   at all skills V and with the four skills the in-game pilot has at IV (align, fighter bay,
-  fighter damage, shield resists).
+  fighter damage, shield resists), then with the pilot's implants (shield HP, powergrid, EHP);
+  and how implants and boosters are listed and checked.
   A Kronos and a Thanatos as stored from live doctrines are checked against EVE's fitting
   window: the Thanatos launches two squadrons of each fighter into its four tubes, and its
   fighter bay reads 76,000 m³ as in EVE. They need `sde.dat`, so they run when
@@ -165,7 +185,7 @@ A sieged Caiman checked against EVE (test below) shows the usual causes of a dif
 
 ## Not in this slice
 
-- Implants and boosters from the character's active clone.
+- Booster side effects.
 - Damage profiles, fleet boosts, a target to apply damage to, and reload time.
 - Saving a set of module states, ammo and drones with the fit.
 - Stats in the "Who can fly it" list for leaders, and comparing fits side by side.

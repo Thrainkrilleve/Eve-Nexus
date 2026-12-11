@@ -769,6 +769,11 @@ pub const EXEMPT: &[ExemptRoute] = &[
         reason: "the caller's own characters' saved fittings",
     },
     ExemptRoute {
+        file: "doctrines.rs",
+        path: "/doctrines/augments",
+        reason: "game data only: the implants and boosters in the simulator's data",
+    },
+    ExemptRoute {
         file: "srp.rs",
         path: "/srp/mine",
         reason: "the caller's own claims and losses",
