@@ -1,5 +1,6 @@
 {
   "sidebar.home": "首页",
+  "sidebar.using-sovrel": "使用 Sovrel",
   "sidebar.running-sovrel": "运行 Sovrel",
   "sidebar.overview": "概述",
   "sidebar.requirements": "要求",
@@ -7,7 +8,13 @@
   "sidebar.configuration": "配置",
   "sidebar.operations": "运维",
   "sidebar.troubleshooting": "故障排除",
+  "sidebar.incident-runbook": "事件处理手册",
   "sidebar.getting-help": "获取帮助",
+  "sidebar.architecture": "架构",
+  "sidebar.telemetry": "遥测",
+  "sidebar.building-on-sovrel": "基于 Sovrel 开发",
+  "sidebar.connecting-apps": "连接应用",
+  "sidebar.writing-add-ons": "编写插件",
   "sidebar.development": "开发",
   "sidebar.translating": "翻译"
 }

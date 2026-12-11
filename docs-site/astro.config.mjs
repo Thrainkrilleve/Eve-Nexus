@@ -12,7 +12,7 @@ import { defineConfig } from 'astro/config';
 import { satteri } from '@astrojs/markdown-satteri';
 import starlight from '@astrojs/starlight';
 import { LOCALES, idOf } from './src/pages.mjs';
-import { sovrelMarkdown } from './src/plugins/sovrel-markdown.mjs';
+import { sovrelHeadingIds, sovrelMarkdown } from './src/plugins/sovrel-markdown.mjs';
 
 const base = process.env.DOCS_BASE ?? '/';
 
@@ -92,6 +92,6 @@ export default defineConfig({
     }),
   ],
   markdown: {
-    processor: satteri({ mdastPlugins: [sovrelMarkdown({ base })] }),
+    processor: satteri({ mdastPlugins: [sovrelMarkdown({ base })], hastPlugins: [sovrelHeadingIds()] }),
   },
 });

@@ -1,5 +1,6 @@
 {
   "sidebar.home": "Главная",
+  "sidebar.using-sovrel": "Работа с Sovrel",
   "sidebar.running-sovrel": "Запуск Sovrel",
   "sidebar.overview": "Обзор",
   "sidebar.requirements": "Требования",
@@ -7,7 +8,13 @@
   "sidebar.configuration": "Настройка",
   "sidebar.operations": "Эксплуатация",
   "sidebar.troubleshooting": "Устранение неполадок",
+  "sidebar.incident-runbook": "План действий при инциденте",
   "sidebar.getting-help": "Помощь",
+  "sidebar.architecture": "Архитектура",
+  "sidebar.telemetry": "Телеметрия",
+  "sidebar.building-on-sovrel": "Разработка на базе Sovrel",
+  "sidebar.connecting-apps": "Подключение приложений",
+  "sidebar.writing-add-ons": "Написание дополнений",
   "sidebar.development": "Разработка",
   "sidebar.translating": "Перевод"
 }
