@@ -184,7 +184,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if std::env::args().nth(1).as_deref() == Some("addon") {
         let args: Vec<String> = std::env::args().skip(2).collect();
-        std::process::exit(addons::cli::run(&args));
+        // The author kit's commands, for building on a Sovrel host.
+        std::process::exit(sovrel_addon::cli::run(&args));
     }
     if std::env::args().nth(1).as_deref() == Some("admin") {
         let args: Vec<String> = std::env::args().skip(2).collect();

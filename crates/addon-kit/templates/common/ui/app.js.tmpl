@@ -1,0 +1,24 @@
+// The page runs in a sandboxed frame with no network: it reaches the add-on through
+// window.Sovrel. Sovrel.call(method, path, body) calls /api/v1/addons/{{slug}}<path>.
+(async function () {
+  const $ = (id) => document.getElementById(id);
+  const theme = await Sovrel.theme();
+  document.documentElement.style.setProperty("--accent", theme.accent);
+
+  const me = await Sovrel.me();
+  $("greeting").textContent = `Hello, ${me.character_name ?? "pilot"}!`;
+  // The add-on's own permissions the pilot holds, without the addon.{{slug}}. prefix.
+  $("reset").hidden = !me.permissions.includes("reset");
+
+  const show = (r) => {
+    if (r.status !== 200) return ($("ticks").textContent = r.body.error ?? `Error ${r.status}`);
+    $("visits").textContent = r.body.visits;
+    $("ticks").textContent = `The tick job has run ${r.body.ticks} times.`;
+  };
+  show(await Sovrel.call("GET", "/"));
+  $("count").addEventListener("click", async () => show(await Sovrel.call("POST", "/visits")));
+  $("reset").addEventListener("click", async () => {
+    await Sovrel.call("DELETE", "/visits");
+    show(await Sovrel.call("GET", "/"));
+  });
+})();

@@ -1,0 +1,28 @@
+# {{name}}
+
+A [Sovrel](https://github.com/Thrainkrilleve/Sovrel) add-on, started from the {{lang}} template.
+
+| File | What it is |
+|---|---|
+| `addon.toml` | What the add-on is and what it asks for. The admin approves it on install. |
+| {{code_file}} | The add-on: answers requests to `/api/v1/addons/{{slug}}/` and runs its jobs. |
+| `ui/` | Its page, shown in a sandboxed frame inside Sovrel. |
+| `wit/sovrel-addon.wit` | The interface to Sovrel (`sovrel:addon@{{wit_version}}`). |
+
+## Build and install
+
+{{setup}}
+
+```
+sovrel-addon keygen ../{{slug}}.key        # once; keep it safe, updates need it
+sovrel-addon pack --key ../{{slug}}.key    # writes {{slug}}-0.1.0.sovrel-addon
+```
+
+Upload the `.sovrel-addon` file on **Admin → Add-ons** in Sovrel.
+
+While you work, `sovrel-addon dev --server http://localhost:8080 --key ../{{slug}}.key`
+rebuilds and reinstalls it on a local Sovrel each time you save, and prints its log. Set
+`SOVREL_SESSION` to your admin session cookie (`sovrel_session`) first.
+
+The wiki page "Writing add-ons" covers every host call, the limits, and how to publish.
+This folder is yours: license it as you like.

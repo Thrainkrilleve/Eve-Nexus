@@ -11,7 +11,6 @@
 //! Requests to `/api/v1/addons/<slug>/...` are checked by Sovrel first (session, Guest
 //! lockdown, the add-on on) and then handed to its `handle-request` with the caller.
 
-pub mod cli;
 pub mod net;
 pub mod org;
 pub mod package;

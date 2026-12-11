@@ -159,6 +159,7 @@ nav:
       - Troubleshooting: wiki/Troubleshooting.md
       - Getting help: wiki/Getting-Help.md
       - Development: wiki/Development.md
+      - Writing add-ons: wiki/Writing-Add-ons.md
       - Telemetry: wiki/Telemetry.md
   - Security:
       - Threat model: security/threat-model.md

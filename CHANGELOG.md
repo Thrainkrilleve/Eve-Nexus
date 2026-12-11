@@ -20,6 +20,19 @@
   asks the first time, and **Connected Services** lists the add-ons a pilot lends to, with a
   **Stop lending** button. An add-on's categories count for automatic scope levels. Admins set
   its Discord channel (a webhook) on its card. Migration 0052.
+- **Add-on author kit.** `sovrel-addon` starts an add-on from a Rust or TypeScript template
+  (`new`), builds it, packs and signs it (`pack`, `keygen`), and with `dev` reinstalls it on a
+  local Sovrel at each save while printing its log. Install it with
+  `cargo install --git https://github.com/Thrainkrilleve/Sovrel sovrel-addon`; `core-api addon`
+  runs the same commands. The new wiki page **Writing add-ons** covers every host call, the
+  limits and publishing. A second example, **Kill feed**, shows the organisation's kills from
+  zKillboard on a page and posts new ones to Discord.
+
+### Fixed
+
+- **Allowing an add-on later.** A pilot who answered "Not now" on an add-on's consent screen
+  can now allow it on **Connected Services**, which lists every add-on that borrows EVE access,
+  not only the allowed ones.
 
 ## v0.4.0 (2026-12-10)
 

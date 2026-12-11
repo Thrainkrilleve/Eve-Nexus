@@ -4,6 +4,7 @@ members = [
     "crates/shared-models",
     "crates/core-api",
     "crates/esi-engine",
+    "crates/addon-kit",
 ]
 
 [workspace.package]

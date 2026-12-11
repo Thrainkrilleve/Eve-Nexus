@@ -1,0 +1,83 @@
+//! {{name}}: a Sovrel add-on.
+//!
+//! - `GET /` answers the pilot's visit count and how often the job ran.
+//! - `POST /visits` counts a visit.
+//! - `DELETE /visits` resets every count; needs the add-on's `reset` permission.
+//! - The `tick` job counts its own runs.
+
+// The generated bindings, not this code, trip this lint.
+#![allow(clippy::too_many_arguments)]
+
+wit_bindgen::generate!({
+    path: "wit",
+    world: "addon-with-jobs",
+});
+
+use serde_json::json;
+use sovrel::addon::host::{Level, get_caller, log};
+use sovrel::addon::kv;
+
+struct Addon;
+
+fn answer(status: u16, body: serde_json::Value) -> Response {
+    Response {
+        status,
+        body: body.to_string().into_bytes(),
+    }
+}
+
+/// A number stored as text, 0 when missing.
+fn number(key: &str) -> Result<u64, String> {
+    Ok(kv::get(key)?
+        .and_then(|v| String::from_utf8(v).ok())
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0))
+}
+
+fn route(req: &Request) -> Result<Response, String> {
+    // Every request comes from a signed-in pilot.
+    let caller = get_caller().ok_or("no caller")?;
+    let mine = format!("visits/{}", caller.account_id);
+    match (req.method.as_str(), req.path.as_str()) {
+        ("GET", "/") => Ok(answer(
+            200,
+            json!({ "visits": number(&mine)?, "ticks": number("ticks")? }),
+        )),
+        ("POST", "/visits") => {
+            let n = number(&mine)? + 1;
+            kv::set(&mine, n.to_string().as_bytes())?;
+            Ok(answer(200, json!({ "visits": n, "ticks": number("ticks")? })))
+        }
+        ("DELETE", "/visits") => {
+            if !caller.permissions.iter().any(|p| p == "reset") {
+                return Ok(answer(403, json!({ "error": "You can't reset the counts" })));
+            }
+            let keys = kv::list_keys("visits/", None, 1000)?;
+            kv::batch(&keys.into_iter().map(kv::Op::Delete).collect::<Vec<_>>())?;
+            log(Level::Info, "Visit counts reset");
+            Ok(answer(200, json!({ "reset": true })))
+        }
+        _ => Ok(answer(404, json!({ "error": "Not found" }))),
+    }
+}
+
+impl Guest for Addon {
+    fn handle_request(req: Request) -> Response {
+        route(&req).unwrap_or_else(|e| {
+            log(Level::Error, &e);
+            answer(500, json!({ "error": "Something went wrong" }))
+        })
+    }
+
+    fn run_job(name: String) -> Result<(), String> {
+        match name.as_str() {
+            "tick" => {
+                let n = number("ticks")? + 1;
+                kv::set("ticks", n.to_string().as_bytes())
+            }
+            _ => Err(format!("no job named {name}")),
+        }
+    }
+}
+
+export!(Addon);

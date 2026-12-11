@@ -1,0 +1,36 @@
+<!-- SPDX-FileCopyrightText: 2026 Thrainkrilleve -->
+<!-- SPDX-License-Identifier: AGPL-3.0-only -->
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Kill feed</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="/addon-ui/sovrel-addon.js"></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <p id="status" class="note">Loading…</p>
+    <p class="tabs">
+      <button type="button" data-show="all" class="on">All</button>
+      <button type="button" data-show="kills">Kills</button>
+      <button type="button" data-show="losses">Losses</button>
+    </p>
+    <table>
+      <thead>
+        <tr><th>When (UTC)</th><th></th><th>Victim</th><th>Ship</th><th>System</th><th class="num">ISK</th><th class="num">Attackers</th></tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <p id="empty" class="note" hidden>No kills yet. The feed fills every 10 minutes.</p>
+
+    <form id="settings" hidden>
+      <h3>Discord</h3>
+      <p class="note">New kills go to the Discord channel an admin set on Admin → Add-ons.</p>
+      <label><input type="checkbox" name="discord" /> Post new kills to Discord</label>
+      <label><input type="checkbox" name="losses" /> Post losses too</label>
+      <label>Only kills worth at least <input type="number" name="min_isk" min="0" step="1000000" /> ISK</label>
+      <p><button type="submit">Save</button> <span id="saved" class="note"></span></p>
+    </form>
+  </body>
+</html>

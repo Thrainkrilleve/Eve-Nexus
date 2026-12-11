@@ -248,8 +248,9 @@ What comes after the OIDC provider, in this order:
    [Design](design/addons.md) agreed 2026-12-10, in five slices. Slice 1 (runtime and install:
    packages, signatures, the sandbox, the add-on's own API, storage and log) and slice 2
    (pages in a sandboxed frame, the bridge, menu entries), slice 3 (jobs on a schedule,
-   `fetch` to approved hosts) and slice 4 (members, ESI loans with pilot consent, Discord
-   posts) are built.
+   `fetch` to approved hosts), slice 4 (members, ESI loans with pilot consent, Discord
+   posts) and slice 5 (the `sovrel-addon` kit, Rust and TypeScript templates, the wiki guide
+   and the Kill feed add-on) are built.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
    Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases

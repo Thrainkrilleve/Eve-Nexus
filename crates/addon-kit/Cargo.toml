@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+# The add-on author kit (docs/design/addons.md): the package format, the WIT interface, the
+# templates and the `sovrel-addon` command. Sovrel uses the same package code to read
+# packages.
+[package]
+name = "sovrel-addon"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "sovrel_addon"
+path = "src/lib.rs"
+
+[[bin]]
+name = "sovrel-addon"
+path = "src/main.rs"
+
+[dependencies]
+base64.workspace = true
+ed25519-dalek.workspace = true
+hex.workspace = true
+rand.workspace = true
+reqwest = { workspace = true, features = ["blocking", "multipart"] }
+semver.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+toml.workspace = true
+url.workspace = true
+zip.workspace = true
