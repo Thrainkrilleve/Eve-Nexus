@@ -1,0 +1,33 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+/* Home-page hero shared by the looks (markup in components/PageTitle.astro). Every part starts
+   hidden; each look shows the parts it uses. The "current" look shows none of it. */
+
+.look-hero,
+.look-hero > * {
+  display: none;
+}
+:root:not([data-look='current']) .home-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:where(:root:not([data-look='current'])) .look-hero {
+  display: block;
+  position: relative;
+}
+.look-hero a {
+  text-decoration: none;
+}
+/* The hero replaces the page's opening; the app screenshot under the intro stays for "current". */
+:root:not([data-look='current']) .sl-markdown-content > p:has(> img:only-child):nth-child(2) {
+  display: none;
+}
+
+/* Each look lists the hero parts it shows with
+   `:where([data-look='x'] .look-hero) > :is(...) { display: block; }`, kept at low specificity so
+   the look's own rules can set flex or grid on them. */
