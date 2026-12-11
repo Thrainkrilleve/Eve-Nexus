@@ -26,8 +26,10 @@ Thumbs.db
 # TypeScript incremental build info
 *.tsbuildinfo
 
-# Docs site build output
-/_build/
+# Docs site
+/docs-site/node_modules/
+/docs-site/dist/
+/docs-site/.astro/
 
 # Wrangler (Cloudflare Workers) local state
 .wrangler/

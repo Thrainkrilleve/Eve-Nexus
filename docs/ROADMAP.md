@@ -47,7 +47,7 @@ Working roadmap for the repository.
 | v0.3.0: Phase 4 operations, holding corporations, ESI token loan, recruitment and the HR snapshot (scope model slices 2 and 3), local admin account, automatic backups, languages | Done |
 | v0.4.0: add-ons (slices 1 and 2: runtime, install, pages), custom menus, apps in the menu, app manifests, scopes follow features, smart groups, Alliance Auth import (slice 1: identity, and smart groups), Guest lockdown | Done |
 | Unreleased on `main`: add-ons slices 3 to 5 (jobs and network; reading Sovrel, ESI loans, Discord; author kit and Kill feed), add-on hardening, Alliance Auth exporter relicensed to MIT | Built, not released |
-| Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
+| Documentation site built from `docs/` with Starlight, published on Cloudflare Pages | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
 | CI on every PR: Rust and frontend tests, PostgreSQL integration tests, cargo-deny, CodeQL, Trivy, gitleaks, SPDX headers, docs build, API scan (every route refuses without a session or token, plus Schemathesis fuzzing) | Done |
@@ -187,7 +187,7 @@ Corporations often keep a holding corp outside the alliance for structures, asse
 Documentation for the people who run Sovrel, linked from the Discord help section.
 - [x] Wiki: [docs/wiki/Home.md](wiki/Home.md)
 - [ ] Create the Discord help forum and tags described in [Getting Help](wiki/Getting-Help.md)
-- [x] Publish the wiki: the documentation site on Read the Docs, built from `docs/`
+- [x] Publish the wiki: the documentation site, built from `docs/`
 - [ ] Keep it current: every release that changes setup updates the wiki in the same PR
 
 ## Coalition redesign (next, agreed 2026-12-03)
