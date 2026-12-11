@@ -488,20 +488,20 @@ pub fn capabilities(m: &Manifest) -> Vec<Capability> {
     if m.sovrel.members {
         out.push(Capability {
             text: "Reads every member's main, corporation, alliance, State and groups".into(),
-            active: false,
+            active: true,
         });
     }
     for c in &m.sovrel.esi_categories {
         let label = crate::scopes::category(c).map_or(c.as_str(), |c| c.label);
         out.push(Capability {
             text: format!("Borrows {label} access for pilots who agree"),
-            active: false,
+            active: true,
         });
     }
     if m.sovrel.discord {
         out.push(Capability {
-            text: "Posts to Discord channels an admin picks".into(),
-            active: false,
+            text: "Posts to a Discord channel an admin picks".into(),
+            active: true,
         });
     }
     out

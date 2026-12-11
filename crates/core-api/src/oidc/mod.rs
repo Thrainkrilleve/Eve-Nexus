@@ -4,13 +4,13 @@
 //! Cut-down OpenID Provider. See `docs/design/oidc-provider.md`.
 
 mod crypto;
-mod esi_loan;
+pub(crate) mod esi_loan;
 pub(crate) mod manifest;
 pub use crypto::reseal_signing_keys;
 pub use esi_loan::LoanCache;
 mod model;
 mod protocol;
-mod read_api;
+pub(crate) mod read_api;
 mod registry;
 
 #[cfg(test)]

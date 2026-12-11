@@ -3,11 +3,11 @@
 
 // The interface between Sovrel and an add-on (docs/design/addons.md). An add-on is a
 // WebAssembly component that targets the `addon` world, or `addon-with-jobs` when it declares
-// `[[jobs]]`. Version 0.1.1: requests, the caller, logs, a private key-value store, background
-// jobs and the network. Reading Sovrel comes later. 0.1.1 only adds to 0.1.0, so add-ons built
-// for 0.1.0 still run.
+// `[[jobs]]`. Version 0.1.2: requests, the caller, logs, a private key-value store, background
+// jobs, the network, and reading Sovrel (members, ESI tokens, Discord). Each version only adds
+// to the one before, so add-ons built for 0.1.0 or 0.1.1 still run.
 
-package sovrel:addon@0.1.1;
+package sovrel:addon@0.1.2;
 
 interface types {
   /// The signed-in pilot making a request.
@@ -92,6 +92,64 @@ interface net {
   fetch: func(req: http-request) -> result<http-response, string>;
 }
 
+/// Reading Sovrel, under what the package's `[sovrel]` table asks for and the admin approved.
+/// Each call refused for a reason gives that reason as its error.
+interface org {
+  record named {
+    id: s64,
+    name: option<string>,
+  }
+
+  record character {
+    character-id: s64,
+    name: string,
+    is-main: bool,
+    corporation: option<named>,
+    alliance: option<named>,
+  }
+
+  /// A member: an active account in a member State (not the default Guest State).
+  record member {
+    /// Sovrel account id (a UUID).
+    account-id: string,
+    main: option<character>,
+    /// The State's slug.
+    state: option<string>,
+    /// Slugs of the groups the account is in.
+    groups: list<string>,
+  }
+
+  record slugged {
+    slug: string,
+    name: string,
+  }
+
+  /// An EVE access token for one character, narrowed to the lent scopes. Never a refresh token.
+  record lent-token {
+    access-token: string,
+    /// Seconds until it expires (about 20 minutes when fresh).
+    expires-in: u32,
+    scopes: list<string>,
+    character-id: s64,
+  }
+
+  /// An account's characters, main first. The caller's own always; anyone else's (a member)
+  /// needs `members = true`.
+  characters: func(account-id: string) -> result<list<character>, string>;
+  /// Every member. Needs `members = true`.
+  members: func() -> result<list<member>, string>;
+  /// Every group. Needs `members = true`.
+  groups: func() -> result<list<slugged>, string>;
+  /// Every State. Needs `members = true`.
+  states: func() -> result<list<slugged>, string>;
+  /// Borrows a token for a character whose pilot agreed to lend this add-on its
+  /// `esi_categories`, for the categories the character shares now. Works in jobs too.
+  esi-token: func(character-id: s64) -> result<lent-token, string>;
+  /// Posts `text` (at most 2000 characters, mentions off) to the Discord channel an admin set
+  /// for this add-on. Needs `discord = true`. 30 posts a minute.
+  discord-send: func(text: string) -> result<_, string>;
+}
+
 /// An add-on that answers requests.
 world addon {
   use types.{request, response};
@@ -99,6 +157,7 @@ world addon {
   import host;
   import kv;
   import net;
+  import org;
 
   export handle-request: func(req: request) -> response;
 }

@@ -854,9 +854,9 @@ run inside Sovrel, in a sandbox. An add-on is a WebAssembly component. It reache
 declared and you approved: no files, no network (yet), no environment, and none of Sovrel's own
 tables. See the [design](../design/addons.md).
 
-This version runs an add-on's **own API, storage, pages, background jobs and network access** to
-the hosts you approve. Reading Sovrel's members or ESI comes in a later version; a package may
-already declare it, and the install screen shows it as "not active yet".
+An add-on can have its **own API, storage, pages, background jobs and network access** to the
+hosts you approve, and, as its package asks and you approve, **read Sovrel's members**, **borrow
+ESI** for pilots who agree, and **post to a Discord channel** you pick.
 
 ### Installing
 
@@ -887,6 +887,20 @@ An update lists what it asks for that the installed version didn't.
   while it is on. Its card lists each job with when it last ran and next runs. A job that fails
   five times in a row is **paused** with its last error shown; **Resume** (or **Run now**) runs
   it at once. Installing an update resumes paused jobs.
+- **Members:** an add-on that reads members ("Reads every member's main…") sees every member's
+  main character, corporation, alliance, State and groups, and their characters. Members are
+  active accounts outside the Guest State. Without it, an add-on sees only the pilot calling it.
+- **ESI:** an add-on that borrows a category ("Borrows Location & ship access…") gets
+  short-lived tokens only for pilots who agree. The first time a pilot opens one of its pages,
+  Sovrel asks them; they can say "Not now", and take it back later on **Connected Services**,
+  which also shows how often it borrowed. A token covers only what the character shares now
+  (Characters & Tokens), never a Guest's characters, and every loan is recorded (audit log
+  `esi.token_lent`). The categories it borrows count as needed for automatic scope levels on
+  Admin → Organisation.
+- **Discord:** an add-on that posts to Discord has a **Discord channel** field on its card: paste
+  a webhook from the channel's Integrations → Webhooks. Until then its posts are refused. Posts
+  go out under the add-on's name with mentions off, 30 a minute at most, and are audited
+  (`addon.discord_posted`).
 - **Network:** an add-on reaches only the hosts listed on its card ("Talks to …"), over https,
   at public addresses only, and never follows a redirect. Everything else is refused.
 - **Limits:** 5 seconds per request and 60 per job, 64 MB of memory, 4 calls at once (requests
@@ -901,7 +915,8 @@ An update lists what it asks for that the installed version didn't.
   brings the data back; tick "Delete its data now" to delete it at once.
 
 Its data is in Sovrel's database, so every backup has it. Audit log: `addon.installed`,
-`addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`, `addon.job_run`.
+`addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`, `addon.job_run`,
+`addon.discord_set`, `addon.discord_posted`, `addon.consent_given`, `addon.consent_withdrawn`.
 
 ### Writing one
 
@@ -926,6 +941,22 @@ hosts = ["esi.evetech.net"]   # exact names: no wildcards, no IP addresses
 
 `fetch({ method, url, headers, body })` returns `{ status, headers, body }` or an error message.
 https on port 443 only; a 3xx comes back as it is.
+
+**Reading Sovrel.** Ask in `addon.toml`, then use the `org` interface:
+
+```toml
+[sovrel]
+members = true                  # members(), groups(), states(), anyone's characters()
+esi_categories = ["location"]   # esi-token(character), for pilots who agreed
+discord = true                  # discord-send(text), to the channel an admin sets
+```
+
+- `characters(account-id)`: the caller's own always; anyone else's needs `members`.
+- `esi-token(character-id)` returns `{ access-token, expires-in, scopes, character-id }`, an
+  access token only, narrowed to the lent scopes. Every refusal about the character is the same
+  error, so an add-on can't tell who exists or who agreed. Works in jobs, for any pilot who
+  agreed.
+- `discord-send(text)`: up to 2,000 characters.
 
 **Pages.** Put the page's files under `ui/` and list it in `addon.toml`:
 

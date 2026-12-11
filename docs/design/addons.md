@@ -3,7 +3,7 @@
 
 # Add-ons installed inside Sovrel
 
-Status: agreed 2026-12-10. Slices 1 (runtime and install), 2 (pages) and 3 (jobs and network) built 2026-12-10. Choices made: an add-on can have its own
+Status: agreed 2026-12-10. Slices 1 (runtime and install), 2 (pages), 3 (jobs and network) and 4 (reading Sovrel and ESI) built 2026-12-10. Choices made: an add-on can have its own
 pages, its own API and data, background jobs, and read Sovrel and borrow ESI; admins install
 from an upload or a URL; network access only to hosts the add-on declares.
 
@@ -164,6 +164,15 @@ Host calls, each checked against what the admin approved:
 agreed (a consent screen the first time a pilot opens the add-on, listing the categories), and
 only what each character shares now. Its categories count as "needed" for
 [automatic levels](scopes-follow-features.md). Every loan is recorded as today.
+
+As built (slice 4): the calls are the `org` interface in WIT 0.1.2 (`addons/org.rs`).
+"Members" are active accounts outside the default (Guest) State; `members()` returns at most
+20,000. The loan reuses the app loan's checks and cache (`oidc/esi_loan.rs`), keyed by the
+add-on, and refuses a Guest's characters; loans go to `esi_token_loans` with `addon_id` instead
+of `client_id`. Consent is `addon_consents`; an update that borrows a new category asks again.
+Discord is **one webhook per add-on**, set on its card and sealed with the vault like timer
+webhooks, so `discord-send` takes only the text, not a channel. `get-caller()` and
+`characters` are separate: the design's `characters(account)` for the caller needs nothing.
 
 ### The network
 

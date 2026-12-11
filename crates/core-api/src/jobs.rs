@@ -70,7 +70,7 @@ const DEAD_LETTER_RETENTION: Duration = Duration::from_secs(7 * 24 * 3600);
 
 pub fn spawn(state: AppState) {
     // Add-on jobs keep their own schedule (down to a minute) in `addon_jobs`.
-    crate::addons::schedule::spawn(state.db.clone());
+    crate::addons::schedule::spawn(state.clone());
 
     let db = state.db.clone();
     tokio::spawn(async move {

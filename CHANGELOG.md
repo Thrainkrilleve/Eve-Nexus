@@ -14,6 +14,12 @@
   times in a row is paused until an admin resumes it. Add-ons built for requests only keep
   working; ones with jobs build for the new `addon-with-jobs` world. The example add-on reads
   EVE's server status. Migration 0051.
+- **Add-ons read Sovrel.** An add-on can read the member list (mains, corporations, States,
+  groups), borrow ESI tokens like an app, and post to a Discord channel, each only if its
+  package asks and the admin approves. Borrowing needs each pilot's agreement: the add-on's page
+  asks the first time, and **Connected Services** lists the add-ons a pilot lends to, with a
+  **Stop lending** button. An add-on's categories count for automatic scope levels. Admins set
+  its Discord channel (a webhook) on its card. Migration 0052.
 
 ## v0.4.0 (2026-12-10)
 

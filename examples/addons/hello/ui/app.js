@@ -30,4 +30,18 @@
     const at = new Date(tq.body.checked_at * 1000).toISOString().slice(11, 16);
     $("tq").textContent = `Tranquility: ${tq.body.players.toLocaleString()} pilots online at ${at} UTC.`;
   }
+
+  // Read from Sovrel: [sovrel] members = true in addon.toml.
+  const org = await Sovrel.call("GET", "/org");
+  if (org.status === 200) {
+    const n = org.body.members === null ? "?" : org.body.members;
+    $("org").textContent = `${n} members. Your characters: ${org.body.characters.join(", ")}.`;
+  }
+
+  // Borrows a Location token for your main ([sovrel] esi_categories), with your agreement.
+  $("where").addEventListener("click", async () => {
+    $("loc").textContent = "…";
+    const r = await Sovrel.call("GET", "/where");
+    $("loc").textContent = r.status === 200 ? `In ${r.body.system ?? r.body.system_id}.` : r.body.error;
+  });
 })();

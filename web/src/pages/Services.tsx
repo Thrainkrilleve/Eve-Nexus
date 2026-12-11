@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, Unlink } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
+import type { AddonConsent } from "../lib/addonConsents";
 
 /** Mirrors `StatusResponse` in crates/core-api/src/discord.rs. */
 interface DiscordStatus {
@@ -57,10 +58,14 @@ interface ConnectedApp {
   borrowed_characters: string[];
 }
 
-/** Connected Services: Discord, and apps the pilot has allowed to sign in with Sovrel. */
+/**
+ * Connected Services: Discord, apps the pilot has allowed to sign in with Sovrel, and add-ons
+ * the pilot lends EVE access to.
+ */
 export function Services() {
   const [status, setStatus] = useState<DiscordStatus | null>(null);
   const [apps, setApps] = useState<ConnectedApp[] | null>(null);
+  const [addons, setAddons] = useState<AddonConsent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [outcome] = useState(() => new URLSearchParams(window.location.search).get("discord"));
@@ -72,6 +77,9 @@ export function Services() {
     apiGet<ConnectedApp[]>("/api/v1/services/apps")
       .then(setApps)
       .catch((e) => setError(errorMessage(e)));
+    apiGet<AddonConsent[]>("/api/v1/me/addon-consents")
+      .then((all) => setAddons(all.filter((a) => a.agreed)))
+      .catch(() => setAddons([]));
   }, []);
   useEffect(load, [load]);
 
@@ -256,6 +264,42 @@ export function Services() {
           </ul>
         </div>
       </section>
+
+      {addons && addons.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-line bg-surface">
+          <div className="border-b border-line px-5 py-4">
+            <h2 className="font-semibold text-slate-100">Add-ons borrowing your EVE access</h2>
+            <p className="text-xs text-slate-400">Add-ons installed in Sovrel that you allowed to borrow tokens for your characters.</p>
+          </div>
+          <ul className="space-y-3 p-5">
+            {addons.map((a) => (
+              <li key={a.slug} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3">
+                <div>
+                  <div className="font-semibold text-slate-100">{a.name}</div>
+                  <div className="text-xs text-slate-400">
+                    May borrow: {a.categories.filter((c) => a.agreed?.includes(c.key)).map((c) => c.label).join(", ")}
+                    {a.agreed_at && <> · since {new Date(a.agreed_at).toLocaleDateString()}</>}.{" "}
+                    {a.loans_30d === 0
+                      ? "Nothing borrowed in the last 30 days."
+                      : `Borrowed ${a.loans_30d} time${a.loans_30d === 1 ? "" : "s"} in 30 days, for ${a.characters.join(", ")}.`}
+                  </div>
+                </div>
+                <button
+                  disabled={busy}
+                  onClick={() => {
+                    if (window.confirm(`Stop lending to ${a.name}? It can't borrow for your characters from now on.`)) {
+                      void act(() => apiSend("DELETE", `/api/v1/me/addon-consents/${encodeURIComponent(a.slug)}`));
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs text-red-300 hover:bg-red-500/10"
+                >
+                  <Unlink className="h-3.5 w-3.5" /> Stop lending
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }
