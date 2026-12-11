@@ -2,136 +2,78 @@
 // SPDX-FileCopyrightText: 2026 Thrainkrilleve
 // SPDX-License-Identifier: AGPL-3.0-only
 
-// The page title. On a home page (any language) it also renders the hero for the docs-site looks
-// being compared; each look's CSS shows the parts it uses and hides the rest. Under the "current"
-// look the hero is hidden and the page looks as it did before.
-// Hero text: looks/hero-strings.json (mockup strings, to move to Weblate once a look is chosen).
-// Button labels reuse the sidebar labels Weblate already translates.
-import { Image } from 'astro:assets';
-import heroStrings from './looks/hero-strings.json';
-import cargoToml from '../../../Cargo.toml?raw';
-import shotPilots from '../../../docs/screenshots/account-overview.png';
-import shotLeaders from '../../../docs/screenshots/members.png';
-import shotAdmins from '../../../docs/screenshots/groups.png';
+// Starlight's page title with a "Copy page" button that copies the page's Markdown
+// (published by integrations/page-markdown.mjs), for pasting into an AI tool or an issue.
+import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { markdownPathOf } from '../integrations/page-markdown.mjs';
 
-const PAGE_TITLE_ID = '_top'; // Starlight's id for the page title (skip link and TOC use it)
 const route = Astro.locals.starlightRoute;
-const isHome = route.id === (route.locale ?? '');
-const lang = route.lang in heroStrings ? route.lang : 'en';
-const s = { ...heroStrings.en, ...heroStrings[lang as keyof typeof heroStrings] };
-
-const sidebarFiles = import.meta.glob<Record<string, string>>('../content/i18n/*.json', {
-  eager: true,
-  import: 'default',
-});
-const sidebarJson = (l: string) => sidebarFiles[`../content/i18n/${l}.json`] ?? {};
-const labels: Record<string, string> = { ...sidebarJson('en'), ...(lang === 'en' ? {} : sidebarJson(lang)) };
+// Generated pages (blog lists, tags, changelog, glossary) have no Markdown of their own.
+const isDocsPage = route.entry.filePath?.startsWith('../docs/') ?? false;
 const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
-const href = (slug: string) => `${base}${route.locale ? `${route.locale}/` : ''}${slug}/`;
-
-const version = cargoToml.match(/^version = "([^"]+)"/m)?.[1];
-
-// CCP studio renders for the Hangar look; one is picked per visit (or ?ship=<type id>).
-const ships = [
-  { id: 33472, name: 'Nestor', group: 'Battleship' },
-  { id: 11567, name: 'Avatar', group: 'Titan' },
-  { id: 23913, name: 'Nyx', group: 'Supercarrier' },
-  { id: 19720, name: 'Revelation', group: 'Dreadnought' },
-  { id: 37604, name: 'Apostle', group: 'Force Auxiliary' },
-  { id: 28352, name: 'Rorqual', group: 'Capital Industrial Ship' },
-];
-
-const path = [
-  { slug: 'wiki/Requirements', key: 'sidebar.requirements' },
-  { slug: 'wiki/Installation', key: 'sidebar.installation' },
-  { slug: 'wiki/Configuration', key: 'sidebar.configuration' },
-  { slug: 'wiki/Operations', key: 'sidebar.operations' },
-];
-const audiences = [
-  // x, y: the top-left corner (in screenshot pixels) of the part worth showing.
-  { key: 'pilots', anchor: 'for-pilots', shot: shotPilots, x: 240, y: 150 },
-  { key: 'leaders', anchor: 'for-leaders', shot: shotLeaders, x: 240, y: 60 },
-  { key: 'admins', anchor: 'for-admins', shot: shotAdmins, x: 230, y: 60 },
-] as const;
+const href = isDocsPage ? `${base}${markdownPathOf(route.entry.id)}` : undefined;
 ---
 
-<h1 id={PAGE_TITLE_ID} class:list={{ 'home-title': isHome }}>{route.entry.data.title}</h1>
-
-{isHome && (
-  <section class="look-hero" aria-labelledby={PAGE_TITLE_ID}>
-    <div class="hero-ship" aria-hidden="true" data-ships={JSON.stringify(ships)}>
-      <img alt="" decoding="async" />
-    </div>
-
-    <div class="hero-copy">
-      <p class="hero-kicker" translate="no">Sovrel{version && <span> v{version}</span>}</p>
-      <p class="hero-headline">{s.headline}</p>
-      <div class="hero-actions">
-        <a class="hero-primary" href={href('wiki/Installation')}>{labels['sidebar.installation']}</a>
-        <a class="hero-secondary" href={href('wiki/Using-Sovrel')}>{labels['sidebar.using-sovrel']}</a>
-      </div>
-    </div>
-
-    <p class="hero-ship-label" aria-hidden="true"><strong></strong><span></span></p>
-
-    <nav class="hero-path" aria-label={s.start}>
-      <p>{s.start}</p>
-      <ol>
-        {path.map((p) => (
-          <li><a href={href(p.slug)}>{labels[p.key]}</a></li>
-        ))}
-      </ol>
-    </nav>
-
-    <ul class="hero-audiences">
-      {audiences.map((a) => (
-        <li>
-          <a href={`${href('wiki/Using-Sovrel')}#${a.anchor}`}>
-            <span class="hero-shot" style={`--x: ${a.x / 1440}; --y: ${a.y / 1440}`}>
-              <Image src={a.shot} alt="" widths={[960, 1440]} sizes="(min-width: 72rem) 40rem, 100vw" />
-            </span>
-            <strong>{s[a.key]}</strong>
-            <span>{s[`${a.key}Line`]}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-
-    <p class="hero-ccp">
-      © CCP hf. All rights reserved. "EVE", "EVE Online", "CCP", and all related logos and images are
-      trademarks or registered trademarks of CCP hf. This material is used with limited permission of
-      CCP hf. Sovrel is not endorsed by CCP.
-    </p>
-  </section>
+<Default />
+{href && (
+  <copy-page class="sl-flex print:hidden" data-href={href} data-copied={Astro.locals.t('sovrel.copied')}>
+    <button type="button" title={Astro.locals.t('sovrel.copyPageTitle')}>
+      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="9" y="9" width="13" height="13" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+      </svg>
+      <span>{Astro.locals.t('sovrel.copyPage')}</span>
+    </button>
+    <a href={href}>.md</a>
+  </copy-page>
 )}
 
-{isHome && (
-  <script is:inline>
-    (() => {
-      if (document.documentElement.dataset.look !== 'hangar') return;
-      const box = document.querySelector('.hero-ship');
-      if (!box) return;
-      const ships = JSON.parse(box.dataset.ships);
-      const wanted = Number(new URLSearchParams(location.search).get('ship'));
-      const ship = ships.find((x) => x.id === wanted) ?? ships[Math.floor(Math.random() * ships.length)];
-      const img = box.querySelector('img');
-      img.addEventListener('load', () => box.classList.add('is-loaded'), { once: true });
-      img.src = `https://images.evetech.net/types/${ship.id}/render?size=1024`;
-      const label = document.querySelector('.hero-ship-label');
-      label.querySelector('strong').textContent = ship.name;
-      label.querySelector('span').textContent = ship.group;
-    })();
-  </script>
-)}
+<script>
+  class CopyPage extends HTMLElement {
+    connectedCallback() {
+      const button = this.querySelector('button');
+      const label = button?.querySelector('span');
+      if (!button || !label) return;
+      const original = label.textContent;
+      button.addEventListener('click', async () => {
+        try {
+          const res = await fetch(this.dataset.href!);
+          await navigator.clipboard.writeText(await res.text());
+          label.textContent = this.dataset.copied ?? original;
+          setTimeout(() => (label.textContent = original), 2000);
+        } catch {
+          location.href = this.dataset.href!;
+        }
+      });
+    }
+  }
+  customElements.define('copy-page', CopyPage);
+</script>
 
 <style>
-  @layer starlight.core {
-    h1 {
-      margin-top: 1rem;
-      font-size: var(--sl-text-h1);
-      line-height: var(--sl-line-height-headings);
-      font-weight: 600;
-      color: var(--sl-color-white);
-    }
+  copy-page {
+    gap: 0.75rem;
+    align-items: center;
+    margin-top: 0.75rem;
+    font-size: var(--sl-text-sm);
+  }
+  button {
+    display: inline-flex;
+    gap: 0.4rem;
+    align-items: center;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--sl-color-gray-5);
+    border-radius: 0.375rem;
+    background: transparent;
+    color: var(--sl-color-gray-2);
+    font: inherit;
+    cursor: pointer;
+  }
+  button:hover {
+    border-color: var(--sl-color-gray-3);
+    color: var(--sl-color-white);
+  }
+  a {
+    color: var(--sl-color-gray-3);
+    font-family: var(--sl-font-mono);
   }
 </style>

@@ -16,5 +16,12 @@
   "sidebar.connecting-apps": "Подключение приложений",
   "sidebar.writing-add-ons": "Написание дополнений",
   "sidebar.development": "Разработка",
-  "sidebar.translating": "Перевод"
+  "sidebar.translating": "Перевод",
+  "sovrel.copyPage": "Копировать страницу",
+  "sovrel.copied": "Скопировано",
+  "sovrel.copyPageTitle": "Скопировать эту страницу в Markdown",
+  "sidebar.changelog": "Список изменений",
+  "sidebar.pdf": "Офлайн-копия (PDF)",
+  "sidebar.glossary": "Глоссарий",
+  "sidebar.blog": "Блог"
 }

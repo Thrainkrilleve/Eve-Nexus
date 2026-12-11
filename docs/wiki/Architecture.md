@@ -9,13 +9,14 @@ on GitHub.
 
 ## The pieces
 
-```
- Browser ──HTTPS──► edge (Caddy / Cloudflare Tunnel / your proxy) ────────HTTP──► core-api
-                                                                                     │
-                     ┌───────────────────────────────────────────────────────────────┤
-                     ▼                    ▼                     ▼                     ▼
-                PostgreSQL 18     EVE SSO, ESI, SDE        Discord API      telemetry receiver
-                                  (CCP)                    (optional)       (opt-in, off by default)
+```mermaid
+flowchart LR
+  browser[Browser] -- HTTPS --> edge["Edge: Caddy, Cloudflare Tunnel or your proxy"]
+  edge -- HTTP --> core[core-api]
+  core --> pg[(PostgreSQL 18)]
+  core --> ccp["EVE SSO, ESI, SDE (CCP)"]
+  core --> discord["Discord API (optional)"]
+  core --> telemetry["Telemetry receiver (opt-in, off by default)"]
 ```
 
 | Piece | What it is |
