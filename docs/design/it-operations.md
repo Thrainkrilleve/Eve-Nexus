@@ -233,7 +233,7 @@ because those things aren't on the web.
 |---|---|
 | Daily backups with a read-back check and retention, status on System Health | `backup` service, `docker/backup/backup.sh`, `backup_status.rs` |
 | Update check (no install) | `update_check.rs`, System Health |
-| Signed release images on GHCR, verifiable with cosign | Release workflow; [Installation](../wiki/Installation.md#recommended-the-signed-release-image) |
+| Signed release images on GHCR, verifiable with cosign | Release workflow; [Installation](../wiki/Installation.md#2-get-sovrel-and-check-the-image) |
 | Maintenance mode and emergency revoke, typed phrase | Admin → Emergency, `emergency.rs` |
 | Migrations at start, as the owner when `DATABASE_MIGRATE_URL` is set | `main.rs`, `docker-compose.yml` |
 | Local admin, MFA reset and add-on kit commands | `core-api admin`, `core-api mfa-reset`, `core-api addon` |

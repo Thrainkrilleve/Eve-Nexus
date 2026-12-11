@@ -7,8 +7,10 @@
 //!
 //! 1. **Setup.** A superadmin gives a Cloudflare API token and a hostname. Sovrel finds the zone,
 //!    creates a remotely managed tunnel, routes the hostname to its own listener, points the
-//!    DNS record at the tunnel and fetches the connector token. Both tokens are sealed with the
-//!    vault key and stored in `tunnel_config`.
+//!    DNS record at the tunnel and fetches the connector token. The API token is sealed with the
+//!    vault key and stored in `tunnel_config`, so later changes and removal can reuse it; it is
+//!    re-sealed with the newest key at startup and replaced whenever a new one is pasted. The
+//!    connector token is shown once and not stored.
 //! 2. **Connector.** `cloudflared` runs in its own container, as its own user, with only the
 //!    connector token. Sovrel does not start it and does not keep that token in this process.
 //!    `CLOUDFLARE_TUNNEL_TOKEN` is that container's setting. `TUNNEL_CONNECTOR=external` tells
@@ -521,10 +523,23 @@ pub struct StoredConfig {
 }
 
 impl StoredConfig {
-    /// The API token is not stored. Callers paste it for the one request that needs it.
+    /// The stored Cloudflare API token, unsealed. `None` when there is none, or when it was
+    /// sealed with a vault key that is no longer listed.
     fn stored_api_token(&self, vault: &TokenVault) -> Option<Zeroizing<String>> {
         let (ct, nonce) = (self.api_token.as_ref()?, self.api_token_nonce.as_ref()?);
         vault.decrypt(self.key_version, ct, nonce, AAD_API).ok()
+    }
+}
+
+/// The token for one request: a pasted token wins (and replaces the stored one), empty falls
+/// back to the stored token.
+fn pick_api_token(
+    pasted: &str,
+    stored: impl FnOnce() -> Option<Zeroizing<String>>,
+) -> Option<Zeroizing<String>> {
+    match pasted.trim() {
+        "" => stored(),
+        t => Some(Zeroizing::new(t.to_string())),
     }
 }
 
@@ -538,7 +553,7 @@ async fn load(db: &sqlx::PgPool) -> Result<Option<StoredConfig>, sqlx::Error> {
     .await
 }
 
-/// At startup: move stored tunnel tokens onto the active vault key. The connector itself
+/// At startup: move the stored API token onto the active vault key. The connector itself
 /// is not started here.
 pub async fn start(state: &AppState) {
     if state.config.tunnel_external {
@@ -549,8 +564,7 @@ pub async fn start(state: &AppState) {
     }
     match load(&state.db).await {
         Ok(Some(row)) => {
-            // Connector tokens are no longer stored. An API token left from an older install
-            // is re-sealed only when it is still present; new setups do not write one.
+            // Connector tokens are not stored. The API token moves to the newest key.
             if row.api_token.is_some() && row.key_version != state.vault.active_version() {
                 reseal(&state.db, &state.vault, &row).await;
             }
@@ -560,11 +574,10 @@ pub async fn start(state: &AppState) {
     }
 }
 
-/// After a vault key rotation, move the stored tokens to the new key, so the old key can be
-/// dropped without breaking the tunnel (ESI tokens move over on their daily refresh).
+/// After a vault key rotation, move the stored API token to the new key, so the old key can be
+/// dropped without losing it (ESI tokens move over on their daily refresh).
 async fn reseal(db: &sqlx::PgPool, vault: &TokenVault, row: &StoredConfig) -> bool {
-    // The connector token is never kept. An API token from an older install is moved onto
-    // the active key so it can still be dropped; new setups do not write one.
+    // The connector token is never kept; one left by an older version is dropped here.
     let Some(api) = row.stored_api_token(vault) else {
         let result = sqlx::query(
             "UPDATE tunnel_config SET connector_token = NULL, connector_token_nonce = NULL, updated_at = NOW()",
@@ -591,12 +604,12 @@ async fn reseal(db: &sqlx::PgPool, vault: &TokenVault, row: &StoredConfig) -> bo
             tracing::info!(
                 from = row.key_version,
                 to = api.key_version,
-                "Tunnel tokens re-sealed with the new vault key"
+                "Cloudflare API token re-sealed with the new vault key"
             );
             true
         }
         Err(e) => {
-            tracing::error!(error = %e, "Could not save the re-sealed tunnel tokens");
+            tracing::error!(error = %e, "Could not save the re-sealed Cloudflare API token");
             false
         }
     }
@@ -656,6 +669,9 @@ struct StatusView {
     /// PUBLIC_URL should be https://<hostname> once the tunnel is the way in.
     public_url_matches: Option<bool>,
     origin: String,
+    /// A Cloudflare API token is stored and can be unsealed with the listed vault keys, so
+    /// changing or removing the tunnel doesn't need it pasted again. Never the token itself.
+    api_token_stored: bool,
 }
 
 async fn status(
@@ -674,6 +690,9 @@ async fn status(
     let public_url_matches = row.as_ref().filter(|_| mode == "api").map(|r| {
         state.config.public_url.trim_end_matches('/') == format!("https://{}", r.hostname)
     });
+    let api_token_stored = row
+        .as_ref()
+        .is_some_and(|r| r.stored_api_token(&state.vault).is_some());
     Ok(Json(StatusView {
         mode,
         setup: row.map(|r| SetupView {
@@ -692,6 +711,7 @@ async fn status(
         public_url: state.config.public_url.clone(),
         public_url_matches,
         origin: service_origin(&state.config),
+        api_token_stored,
     }))
 }
 
@@ -723,11 +743,18 @@ async fn setup(
     env_managed(&state)?;
     let hostname = clean_hostname(&input.hostname).map_err(bad)?;
     let previous = load(&state.db).await.map_err(db_error)?;
-    // The API token is not stored. Paste it for this request.
-    let api_token = match input.api_token.trim() {
-        "" => return Err(bad("Paste a Cloudflare API token")),
-        t => Zeroizing::new(t.to_string()),
-    };
+    // A pasted token replaces the stored one; empty reuses it.
+    let replaced_token = !input.api_token.trim().is_empty();
+    let api_token = pick_api_token(&input.api_token, || {
+        previous
+            .as_ref()
+            .and_then(|p| p.stored_api_token(&state.vault))
+    })
+    .ok_or_else(|| bad("Paste a Cloudflare API token"))?;
+    let sealed = state
+        .vault
+        .encrypt(&api_token, AAD_API)
+        .map_err(|_| bad("Could not seal the Cloudflare API token with the vault key"))?;
 
     let cf = Cloudflare {
         http: &state.http,
@@ -752,12 +779,12 @@ async fn setup(
         "INSERT INTO tunnel_config (id, hostname, account_id, zone_id, zone_name, tunnel_id, tunnel_name,
                                     dns_record_id, key_version, api_token, api_token_nonce,
                                     connector_token, connector_token_nonce, enabled, created_by)
-         VALUES (TRUE, $1, $2, $3, $4, $5, $6, $7, $8, NULL, NULL, NULL, NULL, TRUE, $9)
+         VALUES (TRUE, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, NULL, NULL, TRUE, $11)
          ON CONFLICT (id) DO UPDATE SET
             hostname = EXCLUDED.hostname, account_id = EXCLUDED.account_id, zone_id = EXCLUDED.zone_id,
             zone_name = EXCLUDED.zone_name, tunnel_id = EXCLUDED.tunnel_id, tunnel_name = EXCLUDED.tunnel_name,
             dns_record_id = EXCLUDED.dns_record_id, key_version = EXCLUDED.key_version,
-            api_token = NULL, api_token_nonce = NULL,
+            api_token = EXCLUDED.api_token, api_token_nonce = EXCLUDED.api_token_nonce,
             connector_token = NULL, connector_token_nonce = NULL,
             enabled = TRUE, updated_at = NOW()",
     )
@@ -768,7 +795,9 @@ async fn setup(
     .bind(&p.tunnel_id)
     .bind(&p.tunnel_name)
     .bind(&p.dns_record_id)
-    .bind(state.vault.active_version())
+    .bind(sealed.key_version)
+    .bind(&sealed.ciphertext)
+    .bind(&sealed.nonce)
     .bind(account.account_id)
     .execute(&mut *tx)
     .await
@@ -785,6 +814,7 @@ async fn setup(
             "tunnel_id": p.tunnel_id,
             "zone": p.zone_name,
             "replaced_dns": input.replace_dns,
+            "api_token_replaced": replaced_token,
         }),
     )
     .await?;
@@ -840,6 +870,8 @@ struct Removed {
 
 #[derive(Deserialize)]
 struct RemoveInput {
+    /// Empty to use the stored token.
+    #[serde(default)]
     api_token: String,
 }
 
@@ -862,13 +894,10 @@ async fn remove(
     let Some(row) = load(&state.db).await.map_err(db_error)? else {
         return Err(bad("There is no tunnel to remove"));
     };
-    let api_token = input.api_token.trim();
-    if api_token.is_empty() {
-        return Err(bad(
-            "Paste a Cloudflare API token. It is not stored, so it has to be entered again to remove the tunnel.",
-        ));
-    }
-    let api_token = Zeroizing::new(api_token.to_string());
+    let api_token = pick_api_token(&input.api_token, || row.stored_api_token(&state.vault))
+        .ok_or_else(|| {
+            bad("No Cloudflare API token is stored (or the vault key it was sealed with is gone). Paste one to remove the tunnel.")
+        })?;
     // The connector is another container. Cloudflare may refuse to delete a tunnel that
     // still has a live connection; that refusal is reported below.
     let problems = {
@@ -914,6 +943,14 @@ mod tests {
         assert!(clean_hostname("*.example.com").is_err());
         assert!(clean_hostname("-a.example.com").is_err());
         assert!(clean_hostname("a..example.com").is_err());
+    }
+
+    #[test]
+    fn a_pasted_token_wins_and_empty_uses_the_stored_one() {
+        let stored = || Some(Zeroizing::new("stored".to_string()));
+        assert_eq!(pick_api_token(" new ", stored).unwrap().as_str(), "new");
+        assert_eq!(pick_api_token("  ", stored).unwrap().as_str(), "stored");
+        assert!(pick_api_token("", || None).is_none());
     }
 
     #[test]

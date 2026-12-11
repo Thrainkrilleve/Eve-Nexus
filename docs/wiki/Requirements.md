@@ -13,9 +13,8 @@ you, so there is nothing else to install.
 | CPU / RAM | 1 vCPU / 1 GB (plus what PostgreSQL needs) | 2 vCPU / 4 GB |
 | Disk | 2 GB free (the database is about 20 MB after the static data import and grows with pilots), plus room for the daily backups | 20 GB SSD |
 
-Building the image on the server instead of pulling the signed release image takes about 10
-minutes and about 3 GB of extra disk for the build cache. To build Sovrel outside Docker, for
-work on its code, see [Development](Development.md).
+Sovrel runs from the signed release image, so nothing is compiled on the server. To build
+Sovrel yourself, for work on its code, see [Development](Development.md).
 
 ## Network
 
@@ -34,7 +33,7 @@ handles HTTPS. See [Installation, step 6](Installation.md#6-put-it-behind-https)
 | `discord.com` | Only with the Discord integration: account linking, roles and nicknames |
 | Cloudflare's tunnel network | Only with the Cloudflare Tunnel (`cloudflared` service; outbound port 7844, or 443 as a fallback) |
 | `ghcr.io` | To pull the signed release image |
-| Docker Hub (`registry-1.docker.io`) | To pull the PostgreSQL and Caddy images, and the base images when building (a build on the server also downloads from `registry.npmjs.org` and `crates.io`) |
+| Docker Hub (`registry-1.docker.io`) | To pull the PostgreSQL and Caddy images, and the base images of the `cloudflared` connector, which Compose builds locally |
 | `api.cloudflare.com` | Only while creating, changing or removing the tunnel on Admin → Tunnel |
 | `api.github.com` | Daily check for a newer Sovrel release, unless `UPDATE_CHECK=off` (see [Telemetry](Telemetry.md#update-check)) |
 | The telemetry receiver | Only if a superadmin turns on the daily usage report (see [Telemetry](Telemetry.md)) |
