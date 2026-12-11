@@ -44,8 +44,20 @@ export default defineConfig({
       // Styling: colours, fonts and layout go in custom.css (Starlight's --sl-* variables or any
       // CSS). To change markup, override a component here, e.g. Header: './src/components/Header.astro'.
       // https://starlight.astro.build/guides/overriding-components/
-      customCss: ['./src/styles/custom.css'],
-      components: {},
+      customCss: [
+        './src/styles/custom.css',
+        // Mockup: the docs-site looks being compared. Once one is chosen it moves into custom.css.
+        './src/styles/fonts.css',
+        './src/styles/looks/hero.css',
+        './src/styles/looks/hangar.css',
+        './src/styles/looks/manual.css',
+        './src/styles/looks/briefing.css',
+      ],
+      components: {
+        Head: './src/components/Head.astro',
+        PageTitle: './src/components/PageTitle.astro',
+        SkipLink: './src/components/SkipLink.astro',
+      },
       // Starlight's own Markdown extras (notes, heading links) only run on pages in its folder
       // unless told otherwise.
       markdown: { processedDirs: ['../docs/'] },
