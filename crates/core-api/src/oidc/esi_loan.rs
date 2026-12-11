@@ -59,14 +59,20 @@ struct Lent {
     expires_at: SystemTime,
 }
 
-/// Tokens lent to apps, keyed by app and character. Separate from Sovrel's own token cache.
+/// Tokens lent to apps and add-ons, keyed by borrower (an app's or an add-on's id) and
+/// character. Separate from Sovrel's own token cache.
 #[derive(Default)]
 pub struct LoanCache {
     entries: Mutex<HashMap<(Uuid, i64), Lent>>,
 }
 
 impl LoanCache {
-    fn get(&self, client: Uuid, character: i64, scopes: &[String]) -> Option<(String, u64)> {
+    pub(crate) fn get(
+        &self,
+        client: Uuid,
+        character: i64,
+        scopes: &[String],
+    ) -> Option<(String, u64)> {
         let now = SystemTime::now();
         let mut entries = self.entries.lock().ok()?;
         let hit = entries.get(&(client, character))?;
@@ -78,7 +84,7 @@ impl LoanCache {
         Some((hit.token.as_str().to_string(), left))
     }
 
-    fn put(
+    pub(crate) fn put(
         &self,
         client: Uuid,
         character: i64,
@@ -119,7 +125,7 @@ fn no_token() -> Response {
 
 /// The categories that can be lent: the app's, agreed by the pilot, not switched off for the
 /// character, and fully in its token. Catalogue order.
-pub(super) fn lendable(
+pub(crate) fn lendable(
     app: &[String],
     agreed: &[String],
     restricted: &[String],
@@ -136,7 +142,7 @@ pub(super) fn lendable(
 }
 
 /// The scopes to ask CCP for: the categories' scopes the token really holds. Sorted.
-pub(super) fn loan_scopes(categories: &[&str], granted_scopes: &[String]) -> Vec<String> {
+pub(crate) fn loan_scopes(categories: &[&str], granted_scopes: &[String]) -> Vec<String> {
     scopes::scopes_of(categories)
         .into_iter()
         .filter(|s| granted_scopes.iter().any(|g| g == s))

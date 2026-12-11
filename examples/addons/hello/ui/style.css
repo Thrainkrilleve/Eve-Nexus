@@ -8,3 +8,4 @@ strong { color: var(--accent); }
 button { margin-right: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 .note { color: #94a3b8; font-size: 12px; }
+h3 { margin: 16px 0 6px; font-size: 15px; }

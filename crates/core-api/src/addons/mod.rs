@@ -13,6 +13,7 @@
 
 pub mod cli;
 pub mod net;
+pub mod org;
 pub mod package;
 pub mod pages;
 pub mod runtime;
@@ -64,6 +65,12 @@ pub fn router() -> Router<AppState> {
             "/admin/addons/{slug}/jobs/{name}/run",
             post(schedule::run_now),
         )
+        .route("/admin/addons/{slug}/discord", put(org::set_webhook))
+        .route("/me/addon-consents", get(org::my_consents))
+        .route(
+            "/me/addon-consents/{slug}",
+            put(org::agree).delete(org::withdraw),
+        )
         .merge(pages::api_router())
         .route(
             "/addons/{slug}",
@@ -100,6 +107,9 @@ struct AddonView {
     used_bytes: i64,
     quota_bytes: i64,
     jobs: Vec<schedule::JobView>,
+    /// It posts to Discord, and whether an admin set its channel.
+    discord: bool,
+    discord_set: bool,
     installed_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
     uninstalled_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -119,6 +129,7 @@ type AddonRow = (
     chrono::DateTime<chrono::Utc>,
     Option<chrono::DateTime<chrono::Utc>>,
     i64,
+    bool,
 );
 
 async fn list(
@@ -130,7 +141,8 @@ async fn list(
         "SELECT a.id, a.slug, a.name, a.version, a.author, a.homepage, a.signing_key, a.status,
                 a.manifest, a.installed_at, a.updated_at, a.uninstalled_at,
                 COALESCE((SELECT SUM(octet_length(k.key) + octet_length(k.value))
-                          FROM addon_kv k WHERE k.addon_id = a.id), 0)::BIGINT
+                          FROM addon_kv k WHERE k.addon_id = a.id), 0)::BIGINT,
+                EXISTS (SELECT 1 FROM addon_discord d WHERE d.addon_id = a.id)
          FROM addons a ORDER BY a.status = 'uninstalled', a.name",
     )
     .fetch_all(&state.db)
@@ -153,6 +165,8 @@ async fn list(
                     status: r.7,
                     capabilities: package::capabilities(&m),
                     used_bytes: r.12,
+                    discord: m.sovrel.discord,
+                    discord_set: r.13,
                     jobs: jobs.extract_if(.., |j| j.addon_id == r.0).collect(),
                     quota_bytes: i64::from(m.storage.quota_mb) * 1024 * 1024,
                     installed_at: r.9,
@@ -895,6 +909,8 @@ async fn call(
     let target = runtime::Target {
         id,
         slug: slug.clone(),
+        name: m.name.clone(),
+        reads: m.sovrel.clone(),
         wasm_sha256: sha,
         quota_mb: m.storage.quota_mb,
         hosts: m.network.hosts.clone(),
@@ -905,7 +921,7 @@ async fn call(
         query,
         body,
     };
-    match runtime::handle(&state.db, &target, caller, req).await {
+    match runtime::handle(&state, &target, caller, req).await {
         Ok(resp) => {
             if resp.body.len() > MAX_RESPONSE {
                 return json_error(StatusCode::BAD_GATEWAY, "The add-on's answer is over 1 MB");

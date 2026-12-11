@@ -252,8 +252,9 @@ pub async fn saved_choice<'e, E: sqlx::PgExecutor<'e>>(db: E) -> Result<ScopeCho
     Ok(parse_scope_choice(stored.as_ref()))
 }
 
-/// What needs each category now: modules that are on, and enabled apps that borrow it. Each
-/// reason is a name to show ("Fleets and PAPs module", "Wormies app").
+/// What needs each category now: modules that are on, and enabled apps and add-ons that borrow
+/// it. Each reason is a name to show ("Fleets and PAPs module", "Wormies app", "zKill feed
+/// add-on").
 pub async fn needs(db: &PgPool) -> Result<BTreeMap<&'static str, Vec<String>>, sqlx::Error> {
     let mut out: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
     let on = crate::modules::states(db).await?;
@@ -278,6 +279,24 @@ pub async fn needs(db: &PgPool) -> Result<BTreeMap<&'static str, Vec<String>>, s
         for c in cats {
             if let Some(cat) = category(&c) {
                 out.entry(cat.key).or_default().push(format!("{name} app"));
+            }
+        }
+    }
+    let addons: Vec<(String, serde_json::Value)> = sqlx::query_as(
+        "SELECT name, manifest->'sovrel'->'esi_categories' FROM addons
+         WHERE status = 'enabled'
+           AND jsonb_array_length(COALESCE(manifest->'sovrel'->'esi_categories', '[]')) > 0
+         ORDER BY name",
+    )
+    .fetch_all(db)
+    .await?;
+    for (name, cats) in addons {
+        let cats: Vec<String> = serde_json::from_value(cats).unwrap_or_default();
+        for c in cats {
+            if let Some(cat) = category(&c) {
+                out.entry(cat.key)
+                    .or_default()
+                    .push(format!("{name} add-on"));
             }
         }
     }

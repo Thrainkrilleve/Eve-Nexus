@@ -100,16 +100,16 @@ async fn claim(db: &PgPool) -> Result<Vec<Claimed>, sqlx::Error> {
     .await
 }
 
-pub fn spawn(db: PgPool) {
+pub fn spawn(state: AppState) {
     tokio::spawn(async move {
         let mut tick = tokio::time::interval(TICK);
         loop {
             tick.tick().await;
-            match claim(&db).await {
+            match claim(&state.db).await {
                 Ok(due) => {
                     for job in due {
-                        let db = db.clone();
-                        tokio::spawn(async move { run(&db, job).await });
+                        let state = state.clone();
+                        tokio::spawn(async move { run(&state, job).await });
                     }
                 }
                 Err(e) => tracing::warn!(error = %e, "Could not look for add-on jobs"),
@@ -127,7 +127,8 @@ enum Outcome {
     Skipped,
 }
 
-async fn run(db: &PgPool, (id, name, slug, manifest, sha): Claimed) {
+async fn run(state: &AppState, (id, name, slug, manifest, sha): Claimed) {
+    let db = &state.db;
     let outcome = match (
         serde_json::from_value::<Manifest>(manifest),
         <[u8; 32]>::try_from(sha),
@@ -136,11 +137,13 @@ async fn run(db: &PgPool, (id, name, slug, manifest, sha): Claimed) {
             let target = runtime::Target {
                 id,
                 slug,
+                name: m.name.clone(),
+                reads: m.sovrel.clone(),
                 wasm_sha256: sha,
                 quota_mb: m.storage.quota_mb,
                 hosts: m.network.hosts,
             };
-            match runtime::run_job(db, &target, name.clone()).await {
+            match runtime::run_job(state, &target, name.clone()).await {
                 Ok(Ok(())) => Outcome::Ok,
                 Ok(Err(e)) => Outcome::Failed(e),
                 Err(runtime::CallError::Busy) => Outcome::Skipped,

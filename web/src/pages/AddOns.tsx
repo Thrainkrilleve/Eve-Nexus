@@ -30,6 +30,8 @@ interface Addon {
   used_bytes: number;
   quota_bytes: number;
   jobs: Job[];
+  discord: boolean;
+  discord_set: boolean;
   installed_at: string;
   updated_at: string;
   uninstalled_at: string | null;
@@ -290,6 +292,7 @@ function AddonCard({ addon: a, onChanged }: { addon: Addon; onChanged: () => voi
       </div>
       <Capabilities items={a.capabilities} />
       {a.jobs.length > 0 && <Jobs slug={a.slug} jobs={a.jobs} on={on} act={act} />}
+      {a.discord && <DiscordChannel slug={a.slug} set={a.discord_set} act={act} />}
       <p className="text-xs text-slate-500">
         Storage: {size(a.used_bytes)} of {size(a.quota_bytes)} · installed {when(a.installed_at)} · updated {when(a.updated_at)}
       </p>
@@ -383,6 +386,41 @@ function Jobs({ slug, jobs, on, act }: { slug: string; jobs: Job[]; on: boolean;
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+function DiscordChannel({ slug, set, act }: { slug: string; set: boolean; act: (f: () => Promise<unknown>) => Promise<void> }) {
+  const [url, setUrl] = useState("");
+  const save = (value: string | null) =>
+    void act(async () => {
+      await apiSend("PUT", `/api/v1/admin/addons/${encodeURIComponent(slug)}/discord`, { url: value });
+      setUrl("");
+    });
+  return (
+    <div>
+      <span className={label}>Discord channel</span>
+      <p className="mb-2 text-xs text-slate-400">
+        {set
+          ? "Set. It posts there as its own name, with mentions off. Paste a new webhook to move it."
+          : "Not set: its posts are refused. Paste a webhook from the channel's Integrations → Webhooks."}
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <input
+          className="min-w-64 flex-1 rounded-md border border-line bg-canvas px-2.5 py-1.5 text-sm text-slate-100"
+          placeholder="https://discord.com/api/webhooks/…"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+        />
+        <button className={ghostBtn} disabled={!url.trim()} onClick={() => save(url.trim())}>
+          Save
+        </button>
+        {set && (
+          <button className={ghostBtn} onClick={() => save(null)}>
+            Clear
+          </button>
+        )}
+      </div>
     </div>
   );
 }

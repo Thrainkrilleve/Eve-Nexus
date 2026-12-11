@@ -3,10 +3,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Puzzle } from "lucide-react";
+import { KeyRound, Puzzle } from "lucide-react";
 import { useT } from "../i18n";
 import { useMe } from "../lib/me";
 import { useAddonPages } from "../lib/addonPages";
+import { apiGet, apiSend, errorMessage } from "../lib/api";
+import { type AddonConsent, laterKey, needsConsent } from "../lib/addonConsents";
 
 /** Messages a page sends through `sovrel-addon.js` (crates/core-api/src/addons/). */
 type BridgeMessage =
@@ -53,6 +55,20 @@ export function AddonPage() {
   const pages = useAddonPages(!!me && !me.guest && !me.local);
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(600);
+  // undefined while loading; null when nothing needs agreeing.
+  const [consent, setConsent] = useState<AddonConsent | null | undefined>(undefined);
+  const [consentError, setConsentError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setConsent(undefined);
+    apiGet<AddonConsent[]>("/api/v1/me/addon-consents")
+      .then((all) => {
+        const c = all.find((x) => x.slug === slug);
+        setConsent(c && needsConsent(c) && !sessionStorage.getItem(laterKey(slug)) ? c : null);
+      })
+      // The page works without lending; don't block it on this.
+      .catch(() => setConsent(null));
+  }, [slug]);
 
   const path = rest.replace(/\/+$/, "");
   const page = pages?.pages.find((p) => p.slug === slug && p.path === path);
@@ -114,7 +130,7 @@ export function AddonPage() {
     return () => window.removeEventListener("message", listener);
   }, [page, slug, navigate, main?.character_id, main?.character_name, permissions]);
 
-  if (!pages) return <p className="text-xs text-slate-500">{t("addonPage.loading")}</p>;
+  if (!pages || consent === undefined) return <p className="text-xs text-slate-500">{t("addonPage.loading")}</p>;
   if (!page) {
     return (
       <div className="rounded-xl border border-line bg-surface p-6">
@@ -123,6 +139,47 @@ export function AddonPage() {
       </div>
     );
   }
+  if (consent) {
+    const later = () => {
+      sessionStorage.setItem(laterKey(slug), "1");
+      setConsent(null);
+    };
+    const allow = () => {
+      setConsentError(null);
+      apiSend("PUT", `/api/v1/me/addon-consents/${encodeURIComponent(slug)}`)
+        .then(() => setConsent(null))
+        .catch((e) => setConsentError(errorMessage(e)));
+    };
+    return (
+      <div className="mx-auto max-w-xl space-y-4 rounded-2xl border border-line bg-surface p-6">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-5 w-5 text-accent" aria-hidden="true" />
+          <h1 className="text-lg font-bold text-slate-100">{t("addonPage.consent.title", { addon: consent.name })}</h1>
+        </div>
+        <p className="text-sm text-slate-300">{t("addonPage.consent.asks")}</p>
+        <ul className="list-inside list-disc text-sm text-slate-200">
+          {consent.categories.map((c) => (
+            <li key={c.key}>{c.label}</li>
+          ))}
+        </ul>
+        <p className="text-sm text-slate-400">{t("addonPage.consent.how")}</p>
+        <p className="text-xs text-slate-500">{t("addonPage.consent.undo")}</p>
+        {consentError && <p className="text-sm text-red-400">{consentError}</p>}
+        <div className="flex gap-2">
+          <button
+            onClick={allow}
+            className="inline-flex items-center gap-1.5 rounded-md bg-accent px-3.5 py-1.5 text-xs font-semibold text-canvas hover:brightness-110"
+          >
+            {t("addonPage.consent.allow")}
+          </button>
+          <button onClick={later} className="rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600">
+            {t("addonPage.consent.later")}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-3">
       <div className="flex items-center gap-2">

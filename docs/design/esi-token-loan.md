@@ -92,6 +92,13 @@ With the same change, userinfo carries what mapper-style apps built for Alliance
 - `app_access: true`, always. Sovrel only issues tokens and answers userinfo while the app's
   access rules let the pilot in, so an app that wants a gate claim can point at this one.
 
+## Add-ons
+
+Add-ons installed in Sovrel borrow the same way, through the `esi-token` host call instead of
+this endpoint: the admin approves the categories at install, each pilot agrees on the add-on's
+consent screen, and the character's switches apply. Their loans are recorded in the same table
+with `addon_id`, and show on **Connected Services**. See [add-ons](addons.md).
+
 ## Not built
 
 - Contracts, structures or other data **about other pilots** for an app. A loan is always for

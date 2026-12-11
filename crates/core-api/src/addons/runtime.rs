@@ -10,6 +10,7 @@
 //!   job (epoch interruption, ticked every 100 ms); at most [`CONCURRENCY`] calls of one add-on
 //!   at once, requests and jobs together.
 //! - **Network.** `fetch` reaches only the hosts the admin approved ([`super::net`]).
+//! - **Sovrel.** Members, ESI tokens and Discord only as approved ([`super::org`]).
 //! - **Compiled once.** A component is compiled the first time it runs in this process (or at
 //!   install) and kept by the sha256 of its `addon.wasm`.
 //!
@@ -35,6 +36,14 @@ wasmtime::component::bindgen!({
 pub use sovrel::addon::host::Level;
 use sovrel::addon::kv::Op;
 pub use sovrel::addon::net::{HttpRequest, HttpResponse};
+pub use sovrel::addon::org::{
+    Character as OrgCharacter, LentToken as OrgEsiToken, Member as OrgMember, Named as OrgNamed,
+    Slugged as OrgSlugged,
+};
+
+use super::org::{self, Who};
+use super::package::Reads;
+use crate::AppState;
 pub use sovrel::addon::types::Caller;
 
 pub const MEMORY_BYTES: usize = 64 * 1024 * 1024;
@@ -132,6 +141,8 @@ pub struct Ctx {
     hosts: Vec<String>,
     quota_bytes: i64,
     db: PgPool,
+    state: AppState,
+    who: Who,
     rt: tokio::runtime::Handle,
 }
 
@@ -145,6 +156,41 @@ impl WasiView for Ctx {
 }
 
 impl sovrel::addon::types::Host for Ctx {}
+
+impl sovrel::addon::org::Host for Ctx {
+    fn characters(&mut self, account_id: String) -> Result<Vec<OrgCharacter>, String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt
+            .block_on(async { org::characters(state, who, &account_id).await })
+    }
+
+    fn members(&mut self) -> Result<Vec<OrgMember>, String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt.block_on(async { org::members(state, who).await })
+    }
+
+    fn groups(&mut self) -> Result<Vec<OrgSlugged>, String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt.block_on(async { org::groups(state, who).await })
+    }
+
+    fn states(&mut self) -> Result<Vec<OrgSlugged>, String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt.block_on(async { org::states(state, who).await })
+    }
+
+    fn esi_token(&mut self, character_id: i64) -> Result<OrgEsiToken, String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt
+            .block_on(async { org::esi_token(state, who, character_id).await })
+    }
+
+    fn discord_send(&mut self, text: String) -> Result<(), String> {
+        let (state, who) = (&self.state, &self.who);
+        self.rt
+            .block_on(async { org::discord_send(state, who, &text).await })
+    }
+}
 
 impl sovrel::addon::net::Host for Ctx {
     fn fetch(&mut self, req: HttpRequest) -> Result<HttpResponse, String> {
@@ -315,6 +361,9 @@ impl sovrel::addon::kv::Host for Ctx {
 pub struct Target {
     pub id: Uuid,
     pub slug: String,
+    pub name: String,
+    /// `[sovrel]` from its manifest: what it may read.
+    pub reads: Reads,
     pub wasm_sha256: [u8; 32],
     pub quota_mb: u32,
     /// `network.hosts` from its manifest.
@@ -334,12 +383,12 @@ pub enum CallError {
 /// Calls the add-on's `handle-request`. Log lines (its own, and Sovrel's note when the call
 /// fails) are written to its log.
 pub async fn handle(
-    db: &PgPool,
+    state: &AppState,
     target: &Target,
     caller: Caller,
     request: Request,
 ) -> Result<Response, CallError> {
-    match invoke(db, target, Work::Request(caller, request)).await? {
+    match invoke(state, target, Work::Request(caller, request)).await? {
         Done::Response(r) => Ok(r),
         Done::Job(_) => unreachable!("a request answers with a response"),
     }
@@ -347,11 +396,11 @@ pub async fn handle(
 
 /// Runs one of the add-on's jobs: `Ok(Err(..))` is the job's own error.
 pub async fn run_job(
-    db: &PgPool,
+    state: &AppState,
     target: &Target,
     name: String,
 ) -> Result<Result<(), String>, CallError> {
-    match invoke(db, target, Work::Job(name)).await? {
+    match invoke(state, target, Work::Job(name)).await? {
         Done::Job(r) => Ok(r),
         Done::Response(_) => unreachable!("a job answers with its result"),
     }
@@ -367,7 +416,8 @@ enum Done {
     Job(Result<(), String>),
 }
 
-async fn invoke(db: &PgPool, target: &Target, work: Work) -> Result<Done, CallError> {
+async fn invoke(state: &AppState, target: &Target, work: Work) -> Result<Done, CallError> {
+    let db = &state.db;
     let slot = {
         let mut slots = runtime().slots.lock().expect("slot lock");
         slots
@@ -426,6 +476,17 @@ async fn invoke(db: &PgPool, target: &Target, work: Work) -> Result<Done, CallEr
         hosts: target.hosts.clone(),
         quota_bytes: i64::from(target.quota_mb) * 1024 * 1024,
         db: db.clone(),
+        state: state.clone(),
+        who: Who {
+            addon_id: target.id,
+            slug: target.slug.clone(),
+            name: target.name.clone(),
+            reads: target.reads.clone(),
+            caller: match &work {
+                Work::Request(c, _) => c.account_id.parse().ok(),
+                Work::Job(_) => None,
+            },
+        },
         rt: tokio::runtime::Handle::current(),
     };
     let engine = runtime().engine.clone();

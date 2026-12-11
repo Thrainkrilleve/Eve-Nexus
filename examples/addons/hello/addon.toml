@@ -3,8 +3,8 @@
 
 slug = "hello"
 name = "Hello"
-version = "0.3.0"
-description = "Greets the pilot, counts their visits and shows how many pilots are online in EVE. An example add-on."
+version = "0.4.0"
+description = "Greets the pilot, counts their visits, shows how many pilots are online in EVE and where your main is. An example add-on."
 author = "Sovrel"
 homepage = "https://github.com/Thrainkrilleve/Sovrel"
 sovrel_version = ">=0.5"
@@ -23,6 +23,11 @@ every = "5m"
 
 [network]
 hosts = ["esi.evetech.net"]
+
+[sovrel]
+members = true
+esi_categories = ["location"]
+discord = true
 
 [storage]
 quota_mb = 1
