@@ -1,0 +1,5 @@
+# Old addresses from the MkDocs site on Read the Docs, which lived under /en/main/.
+# Every page kept its path, so one rule covers all of them, in every language.
+# This file is read by Cloudflare Pages (and Netlify); other hosts serve it as a plain file.
+/en/main/* /:splat 301
+/en/main /  301

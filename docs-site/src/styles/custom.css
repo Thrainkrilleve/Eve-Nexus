@@ -1,0 +1,7 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+/* Keep setting names like EVE_CLIENT_SECRET on one line in the first table column. */
+.sl-markdown-content table td:first-child code {
+  white-space: nowrap;
+}
