@@ -218,7 +218,7 @@ To check that a token is still good, call `/ext/v1/me`.
 A confidential app can borrow a short-lived ESI access token for one of a pilot's characters,
 so it needs no EVE application of its own. The admin ticks the categories the app may borrow
 on its client, the pilot agrees on the consent screen, and the character must share the
-category on **Characters**. Call it from your server, never from a browser:
+category on **Characters & Tokens**. Call it from your server, never from a browser:
 
 ```sh
 curl -s https://auth.example.com/ext/v1/esi-token \

@@ -174,7 +174,7 @@ host work.
 | Update policy, last update, its result, a rollback if there was one | Written by `sovrel update` | Planned |
 | Image digest and schema version | The running process | Planned |
 | Job queue: waiting, failed, each failure's last error | `background_jobs` | Planned |
-| Tunnel: connected, restarts | The tunnel supervisor | Planned |
+| Tunnel: connected, restarts | The `cloudflared` service (Sovrel no longer runs the connector, so how it reads this is open) | Planned |
 | Disk free on the backup volume | The `backup` service's status | Planned |
 | **Commands**: a pop-out cheat sheet of the host commands, for the host this install runs on | Static text | Planned |
 
@@ -233,7 +233,7 @@ because those things aren't on the web.
 |---|---|
 | Daily backups with a read-back check and retention, status on System Health | `backup` service, `docker/backup/backup.sh`, `backup_status.rs` |
 | Update check (no install) | `update_check.rs`, System Health |
-| Signed release images on GHCR, verifiable with cosign | Release workflow; [Installation](../wiki/Installation.md#verifying-a-release) |
+| Signed release images on GHCR, verifiable with cosign | Release workflow; [Installation](../wiki/Installation.md#recommended-the-signed-release-image) |
 | Maintenance mode and emergency revoke, typed phrase | Admin → Emergency, `emergency.rs` |
 | Migrations at start, as the owner when `DATABASE_MIGRATE_URL` is set | `main.rs`, `docker-compose.yml` |
 | Local admin, MFA reset and add-on kit commands | `core-api admin`, `core-api mfa-reset`, `core-api addon` |
