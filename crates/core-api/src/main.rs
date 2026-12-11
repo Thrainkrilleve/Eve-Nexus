@@ -27,6 +27,7 @@ mod jobs;
 mod leadership;
 mod local_admin;
 mod local_admin_cli;
+mod menu_layout;
 mod mfa;
 mod modules;
 mod oidc;
@@ -322,6 +323,7 @@ async fn async_main(
         .merge(smart_groups::router())
         .merge(scopes::router())
         .merge(modules::router())
+        .merge(menu_layout::router())
         .merge(addons::router())
         .merge(org::router())
         .merge(home::router())
