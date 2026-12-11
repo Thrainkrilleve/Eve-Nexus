@@ -43,11 +43,11 @@
 |---|---|
 | 安装 Sovrel | [安装](wiki/Installation.md)（先查看[要求](wiki/Requirements.md)） |
 | 运行、更新或备份 Sovrel | [运维](wiki/Operations.md) |
+| 了解飞行员、领导和管理员能做什么 | [使用 Sovrel](wiki/Using-Sovrel.md) |
 | 修复问题 | [故障排除](wiki/Troubleshooting.md)，然后[获取帮助](wiki/Getting-Help.md) |
-| 将其他应用连接到 Sovrel | [OIDC 提供方](wiki/Connecting-Apps.md)和[读取 API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| 将其他应用连接到 Sovrel | [连接应用](wiki/Connecting-Apps.md) |
+| 编写插件 | [编写插件](wiki/Writing-Add-ons.md) |
 | 了解 Sovrel 如何保护数据 | [威胁模型](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
-
-这些链接后面的页面尚未翻译，会以英文显示。
 
 源代码和发布版本在 [GitHub](https://github.com/Thrainkrilleve/Sovrel) 上。
 Sovrel 采用 GNU Affero 通用公共许可证 v3.0。

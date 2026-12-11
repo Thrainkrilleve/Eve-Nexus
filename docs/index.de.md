@@ -48,11 +48,11 @@ Es ist kostenlos und quelloffen.
 |---|---|
 | Sovrel installieren | [Installation](wiki/Installation.md) (prüfe zuerst die [Voraussetzungen](wiki/Requirements.md)) |
 | Sovrel betreiben, aktualisieren oder sichern | [Betrieb](wiki/Operations.md) |
+| Erfahren, was Piloten, Leiter und Admins tun können | [Sovrel benutzen](wiki/Using-Sovrel.md) |
 | Etwas reparieren | [Fehlerbehebung](wiki/Troubleshooting.md), dann [Hilfe bekommen](wiki/Getting-Help.md) |
-| Eine andere App mit Sovrel verbinden | [OIDC-Anbieter](wiki/Connecting-Apps.md) und [Lese-API](wiki/Connecting-Apps.md#read-what-the-pilot-shares) |
+| Eine andere App mit Sovrel verbinden | [Apps anbinden](wiki/Connecting-Apps.md) |
+| Ein Add-on schreiben | [Add-ons schreiben](wiki/Writing-Add-ons.md) |
 | Prüfen, wie Sovrel Daten schützt | [Bedrohungsmodell](https://github.com/Thrainkrilleve/Sovrel/blob/main/docs/security/threat-model.md) |
-
-Die Seiten hinter diesen Links sind noch nicht übersetzt und erscheinen auf Englisch.
 
 Quellcode und Releases liegen auf [GitHub](https://github.com/Thrainkrilleve/Sovrel).
 Sovrel steht unter der GNU Affero General Public License v3.0.

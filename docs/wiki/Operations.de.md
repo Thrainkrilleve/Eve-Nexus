@@ -431,7 +431,7 @@ FROM audit_logs WHERE action = 'character.profile_viewed' ORDER BY id DESC LIMIT
 
 ### Mitglieder und Compliance
 
-**Mitglieder** (unter Management) erscheint für alle, die eine Seite leiten. Wähle eine Seite, die du leitest, um
+**Mitglieder** (unter Verwaltung) erscheint für alle, die eine Seite leiten. Wähle eine Seite, die du leitest, um
 jeden Piloten zu sehen, dessen Main in ihr oder darunter ist, eine Zeile pro Pilot mit seinen Charakteren
 darunter eingeklappt. Jede Zeile listet ihre Prüfungen:
 
@@ -494,11 +494,11 @@ Blacklist zu setzen sperrt diesem Charakter die Anmeldung, beendet die Sitzungen
 Tokens und stuft das Konto auf den Standard-State zurück. Corporation-Einträge, Allianz-Einträge und
 die Allianztabelle sperren die Anmeldung nicht; sie tauchen in Berichten auf. Einen Leiter, der nicht unter dir steht,
 kannst du nicht auf die Blacklist setzen. Setze ein Mitglied über seinen Tab Report auf die Blacklist, oder füge einen beliebigen Charakter,
-eine Corporation oder Allianz per Name unter **Admin → Blacklist** hinzu. Gründe können auf
+eine Corporation oder Allianz per Name unter **Admin → Sperrliste** hinzu. Gründe können auf
 `blacklist.view_restricted` oder `blacklist.view_ultra_restricted` beschränkt werden, und einen Eintrag oberhalb
 deiner Stufe kannst du weder ändern noch entfernen. Einträge aus der Allianztabelle sind in Sovrel schreibgeschützt.
 
-**HR → HR Audit Queue** (`hr.applications.act`): alle Angemeldeten, die noch nicht in einem Mitglieds-
+**HR → HR-Prüfliste** (`hr.applications.act`): alle Angemeldeten, die noch nicht in einem Mitglieds-
 State sind. Die Berichtsspalten brauchen zusätzlich `hr.audit.view`. Beanspruche einen Bewerber; nur die
 Person, die ihn beansprucht hat, kann annehmen, ablehnen oder freigeben, und ein zweiter Anspruch wird abgewiesen.
 Notizen werden als Verlauf aufbewahrt, nicht überschrieben. Das hält die Entscheidung fest; die Mitgliedschaft selbst
@@ -506,8 +506,8 @@ folgt weiter den State-Regeln. Jede Aktion und jeder Blick auf die Warteschlange
 
 ### Rekrutierung und Bewerbungen
 
-Jede Corporation kann eine öffentliche **Rekrutierungsseite** haben. Ihre Leiter öffnen **Management →
-Applications**, wählen die Corporation unter *Recruiting pages* und schreiben eine Überschrift, ein
+Jede Corporation kann eine öffentliche **Rekrutierungsseite** haben. Ihre Leiter öffnen **Verwaltung →
+Bewerbungen**, wählen die Corporation unter *Recruiting pages* und schreiben eine Überschrift, ein
 *About us*, Anforderungen und bis zu 30 Fragen (kurzer Text, langer Text oder Auswahl). Hake
 *Open* an, um sie unter `/join` und auf der Anmeldeseite zu listen; der Link zur Seite steht neben dem Kästchen.
 Holding-Corporations und Allianzseiten können nicht rekrutieren.
@@ -532,7 +532,7 @@ Holding-Corporations und Allianzseiten können nicht rekrutieren.
 
 ### Corporation-Wallets
 
-**Corp-Wallets** (unter Management) erscheint für alle, die eine Seite leiten. Eine Corporation-Seite
+**Corp-Wallets** (unter Verwaltung) erscheint für alle, die eine Seite leiten. Eine Corporation-Seite
 zeigt ihre eigene Wallet; eine Allianz- oder Koalitionsseite (Allianzen haben in EVE keine Wallet) summiert
 jede verbundene Corporation darunter, und du kannst eine Corporation wählen, um sie einzeln zu sehen.
 Ansichten: eine **Breakdown** der ISK-Ein- und -Ausgänge pro Tag und nach Eintragsart, das **Journal** (nach
@@ -556,7 +556,7 @@ Scope erlauben** (siehe [Installation](Installation.md)), sonst lehnt EVE die Ve
 
 ### Strukturen
 
-**Strukturen** (unter Operations) erscheint für alle, die eine Seite leiten, wie Corp-Wallets. Sie
+**Strukturen** (unter Operationen) erscheint für alle, die eine Seite leiten, wie Corp-Wallets. Sie
 listet die Upwell-Strukturen der verbundenen Corporations mit ihrem Zustand, Reinforcement-Timer
 (EVE-Zeit), verbleibendem Treibstoff und Diensten sowie die Strukturbenachrichtigungen der letzten 90 Tage.
 
@@ -592,7 +592,7 @@ Spieler und werden maskiert.
 
 ### Timer-Board
 
-**Timer-Board** (unter Operations) steht jedem Piloten offen. Es listet die Struktur- und
+**Timer-Board** (unter Operationen) steht jedem Piloten offen. Es listet die Struktur- und
 Souveränitätstimer, die für seine Corporation, Allianz und Koalition eingetragen wurden, mit der Zeit in EVE-
 Zeit und einem Countdown, und hält vergangene Timer 48 Stunden lang.
 
@@ -636,7 +636,7 @@ außer dem gewählten Ping kann jemanden erwähnen.
 
 ### Flotten und PAPs
 
-**Operations → Flotten & PAPs** hält fest, wer in einer Flotte war.
+**Operationen → Flotten & PAPs** hält fest, wer in einer Flotte war.
 
 - **Wer Flotten anlegt:** Piloten mit `ops.fleets.manage` (gib sie einer FC-Gruppe unter **Admin →
   Zugriffskontrolle**) für ihre eigene Corporation, Allianz oder Koalition; Leiter für die Seiten,
@@ -655,7 +655,7 @@ außer dem gewählten Ping kann jemanden erwähnen.
 
 ### Doktrinen und Fittings
 
-**Operations → Doktrinen** listet die Schiffe und Fits, die eure Gruppen fliegen.
+**Operationen → Doktrinen** listet die Schiffe und Fits, die eure Gruppen fliegen.
 
 - **Wer verwaltet:** Piloten mit `ops.doctrines.manage` (*Create and edit doctrines*, gib sie einer
   Fitting- oder FC-Gruppe unter **Admin → Zugriffskontrolle**) für ihre eigene Corporation, Allianz oder
@@ -685,7 +685,7 @@ außer dem gewählten Ping kann jemanden erwähnen.
 
 ### Schiffsersatz (SRP)
 
-**Mein SRP** und **Management → SRP Payouts**.
+**Mein SRP** und **Verwaltung → SRP-Auszahlungen**.
 
 - **Beantragen:** Piloten beantragen einen Verlust ihrer eigenen Charaktere aus den letzten 30 Tagen. Verluste von
   Charakteren, die *Kills* teilen, werden aufgelistet; jeden anderen Verlust kann man beantragen, indem man seinen ESI-
@@ -700,7 +700,7 @@ außer dem gewählten Ping kann jemanden erwähnen.
 - Anträge, Entscheidungen, Zahlungen und Exporte werden im Audit-Log protokolliert.
 ### Buyback
 
-**Operations → Buyback** kauft Piloten Items zu einem Anteil des Jita-Preises ab.
+**Operationen → Buyback** kauft Piloten Items zu einem Anteil des Jita-Preises ab.
 
 - **Einrichten:** Leiter einer Seite und deren Mitglieder mit `ops.buyback.manage` (*Run buyback
   programs*) starten ein Programm. Lege fest:
@@ -1034,7 +1034,7 @@ Ein Kontobereich zeigt:
 
 Piloten können ihren Main auch selbst unter **Charaktere → Make main** ändern.
 
-Die Blacklist liegt unter **Admin → Blacklist**: Charaktere auf der Blacklist können sich nicht anmelden.
+Die Blacklist liegt unter **Admin → Sperrliste**: Charaktere auf der Blacklist können sich nicht anmelden.
 
 ## Audit-Log
 
