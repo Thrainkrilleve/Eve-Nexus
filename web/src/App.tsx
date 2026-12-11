@@ -37,6 +37,7 @@ import { Privacy } from "./pages/Privacy";
 import { AdminLogin } from "./pages/AdminLogin";
 import { StepUpProvider } from "./components/StepUp";
 import { NAV_ITEMS, type NavItem } from "./nav";
+import { AddonPage } from "./pages/AddonPage";
 import { MeProvider, guestAllowed, hasPermission, localAllowed, moduleOff, useMe } from "./lib/me";
 import { useT } from "./i18n";
 
@@ -146,6 +147,7 @@ export function App() {
                   </Guarded>
                 }
               />
+              <Route path="/addons/:slug/*" element={<AddonPage />} />
               <Route path="*" element={<NotFound />} />
             </Route>
           </Routes>

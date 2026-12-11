@@ -470,7 +470,7 @@ pub fn capabilities(m: &Manifest) -> Vec<Capability> {
     for p in &m.pages {
         out.push(Capability {
             text: format!("Adds a page: {}", p.title),
-            active: false,
+            active: true,
         });
     }
     for j in &m.jobs {
@@ -635,7 +635,7 @@ esi_categories = ["killmails"]
         let caps = capabilities(&p.manifest);
         assert!(
             caps.iter()
-                .any(|c| c.text == "Adds a page: Kill feed" && !c.active)
+                .any(|c| c.text == "Adds a page: Kill feed" && c.active)
         );
         assert!(caps.iter().any(|c| c.text == "Talks to zkillboard.com"));
         assert!(caps.iter().any(|c| {

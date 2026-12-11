@@ -13,6 +13,7 @@
 
 pub mod cli;
 pub mod package;
+pub mod pages;
 pub mod runtime;
 
 use axum::{
@@ -57,6 +58,7 @@ pub fn router() -> Router<AppState> {
         .route("/admin/addons/{slug}", axum::routing::delete(uninstall))
         .route("/admin/addons/{slug}/status", put(set_status))
         .route("/admin/addons/{slug}/logs", get(logs))
+        .merge(pages::api_router())
         .route(
             "/addons/{slug}",
             any(call).layer(DefaultBodyLimit::max(MAX_REQUEST)),

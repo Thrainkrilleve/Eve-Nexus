@@ -40,7 +40,7 @@ services:
 
   sovrel:
     build: .
-    image: sovrel:0.3.0
+    image: sovrel:0.4.0
     restart: unless-stopped
     depends_on:
       postgres:
@@ -130,7 +130,7 @@ services:
     build:
       context: .
       dockerfile: docker/cloudflared/Dockerfile
-    image: sovrel-cloudflared:0.3.0
+    image: sovrel-cloudflared:0.4.0
     restart: unless-stopped
     depends_on:
       - sovrel

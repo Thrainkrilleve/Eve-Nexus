@@ -3,11 +3,16 @@
 
 slug = "hello"
 name = "Hello"
-version = "0.1.0"
-description = "Greets the pilot and counts their visits. An example add-on."
+version = "0.2.0"
+description = "Greets the pilot and counts their visits, on its own page. An example add-on."
 author = "Sovrel"
 homepage = "https://github.com/Thrainkrilleve/Sovrel"
-sovrel_version = ">=0.3"
+sovrel_version = ">=0.4"
+
+[[pages]]
+path = "visits"
+title = "Hello"
+section = "apps"
 
 [permissions]
 reset = "Reset everyone's visit counts"

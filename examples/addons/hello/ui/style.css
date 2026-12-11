@@ -1,0 +1,10 @@
+/* SPDX-FileCopyrightText: 2026 Thrainkrilleve */
+/* SPDX-License-Identifier: AGPL-3.0-only */
+
+:root { --accent: #d4a64a; color-scheme: dark; }
+body { margin: 0; padding: 16px 20px; font: 14px system-ui, sans-serif; color: #e2e8f0; background: transparent; }
+h2 { margin: 0 0 8px; font-size: 18px; }
+strong { color: var(--accent); }
+button { margin-right: 8px; padding: 6px 12px; border-radius: 8px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+.note { color: #94a3b8; font-size: 12px; }
