@@ -17,8 +17,8 @@ Sovrel 通过 Docker Compose 运行：仓库中的 `docker-compose.yml` 会启�
 ## 1. 注册 EVE 应用
 
 1. 打开 <https://developers.eveonline.com>，登录，进入 **Applications**，选择 **Create new application**。
-2. **Connection type：***Authentication & API Access*。
-3. **Permissions (scopes)：**添加 Sovrel 可能请求的所有权限范围。登录只请求身份和军团角色；其他类别由飞行员之后分享，
+2. **Connection type**：*Authentication & API Access*。
+3. **Permissions (scopes)**：添加 Sovrel 可能请求的所有权限范围。登录只请求身份和军团角色；其他类别由飞行员之后分享，
    而 EVE 会拒绝应用未允许的任何请求。你在**系统管理 → 组织 → What Sovrel asks pilots for**中关闭的类别永远不会被请求。
    完整列表（那个页面会显示实际使用的确切集合）：
 
@@ -31,7 +31,7 @@ Sovrel 通过 Docker Compose 运行：仓库中的 `docker-compose.yml` 会启�
 
     之后也可以再添加；飞行员下次登录时会获得新的权限范围。
 
-4. **Callback URL：**你的公开地址加上 `/sso/callback`。它必须与 `PUBLIC_URL` 完全一致，包括 `https://`，且末尾没有斜杠：
+4. **Callback URL**：你的公开地址加上 `/sso/callback`。它必须与 `PUBLIC_URL` 完全一致，包括 `https://`，且末尾没有斜杠：
     - 生产环境：`https://auth.example.com/sso/callback`
     - 本地测试：`http://localhost:8080/sso/callback`
 5. 保存。复制 **Client ID** 和 **Secret Key**。
@@ -74,7 +74,7 @@ SOVREL_IMAGE=ghcr.io/thrainkrilleve/sovrel@sha256:<digest from cosign verify>
 
 不设置 `SOVREL_IMAGE` 时，Compose 运行 `docker-compose.yml` 中指定的版本标签。
 
-**v0.4.0 及更早版本：**它们的 `docker-compose.yml` 会在服务器上构建镜像，并且没有 `SOVREL_IMAGE`。
+**v0.4.0 及更早版本**：它们的 `docker-compose.yml` 会在服务器上构建镜像，并且没有 `SOVREL_IMAGE`。
 要在这些版本上运行签名镜像，请在旁边创建 `docker-compose.override.yml`（Compose 会自动读取它；`!reset` 需要 Compose 2.24 或更新版本）：
 
 ```yaml
@@ -207,11 +207,11 @@ Sovrel 用保险库密钥加密保存 Cloudflare API 令牌，所以以后更改
 
 当 `PUBLIC_URL` 指向隧道时，服务器本机上的管理员仍可以使用 `http://localhost:8080`，所以即使隧道故障，你也不会把自己锁在外面。
 
-**已经有隧道了？**把 `CLOUDFLARE_TUNNEL_TOKEN` 设为它的连接器令牌：即控制台安装命令中那串很长的 `eyJ...`，而不是隧道 ID。
+**已经有隧道了**？把 `CLOUDFLARE_TUNNEL_TOKEN` 设为它的连接器令牌：即控制台安装命令中那串很长的 `eyJ...`，而不是隧道 ID。
 在 Cloudflare 控制台中把公共主机名的服务设为 `http://sovrel:8080`。隧道没有对应的 compose profile；令牌为空时连接器处于空闲状态。
 这时 系统管理 → 隧道 保持只读。
 
-**升级曾在 sovrel 容器内运行 cloudflared 的安装。**公共主机名的服务以前是 `http://127.0.0.1:8080`，也就是同一容器中的 API 进程。
+**升级曾在 sovrel 容器内运行 cloudflared 的安装**。公共主机名的服务以前是 `http://127.0.0.1:8080`，也就是同一容器中的 API 进程。
 现在连接器是另一个容器，所以这个地址是它自己的回环地址，隧道将无法到达 Sovrel。在 Cloudflare 控制台中把公共主机名的服务设为
 `http://sovrel:8080`，保留 `.env` 中的 `CLOUDFLARE_TUNNEL_TOKEN`，然后运行 `docker compose up -d`。在此变更之前通过
 系统管理 → 隧道 创建的隧道，在 Cloudflare 上仍是旧的源地址；打开 系统管理 → 隧道，再保存一次主机名（这会重写源地址），
@@ -263,7 +263,7 @@ TRUSTED_PROXIES_EXTRA=<connecting peer>
 
 方案 B 不需要这一步。
 
-**无论选择哪种方案：**`PUBLIC_URL` 必须是飞行员输入的确切地址，EVE 应用的回调必须是 `PUBLIC_URL/sso/callback`。
+**无论选择哪种方案**：`PUBLIC_URL` 必须是飞行员输入的确切地址，EVE 应用的回调必须是 `PUBLIC_URL/sso/callback`。
 切换之后，打开**系统管理 → 系统状态**。它应该显示 `Detected protocol: https`，并且没有任何警告。
 
 ## 7. 最终检查

@@ -5,7 +5,7 @@
 找到你遇到的症状，然后按修复方法操作。错误信息完全按照 Sovrel 或 CCP 显示的原文引用，所以可以在本页搜索（Ctrl+F）。
 还是解决不了？见[获取帮助](Getting-Help.md)。
 
-**首先，每次都要：**查看服务器日志（`docker compose logs --since 15m sovrel`）中的 `WARN`/`ERROR` 行，
+**首先，每次都要**：查看服务器日志（`docker compose logs --since 15m sovrel`）中的 `WARN`/`ERROR` 行，
 如果能登录，打开**系统管理 → 系统状态**。
 
 - [服务器无法启动](#server-wont-start)
@@ -144,8 +144,8 @@ CCP 的静态数据还没有导入。系统状态显示“not imported yet”。
   错误文字会说明是哪一种。每 6 小时或下次重启时会重试。
 
 ### 军团或联盟显示为数字，或显示“syncing…”
-- **数字：**加载页面时 ESI 无法访问。下次加载页面时会重试。
-- **“syncing…”：**登录时军团查询失败，而重试工作进程还没有运行（[已知限制](Operations.md#background-behaviour)）。
+- **数字**：加载页面时 ESI 无法访问。下次加载页面时会重试。
+- **“syncing…”**：登录时军团查询失败，而重试工作进程还没有运行（[已知限制](Operations.md#background-behaviour)）。
   用该角色重新登录即可解决。
 
 ### 玩家建筑（城堡、Fortizar……）没有名称

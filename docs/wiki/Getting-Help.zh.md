@@ -113,11 +113,11 @@ docker compose logs --no-color --since 15m sovrel | ForEach-Object { $_ -replace
 `install` · `sign-in` · `names-data` · `proxy-network` · `upgrade` · `bug-report` · `question` · `urgent` · `solved`
 
 **论坛设置：**
-- *发帖指南：*粘贴模板和“绝不要分享”清单。
-- *默认布局：*列表视图；*排序：*最近活动。
-- *自动归档：*1 周无活动后。
+- *发帖指南*：粘贴模板和“绝不要分享”清单。
+- *默认布局*：列表视图；*排序*：最近活动。
+- *自动归档*：1 周无活动后。
 
-**在 `#sovrel-wiki` 中置顶：**[首页](Home.md)、[安装](Installation.md)、[故障排除](Troubleshooting.md)和本页的链接。
+**在 `#sovrel-wiki` 中置顶**：[首页](Home.md)、[安装](Installation.md)、[故障排除](Troubleshooting.md)和本页的链接。
 维基发布后（GitHub Wiki 或 Sovrel 网站），改为置顶发布后的网址，而不是仓库中的文件。
 
-**角色：**让 `@Sovrel IT` 每天整理 `#sovrel-help`、加上 `solved` 标签，并把反复出现的问题写成新的故障排除条目。
+**角色**：让 `@Sovrel IT` 每天整理 `#sovrel-help`、加上 `solved` 标签，并把反复出现的问题写成新的故障排除条目。

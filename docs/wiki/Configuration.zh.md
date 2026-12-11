@@ -9,10 +9,10 @@ Sovrel 从环境变量读取设置。使用 Docker Compose 时，把它们写在
 
 `sovrel` 容器本身不读取 `.env`。由 Compose 读取它，并传递 `docker-compose.yml` 中 `sovrel: environment:` 下列出的设置。因此：
 
-- **来自 `.env`：**`VAULT_MASTER_KEYS`、`EVE_CLIENT_ID`、`EVE_CLIENT_SECRET`、`PUBLIC_URL`、`SOURCE_URL`、
+- **来自 `.env`**：`VAULT_MASTER_KEYS`、`EVE_CLIENT_ID`、`EVE_CLIENT_SECRET`、`PUBLIC_URL`、`SOURCE_URL`、
   `TRUST_CLOUDFLARE_IPS`、`HSTS_INCLUDE_SUBDOMAINS`、`CONSENT_POLICY_VERSION`、`AFFILIATION_INTERVAL_MINUTES`、
   五个 `DISCORD_*` 设置、四个 `OIDC_*_PER_MINUTE` 限制、`TELEMETRY_URL`、`UPDATE_CHECK` 和 `RUST_LOG`。
-- **由 compose 文件生成或固定：**`DATABASE_URL` 和 `DATABASE_MIGRATE_URL`（由 `POSTGRES_APP_PASSWORD` 和 `POSTGRES_PASSWORD` 生成）、
+- **由 compose 文件生成或固定**：`DATABASE_URL` 和 `DATABASE_MIGRATE_URL`（由 `POSTGRES_APP_PASSWORD` 和 `POSTGRES_PASSWORD` 生成）、
   `BIND_ADDR`、`TRUSTED_PROXIES`（加上 `TRUSTED_PROXIES_EXTRA`）、`CF_HEADER_PEERS`、`TUNNEL_ORIGIN`，以及
   `TUNNEL_CONNECTOR`（设置了 `CLOUDFLARE_TUNNEL_TOKEN` 时设置）。在 `.env` 中为它们设置的值会被忽略。
 
@@ -90,7 +90,7 @@ CLOUDFLARE_TUNNEL_TOKEN=<connector token>
 
 Compose 已经信任 Caddy 和连接器，所以两者都不需要 `TRUSTED_PROXIES`。
 
-**你已有的反向代理：**设置 `PUBLIC_URL`，并把代理的地址写入 `TRUSTED_PROXIES_EXTRA`，做法同
+**你已有的反向代理**：设置 `PUBLIC_URL`，并把代理的地址写入 `TRUSTED_PROXIES_EXTRA`，做法同
 [安装，方案 C](Installation.md#option-c-a-reverse-proxy-you-already-run)。
 
 ## Discord

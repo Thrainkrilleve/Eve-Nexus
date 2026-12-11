@@ -28,8 +28,8 @@ cargo install --git https://github.com/Thrainkrilleve/Sovrel sovrel-addon
 
 然后根据你使用的语言：
 
-- **Rust：**`rustup target add wasm32-wasip2`。
-- **TypeScript：**Node.js 20 或更新版本。模板自带的 `package.json` 会引入
+- **Rust**：`rustup target add wasm32-wasip2`。
+- **TypeScript**：Node.js 20 或更新版本。模板自带的 `package.json` 会引入
   [jco](https://github.com/bytecodealliance/jco)，它把 TypeScript 转换为组件。
 
 Sovrel 镜像中也有同样的命令（`docker compose exec sovrel core-api addon <command>`），但没有 Rust 或 Node.js，
@@ -61,7 +61,7 @@ sovrel-addon pack --key ../my-addon.key    # writes my-addon-0.1.0.sovrel-addon
 `pack` 会先构建（`--no-build` 跳过构建），然后把 `addon.toml`、`addon.wasm` 和 `ui/` 打成 zip 并签名。
 也可以用 `SOVREL_ADDON_KEY` 指定密钥，代替 `--key`。
 
-**妥善保管密钥并保留一份副本。**插件第一次安装时，Sovrel 会信任该密钥。用其他密钥签名的更新需要管理员先接受新密钥，
+**妥善保管密钥并保留一份副本**。插件第一次安装时，Sovrel 会信任该密钥。用其他密钥签名的更新需要管理员先接受新密钥，
 而未签名的包需要管理员勾选一个框，表示仍然信任它。
 
 ## 在本地 Sovrel 上试用
@@ -238,7 +238,7 @@ import * as kv from "sovrel:addon/kv@0.1.2";
 | `org.esi-token(character)` | 某个角色的访问令牌。需要 `esi_categories`；详见下文。 |
 | `org.discord-send(text)` | 向插件的 Discord 频道发送最多 2,000 个字符，提及功能关闭。需要 `discord`。 |
 
-**调用列出的主机。**`fetch` 接收方法、完整的 https URL、请求头和请求体，返回状态码、响应头和响应体。非 2xx 的响应不算错误；请检查状态码：
+**调用列出的主机**。`fetch` 接收方法、完整的 https URL、请求头和请求体，返回状态码、响应头和响应体。非 2xx 的响应不算错误；请检查状态码：
 
 ```rust
 use sovrel::addon::net::{fetch, HttpRequest};
@@ -284,10 +284,10 @@ org::discord_send(&format!("{in_fc} FCs are registered."))?;
 `esi-token` 只对那些飞行员同意把相应类别借给该插件的角色有效。飞行员第一次打开插件的某个页面时，Sovrel 会征求同意，
 之后他可以在“已连接服务”上撤回。你会得到：
 
-- **范围：**收窄到该角色当前分享的内容；
-- **有效期：**约 20 分钟；绝不提供刷新令牌；
-- **记录：**每次借用都会被记录；
-- **拒绝：**所有拒绝都返回同样的错误，所以插件无法得知谁存在、谁同意了。
+- **范围**：收窄到该角色当前分享的内容；
+- **有效期**：约 20 分钟；绝不提供刷新令牌；
+- **记录**：每次借用都会被记录；
+- **拒绝**：所有拒绝都返回同样的错误，所以插件无法得知谁存在、谁同意了。
 
 它在任务中同样可用。
 
