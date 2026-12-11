@@ -363,6 +363,7 @@ async fn async_main(
         .merge(oidc::public_router())
         .merge(oidc::read_router())
         .merge(oidc::limited_router())
+        .merge(addons::pages::ui_router())
         .nest("/api/v1", api_routes)
         .nest("/sso", sso::router().layer(sign_in_limit.clone()))
         .nest("/discord", discord::oauth_router().layer(sign_in_limit))

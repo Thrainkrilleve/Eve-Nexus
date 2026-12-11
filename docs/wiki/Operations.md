@@ -854,7 +854,7 @@ run inside Sovrel, in a sandbox. An add-on is a WebAssembly component. It reache
 declared and you approved: no files, no network (yet), no environment, and none of Sovrel's own
 tables. See the [design](../design/addons.md).
 
-This version runs an add-on's **own API and storage**. Pages, scheduled jobs, network access and
+This version runs an add-on's **own API, storage and pages**. Scheduled jobs, network access and
 reading Sovrel's members or ESI come in later versions; a package may already declare them, and
 the install screen shows them as "not active yet".
 
@@ -879,6 +879,10 @@ An update lists what it asks for that the installed version didn't.
   character, State) and which of its own permissions they hold.
 - Its permissions (`addon.<slug>.<code>`) appear in **Access Control** like any other; grant them
   to States or groups.
+- **Pages** appear in the menu in the section the add-on names (Apps if it names none), only for
+  pilots who hold the page's permission, and can be moved like any other page with
+  **Customize menu**. A page opens at `/addons/<slug>/<page>` inside Sovrel, in a sandboxed frame:
+  it can't read Sovrel's cookies or pages and has no network of its own.
 - **Limits:** 5 seconds per request, 64 MB of memory, 4 requests at once (others wait, then get
   503), 1 MB per request and answer, storage up to the package's `storage.quota_mb`. A request
   that breaks a limit is stopped (504 or 502); Sovrel and other add-ons keep running.
@@ -892,6 +896,31 @@ Its data is in Sovrel's database, so every backup has it. Audit log: `addon.inst
 `addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`.
 
 ### Writing one
+
+**Pages.** Put the page's files under `ui/` and list it in `addon.toml`:
+
+```toml
+[[pages]]
+path = "visits"          # opens at /addons/<slug>/visits
+title = "Hello"
+section = "apps"         # personal, operations, management, apps or admin
+permission = "view"      # optional: one of the add-on's own [permissions]
+```
+
+The page is `ui/visits.html` (or `ui/visits/index.html`, or `ui/index.html` for a single-page
+app). It must load the bridge, `<script src="/addon-ui/sovrel-addon.js"></script>`, and keep its
+scripts in files (no inline scripts). The bridge gives `window.Sovrel`:
+
+- `await Sovrel.call("POST", "/visits", body)` calls the add-on's own API as the pilot and
+  returns `{ status, body }`;
+- `await Sovrel.me()`: the pilot's main character and which of the add-on's permissions they
+  hold;
+- `await Sovrel.theme()`: `{ mode, accent }`, to match Sovrel's colours;
+- `Sovrel.navigate("/ops/timers")` opens a Sovrel page; the frame fits its height to the page by
+  itself.
+
+The page has no network (`fetch` is blocked): everything goes through `Sovrel.call`. Its files
+are served without a session, so keep data out of them and behind the add-on's API.
 
 The interface is `crates/core-api/wit/sovrel-addon.wit` (`sovrel:addon@0.1.0`). The example in
 `examples/addons/hello` (Rust) greets the pilot, counts visits in storage and checks a

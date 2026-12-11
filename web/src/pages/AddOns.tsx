@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Check, FileText, Link2, Power, ShieldCheck, ShieldAlert, Trash2, Upload, X } from "lucide-react";
 import { ApiError, apiGet, apiSend, errorMessage } from "../lib/api";
+import { ADDONS_CHANGED } from "../lib/addonPages";
 
 /* Mirrors crates/core-api/src/addons/mod.rs */
 interface Capability {
@@ -90,7 +91,11 @@ export function AddOns() {
 
   const load = useCallback(() => {
     apiGet<Addon[]>("/api/v1/admin/addons")
-      .then(setAddons)
+      .then((a) => {
+        setAddons(a);
+        // The menu's add-on pages follow what was just installed, turned off or removed.
+        window.dispatchEvent(new Event(ADDONS_CHANGED));
+      })
       .catch((e) => setError(errorMessage(e)));
   }, []);
   useEffect(load, [load]);

@@ -3,7 +3,7 @@
 
 # Add-ons installed inside Sovrel
 
-Status: agreed 2026-12-10. Slice 1 (runtime and install) built 2026-12-10. Choices made: an add-on can have its own
+Status: agreed 2026-12-10. Slices 1 (runtime and install) and 2 (pages) built 2026-12-10. Choices made: an add-on can have its own
 pages, its own API and data, background jobs, and read Sovrel and borrow ESI; admins install
 from an upload or a URL; network access only to hosts the add-on declares.
 
@@ -104,6 +104,17 @@ through a small bridge (`sovrel-addon.js`, shipped with Sovrel):
 
 The page's Content-Security-Policy allows scripts and styles from the package only, and no
 network: everything goes through the bridge. Who sees a page is the page's `permission`.
+
+As built (slice 2): files are served from `/addon-ui/<slug>/<path>` (the file, then
+`<path>.html`, `<path>/index.html`, then `index.html`), each with
+`Content-Security-Policy: sandbox allow-scripts allow-forms; default-src 'none'; script-src 'self'; connect-src 'none'; frame-ancestors 'self'; ...`
+so a file opened outside the frame is sandboxed too. They need no session: a sandboxed frame's
+own requests carry no cookies, and the files are the add-on's code, not anyone's data. The
+bridge is `/addon-ui/sovrel-addon.js`; Sovrel's side (`web/src/pages/AddonPage.tsx`) answers
+only messages from that frame, and passes `call` on only to the add-on's own API (paths that
+could leave it, such as `..`, are refused). `GET /api/v1/addon-pages` lists the pages the pilot
+may open, for the menu. A page can still navigate its own frame elsewhere, as any web page can;
+what it could carry is what its own API gave it.
 
 ### Its own API
 

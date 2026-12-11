@@ -2,11 +2,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import { useCallback, useEffect, useState } from "react";
-import { AppWindow, type LucideIcon } from "lucide-react";
+import { AppWindow, Puzzle, type LucideIcon } from "lucide-react";
 import { LIVE_NAV_SECTIONS } from "../nav";
 import { useT, type MessageKey } from "../i18n";
 import { apiGet } from "./api";
 import { useMenuApps } from "./apps";
+import { addonRoute, useAddonPages } from "./addonPages";
 import { guestAllowed, hasPermission, localAllowed, moduleOff, useMe } from "./me";
 
 /**
@@ -54,6 +55,7 @@ export function useAvailableMenu(): MenuSection[] {
   const { state } = useMe();
   const me = state.status === "ready" ? state.me : null;
   const apps = useMenuApps(!!me && !me.guest);
+  const addonPages = useAddonPages(!!me && !me.guest && !me.local);
   const pages = new Map<string, MenuEntry[]>();
   for (const s of LIVE_NAV_SECTIONS) {
     pages.set(
@@ -73,6 +75,11 @@ export function useAvailableMenu(): MenuSection[] {
     "apps",
     apps.map((a) => ({ key: `app:${a.client_id}`, label: a.name, icon: AppWindow, href: a.url })),
   );
+  // Add-on pages go in the section their manifest names, after Sovrel's own.
+  for (const p of addonPages?.pages ?? []) {
+    const to = addonRoute(p);
+    pages.get(p.section)?.push({ key: to, label: p.title, icon: Puzzle, to });
+  }
   return SECTIONS.map((s) => ({ ...s, entries: pages.get(s.id) ?? [] }));
 }
 

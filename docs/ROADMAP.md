@@ -4,7 +4,11 @@ Working roadmap for the repository.
 
 ## Where things stand (2026-12-10)
 
-- **Released:** [v0.3.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.3.0): Phase 4
+- **Released:** [v0.4.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.4.0): add-ons
+  installed inside Sovrel (a WebAssembly sandbox, signed packages, their own API, storage and
+  pages), custom menus, apps in the menu, apps added from their manifest, scopes that follow
+  features with module switches, smart groups, the Alliance Auth import and the Guest lockdown.
+  Before it, [v0.3.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.3.0): Phase 4
   operations (structures, timer board, fleets and PAPs, doctrines with a fit simulator, SRP,
   buyback), holding corporations, the ESI token loan for apps, recruiting pages and
   applications with the HR snapshot, a local admin account, automatic backups and languages.
@@ -35,6 +39,7 @@ Working roadmap for the repository.
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
 | v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose), scope model slice 1 (identity-only sign-in, per-category sharing) and a faster multi-arch release build | Done |
 | v0.3.0: Phase 4 operations, holding corporations, ESI token loan, recruitment and the HR snapshot (scope model slices 2 and 3), local admin account, automatic backups, languages | Done |
+| v0.4.0: add-ons (slices 1 and 2: runtime, install, pages), custom menus, apps in the menu, app manifests, scopes follow features, smart groups, Alliance Auth import, Guest lockdown | Done |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
@@ -241,7 +246,8 @@ What comes after the OIDC provider, in this order:
    A guide and a template for authors come with it. A first add-on, and the live map of New
    Eden, come after that.
    [Design](design/addons.md) agreed 2026-12-10, in five slices. Slice 1 (runtime and install:
-   packages, signatures, the sandbox, the add-on's own API, storage and log) is built.
+   packages, signatures, the sandbox, the add-on's own API, storage and log) and slice 2
+   (pages in a sandboxed frame, the bridge, menu entries) are built.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
    Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases

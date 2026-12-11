@@ -4,14 +4,15 @@
 # Hello, an example Sovrel add-on
 
 Greets the signed-in pilot, counts their visits in the add-on's storage, and lets pilots with
-`addon.hello.reset` reset the counts. See "Add-ons" in `docs/wiki/Operations.md`.
+`addon.hello.reset` reset the counts. Its page (`ui/visits.html`) appears under Apps in the
+menu and talks to the add-on through Sovrel's bridge. See "Add-ons" in `docs/wiki/Operations.md`.
 
 ```sh
 rustup target add wasm32-wasip2
 cargo build --release --target wasm32-wasip2
-mkdir -p pkg && cp addon.toml pkg/ && cp target/wasm32-wasip2/release/sovrel_addon_hello.wasm pkg/addon.wasm
-core-api addon pack pkg hello-0.1.0.sovrel-addon --key my-addon.key
+mkdir -p pkg && cp -r addon.toml ui pkg/ && cp target/wasm32-wasip2/release/sovrel_addon_hello.wasm pkg/addon.wasm
+core-api addon pack pkg hello-0.2.0.sovrel-addon --key my-addon.key
 ```
 
-Then upload `hello-0.1.0.sovrel-addon` on Admin → Add-ons and open
-`/api/v1/addons/hello/` while signed in.
+Then upload `hello-0.2.0.sovrel-addon` on Admin → Add-ons and open **Hello** under Apps in the
+menu.

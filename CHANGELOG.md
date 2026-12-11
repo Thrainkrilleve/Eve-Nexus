@@ -5,6 +5,21 @@
 
 ## Unreleased
 
+## v0.4.0 (2026-12-10)
+
+### Upgrading from v0.3.0
+
+- **Back up first.** Six migrations (0045 to 0050) run automatically at start: the Alliance
+  Auth import, smart groups, scopes follow features, add-ons, apps in the menu and custom
+  menus.
+- Then `docker compose up -d --build` (or pull `ghcr.io/thrainkrilleve/sovrel:v0.4.0`).
+- **Guests see less.** Pilots in the default State (Guest) now reach only their own pages and
+  recruitment. If you relied on Guests seeing Home, groups or timers, move those pilots into a
+  member State.
+- **Scope levels become Automatic.** Categories you set by hand keep their level; the rest
+  follow the modules and apps that are on. Check Admin → Organisation after upgrading.
+- No new settings in `.env`.
+
 ### New
 
 - **Custom menus.** Pilots can arrange their own menu with **Customize menu**: reorder
@@ -18,8 +33,12 @@
   Control. The install screen lists what it asks for in plain words and checks its Ed25519
   signature (the key is remembered; a new key needs accepting). Installing needs
   `admin.addons.manage` and a passkey. `core-api addon keygen` and `core-api addon pack` build
-  and sign packages; `examples/addons/hello` is an example. Pages, jobs, network access and
-  reading Sovrel come next.
+  and sign packages; `examples/addons/hello` is an example.
+- **Add-on pages.** An add-on can add pages to the menu (in the section it names, under the
+  page's own permission). They open inside Sovrel in a sandboxed frame that can't read
+  Sovrel's cookies or pages and has no network; the page talks to its add-on's API through a
+  small bridge (`/addon-ui/sovrel-addon.js`: `call`, `me`, `theme`, `navigate`, `resize`).
+  Jobs, network access and reading Sovrel come next.
 - **Scopes follow features.** EVE scope categories are now **Automatic** by default: a module
   that's on or an app that borrows a category makes it Requested, and it drops back to Optional
   when nothing needs it. Levels set by hand stay as set. Admin → Organisation shows what needs
@@ -34,17 +53,6 @@
   menu for the pilots their access rules let in, and open in a new tab. Each app has an address
   members open (from the manifest's `url`, or the site behind its first redirect URI) and a
   **Show in members' Apps menu** switch for bots and background services. Guests see none.
-
-### Changed
-
-- **Guests see only their own pages and recruitment.** A pilot in the default State (Guest),
-  unless a superadmin, now reaches only Overview, Characters, Services, Security and
-  Recruitment. Everything else (Home, Groups, SRP, timers, fleets, doctrines, buyback and every
-  management page) is hidden and refused by the server, and Guests hold no permissions, even
-  from a group they're in. Moving into a member State opens the rest on the next request.
-
-### New
-
 - **Import from Alliance Auth** (Admin → Import, superadmins). Export with the read-only
   `aa-sovrel-export` app or its script (`integrations/allianceauth/`), upload the file, read the
   preview, choose which Sovrel permissions stand in for AA's, then apply. Brings accounts,
@@ -59,6 +67,14 @@
   grace, then leaves; members added by hand stay and are flagged. Rules are edited under
   Access Control → Groups, with a preview. The Alliance Auth import brings Secure Groups over
   as rules. Migration 0046. See [Smart groups](docs/design/smart-groups.md).
+
+### Changed
+
+- **Guests see only their own pages and recruitment.** A pilot in the default State (Guest),
+  unless a superadmin, now reaches only Overview, Characters, Services, Security and
+  Recruitment. Everything else (Home, Groups, SRP, timers, fleets, doctrines, buyback and every
+  management page) is hidden and refused by the server, and Guests hold no permissions, even
+  from a group they're in. Moving into a member State opens the rest on the next request.
 
 ## v0.3.0 (2026-12-10)
 

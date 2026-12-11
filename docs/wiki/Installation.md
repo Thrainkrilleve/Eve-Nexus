@@ -57,13 +57,13 @@ using `docker compose exec postgres psql -U sovrel_owner -d sovrel` for the SQL.
 ## Verifying a release
 
 Each release publishes a container image to `ghcr.io/thrainkrilleve/sovrel`, tagged with the
-version (for example `v0.3.0`). The release workflow signs the image with
+version (for example `v0.4.0`). The release workflow signs the image with
 [cosign](https://docs.sigstore.dev/) using GitHub's OIDC identity, so there is no key to
 download: the signature proves the image was built by this repository's release workflow from
 a `v*` tag. Check it before you run it:
 
 ```bash
-cosign verify ghcr.io/thrainkrilleve/sovrel:v0.3.0 \
+cosign verify ghcr.io/thrainkrilleve/sovrel:v0.4.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Sovrel/\.github/workflows/release\.yml@refs/tags/v'
 ```
