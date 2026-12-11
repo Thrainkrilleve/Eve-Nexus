@@ -1,0 +1,13 @@
+{
+  "sidebar.home": "首页",
+  "sidebar.running-sovrel": "运行 Sovrel",
+  "sidebar.overview": "概述",
+  "sidebar.requirements": "要求",
+  "sidebar.installation": "安装",
+  "sidebar.configuration": "配置",
+  "sidebar.operations": "运维",
+  "sidebar.troubleshooting": "故障排除",
+  "sidebar.getting-help": "获取帮助",
+  "sidebar.development": "开发",
+  "sidebar.translating": "翻译"
+}

@@ -1,0 +1,13 @@
+{
+  "sidebar.home": "Главная",
+  "sidebar.running-sovrel": "Запуск Sovrel",
+  "sidebar.overview": "Обзор",
+  "sidebar.requirements": "Требования",
+  "sidebar.installation": "Установка",
+  "sidebar.configuration": "Настройка",
+  "sidebar.operations": "Эксплуатация",
+  "sidebar.troubleshooting": "Устранение неполадок",
+  "sidebar.getting-help": "Помощь",
+  "sidebar.development": "Разработка",
+  "sidebar.translating": "Перевод"
+}
