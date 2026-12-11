@@ -15,8 +15,9 @@ covered in more depth in [Operations](Operations.md).
 1. Open your organisation's Sovrel and choose **Sign in with EVE Online**. There's no separate
    password, and Sovrel never sees your EVE password.
 2. Read the page that explains what Sovrel will ask EVE for, then sign in on EVE's site.
-3. To add an alt, use **Add a character** on **Characters** and sign in with that character.
-4. To pick which character is your main, use **Make main** on **Characters**. Your main's name
+3. To add an alt, use **+ Link Alt Character** on **Characters & Tokens** and sign in with that
+   character.
+4. To pick which character is your main, use **Make main** on **Characters & Tokens**. Your main's name
    is the one leaders see, and the one Discord shows.
 
 Your home screen shows your main, your alts and whether everything is synced.
@@ -25,7 +26,7 @@ Your home screen shows your main, your alts and whether everything is synced.
 
 ### Choose what you share
 
-Every character has its own switches on **Characters**: skills, wallet, assets, mail and so on.
+Every character has its own switches on **Characters & Tokens**: skills, wallet, assets, mail and so on.
 
 - Switching one off removes that data from Sovrel straight away and stops new checks on it.
 - Leaders can see that something is switched off, but never the data.
@@ -35,14 +36,14 @@ Every character has its own switches on **Characters**: skills, wallet, assets, 
 
 ### Read your corporation and alliance pages
 
-**Home** has a page for each corporation, alliance and coalition you belong to, with news from
+**Home Pages** has a page for each corporation, alliance and coalition you belong to, with news from
 its leaders, who the leaders are and a short about section. You only see your own.
 
 ![An alliance home page](../screenshots/home-page.png)
 
 ### Join groups
 
-Open **Groups** to join fleet, capital, industry or other interest groups. Open groups let you
+Open **Groups & SIGs** to join fleet, capital, industry or other interest groups. Open groups let you
 straight in; others need a manager to approve you. Some groups add you on their own when you
 meet their rules. A group can come with a Discord role.
 
@@ -69,7 +70,7 @@ Each of these shows only if your organisation has it turned on:
 - **Timer Board:** upcoming structure timers for your corporation, alliance or coalition.
 - **Fleets & PAPs:** open the PAP link your FC posts and tick which of your characters were
   there.
-- **Doctrines & Fittings:** see which doctrine fits each of your characters can fly, and save a
+- **Doctrines:** see which doctrine fits each of your characters can fly, and save a
   fit to your in-game fittings.
 - **My SRP:** claim a loss, or paste its killmail link.
 - **Buyback:** paste your items to get a quote, then make the item exchange contract in game.

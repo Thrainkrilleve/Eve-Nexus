@@ -35,7 +35,8 @@ Then, for the language you write in:
 - **TypeScript:** Node.js 20 or newer. The template's own `package.json` brings
   [jco](https://github.com/bytecodealliance/jco), which turns TypeScript into a component.
 
-On a Sovrel server, `core-api addon <command>` runs the same commands.
+The Sovrel image has the same commands (`docker compose exec sovrel core-api addon <command>`),
+but no Rust or Node.js and a read-only file system, so build and pack on your own machine.
 
 ## Start one
 
