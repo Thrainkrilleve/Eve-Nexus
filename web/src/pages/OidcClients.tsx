@@ -13,6 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
+import { APPS_CHANGED } from "../lib/apps";
 
 interface Rule {
   state_id: string | null;
@@ -32,6 +33,9 @@ interface Client {
   manifest_url: string | null;
   manifest_fetched_at: string | null;
   setup_uri: string | null;
+  launch_url: string | null;
+  in_menu: boolean;
+  opens_at: string | null;
 }
 /** What an app's manifest proposes (crates/core-api/src/oidc/manifest.rs). */
 interface Proposal {
@@ -43,6 +47,7 @@ interface Proposal {
   allow_refresh: boolean;
   esi_categories: string[];
   setup_uri: string | null;
+  launch_url: string | null;
   notes: string[];
 }
 interface Named {
@@ -113,6 +118,7 @@ export function OidcClients() {
     setError(null);
     try {
       const result = await fn();
+      window.dispatchEvent(new Event(APPS_CHANGED));
       const shown = result as {
         client_secret?: string;
         setup_url?: string;
@@ -334,6 +340,11 @@ export function OidcClients() {
               <div className="sm:col-span-2">
                 Redirects: {c.redirect_uris.join(", ")}
               </div>
+              <div className="sm:col-span-2">
+                {c.in_menu && c.enabled && c.opens_at
+                  ? `In members' Apps menu, opens ${c.opens_at}`
+                  : "Not in members' Apps menu"}
+              </div>
               {c.manifest_url && (
                 <div className="sm:col-span-2">
                   Manifest: {c.manifest_url}
@@ -419,6 +430,10 @@ function Editor({
     draft?.allow_refresh ?? existing?.allow_refresh ?? false,
   );
   const [enabled, setEnabled] = useState(existing?.enabled ?? true);
+  const [launch, setLaunch] = useState(
+    draft?.launch_url ?? existing?.launch_url ?? "",
+  );
+  const [inMenu, setInMenu] = useState(existing?.in_menu ?? true);
   const [states, setStates] = useState<string[]>(
     existing?.rules.flatMap((r) => (r.state_id ? [r.state_id] : [])) ?? [],
   );
@@ -448,6 +463,8 @@ function Editor({
             allowed_scopes: scopes,
             allow_refresh: refresh,
             enabled,
+            launch_url: launch.trim(),
+            in_menu: inMenu,
             esi_categories: kind === "confidential" ? esi : [],
             ...(draft
               ? {
@@ -562,6 +579,21 @@ function Editor({
         <input type="checkbox" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
         Enabled
       </label>
+      <label className="flex items-center gap-2 text-sm text-slate-200">
+        <input type="checkbox" checked={inMenu} onChange={(e) => setInMenu(e.target.checked)} />
+        Show in members' Apps menu (turn off for bots and background services)
+      </label>
+      {inMenu && (
+        <label className="block text-xs text-slate-400">
+          Where members open the app. Leave empty for the site behind the first redirect URI.
+          <input
+            className={`${input} mt-1`}
+            value={launch}
+            onChange={(e) => setLaunch(e.target.value)}
+            placeholder={siteOf(lines(redirects)[0]) ?? "https://app.example.com/"}
+          />
+        </label>
+      )}
       <fieldset>
         <legend className="text-xs text-slate-400">Who may sign in. Leave both empty and only superadmins can.</legend>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -595,6 +627,16 @@ function Editor({
   );
 }
 
+/** The site behind an address (`https://host/`), the default place an app opens. */
+function siteOf(uri: string | undefined): string | null {
+  if (!uri) return null;
+  try {
+    return `${new URL(uri).origin}/`;
+  } catch {
+    return null;
+  }
+}
+
 /** What a manifest would change on an existing client, in words. */
 function diff(c: Client, p: Proposal, overview: Overview): string[] {
   const out: string[] = [];
@@ -618,6 +660,8 @@ function diff(c: Client, p: Proposal, overview: Overview): string[] {
     out.push(p.allow_refresh ? "Refresh tokens on" : "Refresh tokens off");
   if ((c.setup_uri ?? null) !== (p.setup_uri ?? null))
     out.push(`Setup page: ${p.setup_uri ?? "none"}`);
+  if (p.launch_url && p.launch_url !== c.launch_url)
+    out.push(`Opens at: ${p.launch_url}`);
   return out;
 }
 

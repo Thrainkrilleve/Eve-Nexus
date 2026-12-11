@@ -774,14 +774,25 @@ For app authors, the manifest:
   "scopes": ["openid", "profile", "characters", "groups", "offline_access"],
   "refresh_tokens": true,
   "esi_categories": ["location"],
-  "setup_uri": "https://map.example.com/auth/sovrel/setup"
+  "setup_uri": "https://map.example.com/auth/sovrel/setup",
+  "url": "https://map.example.com/"
 }
 ```
+
+`url` is where members open the app from Sovrel's Apps menu. Without it, the menu opens the
+site behind the first redirect URI.
 
 The setup page is opened as `setup_uri?issuer=<Sovrel address>&code=svsu_…`. The app's server
 checks that `issuer` is a Sovrel it expects, then calls `POST <issuer>/ext/v1/app-setup` with
 `{"code": "…"}` and stores the `client_id` and `client_secret` it gets back. A code works once.
 Everything else comes from `<issuer>/.well-known/openid-configuration`.
+
+**The Apps menu.** Every app that's enabled appears in an **Apps** section of members' menu,
+for the pilots its access rules let sign in (superadmins see every app). It opens in a new tab,
+at the app's own address or, if none is set, at the site behind its first redirect URI
+(`https://map.example.com/`). Guests see no apps. Untick **Show in members' Apps menu** for an
+app members shouldn't open directly, such as a bot or a background service; it can still sign
+in.
 
 **Adding an app by hand:**
 

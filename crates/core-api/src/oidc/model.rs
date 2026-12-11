@@ -137,6 +137,19 @@ pub fn validate_redirect_uri(uri: &str) -> Result<(), &'static str> {
     }
 }
 
+/// Where members open an app: the address the admin set, or else the site behind its first
+/// redirect URI (`https://host/`).
+pub fn opens_at(launch_url: Option<&str>, redirect_uris: &[String]) -> Option<String> {
+    if let Some(u) = launch_url {
+        return Some(u.to_string());
+    }
+    let u = Url::parse(redirect_uris.first()?).ok()?;
+    match u.origin() {
+        url::Origin::Tuple(..) => Some(format!("{}/", u.origin().ascii_serialization())),
+        url::Origin::Opaque(_) => None,
+    }
+}
+
 /// Fail closed. No rules: only superadmins. With rules: superadmin or a matching rule.
 /// Inactive and blacklisted accounts are refused either way.
 pub fn access_allowed(
@@ -298,6 +311,20 @@ pub const SELECT_CLIENTS: &str = "SELECT id, client_id, name, kind, secret_hash,
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn apps_open_at_their_address_or_their_site() {
+        let r = vec!["https://wiki.example.com:8443/auth/callback?x=1".to_string()];
+        assert_eq!(
+            opens_at(None, &r).as_deref(),
+            Some("https://wiki.example.com:8443/")
+        );
+        assert_eq!(
+            opens_at(Some("https://wiki.example.com/start"), &r).as_deref(),
+            Some("https://wiki.example.com/start")
+        );
+        assert_eq!(opens_at(None, &[]), None);
+    }
 
     #[test]
     fn redirect_rules() {

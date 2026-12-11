@@ -66,6 +66,8 @@
   "nav.section.operations": "Операции",
   "nav.section.management": "Управление",
   "nav.section.admin": "Администрирование",
+  "nav.section.apps": "Приложения",
+  "nav.appOpensNewTab": "Откроется в новой вкладке",
   "nav.overview": "Командный обзор",
   "nav.overview.title": "Командный обзор",
   "nav.home": "Главные страницы",

@@ -62,6 +62,8 @@
   "nav.section.operations": "Operationen",
   "nav.section.management": "Verwaltung",
   "nav.section.admin": "Admin",
+  "nav.section.apps": "Apps",
+  "nav.appOpensNewTab": "Öffnet in einem neuen Tab",
   "nav.overview": "Übersicht",
   "nav.overview.title": "Kommandoübersicht",
   "nav.home": "Startseiten",
