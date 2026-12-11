@@ -111,7 +111,8 @@ updates:
           - major
 
   # Image tags in the compose files (postgres, caddy). Sovrel's own images are built
-  # from this repository, so they are ignored.
+  # from this repository, so they are ignored. The CI workflows start postgres with
+  # `docker run`, which Dependabot doesn't read: keep those tags in step by hand.
   - package-ecosystem: docker-compose
     directories:
       - /
@@ -124,6 +125,16 @@ updates:
       - dependency-name: "sovrel"
       - dependency-name: "sovrel-cloudflared"
       - dependency-name: "sovrel-ci-runner"
+      # Majors of the two services that keep data on disk wait for a planned upgrade:
+      # a new Postgres major can't start on the old major's data folder, and Caddy keeps its
+      # certificates in its own. Minor and patch releases, security fixes included, still come
+      # through. See docs/design/upgrades.md.
+      - dependency-name: "postgres"
+        update-types:
+          - "version-update:semver-major"
+      - dependency-name: "caddy"
+        update-types:
+          - "version-update:semver-major"
     groups:
       compose-minor-and-patch:
         update-types:

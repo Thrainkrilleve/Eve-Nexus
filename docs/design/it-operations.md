@@ -107,7 +107,8 @@ by hand on that install.
 3. **Back up**, and wait for the offsite copy. A failed backup stops the update.
 4. **Migrate,** in a one-off container from the new image, as the schema owner.
 5. **Recreate only `sovrel`** on the new digest. Postgres, the tunnel and the backup service keep
-   running. Never `compose down`.
+   running. Never `compose down`. [Keeping every component current](upgrades.md) proposes
+   recreating every service whose pinned image changed, so Postgres and tunnel fixes arrive too.
 6. **Check health:** `GET /api/v1/health` answers 200 within a few minutes, and the log shows no
    start-up error.
 7. **On failure, roll back:** the previous digest and the backup from step 3.
