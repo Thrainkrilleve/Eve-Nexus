@@ -23,4 +23,11 @@
     $("visits").textContent = "0";
   });
   await count();
+
+  // Filled in by the add-on's "status" job, which reads ESI every 5 minutes.
+  const tq = await Sovrel.call("GET", "/tranquility");
+  if (tq.status === 200 && tq.body.players !== null) {
+    const at = new Date(tq.body.checked_at * 1000).toISOString().slice(11, 16);
+    $("tq").textContent = `Tranquility: ${tq.body.players.toLocaleString()} pilots online at ${at} UTC.`;
+  }
 })();

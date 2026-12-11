@@ -854,9 +854,9 @@ run inside Sovrel, in a sandbox. An add-on is a WebAssembly component. It reache
 declared and you approved: no files, no network (yet), no environment, and none of Sovrel's own
 tables. See the [design](../design/addons.md).
 
-This version runs an add-on's **own API, storage and pages**. Scheduled jobs, network access and
-reading Sovrel's members or ESI come in later versions; a package may already declare them, and
-the install screen shows them as "not active yet".
+This version runs an add-on's **own API, storage, pages, background jobs and network access** to
+the hosts you approve. Reading Sovrel's members or ESI comes in a later version; a package may
+already declare it, and the install screen shows it as "not active yet".
 
 ### Installing
 
@@ -883,9 +883,17 @@ An update lists what it asks for that the installed version didn't.
   pilots who hold the page's permission, and can be moved like any other page with
   **Customize menu**. A page opens at `/addons/<slug>/<page>` inside Sovrel, in a sandboxed frame:
   it can't read Sovrel's cookies or pages and has no network of its own.
-- **Limits:** 5 seconds per request, 64 MB of memory, 4 requests at once (others wait, then get
-  503), 1 MB per request and answer, storage up to the package's `storage.quota_mb`. A request
-  that breaks a limit is stopped (504 or 502); Sovrel and other add-ons keep running.
+- **Jobs** run on the schedule in the add-on's `[[jobs]]` (every minute at the shortest), only
+  while it is on. Its card lists each job with when it last ran and next runs. A job that fails
+  five times in a row is **paused** with its last error shown; **Resume** (or **Run now**) runs
+  it at once. Installing an update resumes paused jobs.
+- **Network:** an add-on reaches only the hosts listed on its card ("Talks to …"), over https,
+  at public addresses only, and never follows a redirect. Everything else is refused.
+- **Limits:** 5 seconds per request and 60 per job, 64 MB of memory, 4 calls at once (requests
+  and jobs together; other requests wait, then get 503, and a job is skipped until next time),
+  1 MB per request and answer, storage up to the package's `storage.quota_mb`, and per network
+  call 10 seconds and 5 MB, 600 calls a minute. A call that breaks a limit is stopped (504 or
+  502 for a request, an error for a job); Sovrel and other add-ons keep running.
 - **Log:** the add-on's own log lines and every stopped request, the last 1,000, under **Log** on
   its card.
 - **Turn off** answers 404 on its API and keeps everything. **Remove** deletes its code and its
@@ -893,9 +901,31 @@ An update lists what it asks for that the installed version didn't.
   brings the data back; tick "Delete its data now" to delete it at once.
 
 Its data is in Sovrel's database, so every backup has it. Audit log: `addon.installed`,
-`addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`.
+`addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`, `addon.job_run`.
 
 ### Writing one
+
+**Jobs.** List each job in `addon.toml` and build for the `addon-with-jobs` world, which adds
+the `run-job` export. Sovrel calls `run-job(name)` on schedule, with no caller; return an error
+to count a failure.
+
+```toml
+[[jobs]]
+name = "status"
+every = "5m"             # minutes, hours or days: 1m to 30d
+```
+
+A package that lists jobs but whose code has no `run-job` can't be installed.
+
+**Network.** List the hosts, then call `fetch` from the `net` interface:
+
+```toml
+[network]
+hosts = ["esi.evetech.net"]   # exact names: no wildcards, no IP addresses
+```
+
+`fetch({ method, url, headers, body })` returns `{ status, headers, body }` or an error message.
+https on port 443 only; a 3xx comes back as it is.
 
 **Pages.** Put the page's files under `ui/` and list it in `addon.toml`:
 

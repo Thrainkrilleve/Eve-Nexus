@@ -3,11 +3,11 @@
 
 /**
  * Admin → Add-ons (docs/design/addons.md): install an add-on from a package file or an address,
- * review what it asks for, then turn it off or on, read its log, or remove it.
+ * review what it asks for, then turn it off or on, watch its jobs, read its log, or remove it.
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Check, FileText, Link2, Power, ShieldCheck, ShieldAlert, Trash2, Upload, X } from "lucide-react";
+import { AlertTriangle, Check, Clock, FileText, Link2, Play, Power, ShieldCheck, ShieldAlert, Trash2, Upload, X } from "lucide-react";
 import { ApiError, apiGet, apiSend, errorMessage } from "../lib/api";
 import { ADDONS_CHANGED } from "../lib/addonPages";
 
@@ -29,9 +29,22 @@ interface Addon {
   capabilities: Capability[];
   used_bytes: number;
   quota_bytes: number;
+  jobs: Job[];
   installed_at: string;
   updated_at: string;
   uninstalled_at: string | null;
+}
+/* Mirrors crates/core-api/src/addons/schedule.rs */
+interface Job {
+  name: string;
+  every_secs: number;
+  next_run_at: string;
+  last_run_at: string | null;
+  last_ok_at: string | null;
+  last_error: string | null;
+  failures: number;
+  paused: boolean;
+  running: boolean;
 }
 interface Review {
   upload_id: string;
@@ -64,6 +77,10 @@ const ghostBtn =
   "inline-flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600 disabled:opacity-40";
 const label = "mb-2 block text-[11px] font-semibold tracking-wide text-slate-500 uppercase";
 const when = (s: string) => new Date(s).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const every = (secs: number) => {
+  const [n, unit] = secs % 86400 === 0 ? [secs / 86400, "day"] : secs % 3600 === 0 ? [secs / 3600, "hour"] : [secs / 60, "minute"];
+  return n === 1 ? `every ${unit}` : `every ${n} ${unit}s`;
+};
 const size = (b: number) => (b < 1024 * 1024 ? `${Math.ceil(b / 1024)} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`);
 
 function Capabilities({ items }: { items: Capability[] }) {
@@ -152,7 +169,8 @@ export function AddOns() {
       <section className={`${card} space-y-3 text-sm text-slate-300`}>
         <p>
           Add-ons add features to Sovrel without rebuilding it. Each runs in a sandbox: it reaches only what it declared and you
-          approve, never Sovrel's own data, files or network. Installing shows everything it asks for first.
+          approve, never Sovrel's own data or files, and only the network hosts you approve. Installing shows everything it asks
+          for first.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <label className={`${primaryBtn} cursor-pointer ${busy ? "pointer-events-none opacity-40" : ""}`}>
@@ -271,6 +289,7 @@ function AddonCard({ addon: a, onChanged }: { addon: Addon; onChanged: () => voi
         </div>
       </div>
       <Capabilities items={a.capabilities} />
+      {a.jobs.length > 0 && <Jobs slug={a.slug} jobs={a.jobs} on={on} act={act} />}
       <p className="text-xs text-slate-500">
         Storage: {size(a.used_bytes)} of {size(a.quota_bytes)} · installed {when(a.installed_at)} · updated {when(a.updated_at)}
       </p>
@@ -324,6 +343,47 @@ function AddonCard({ addon: a, onChanged }: { addon: Addon; onChanged: () => voi
         </div>
       )}
     </section>
+  );
+}
+
+function Jobs({ slug, jobs, on, act }: { slug: string; jobs: Job[]; on: boolean; act: (f: () => Promise<unknown>) => Promise<void> }) {
+  return (
+    <div>
+      <span className={label}>Jobs</span>
+      <ul className="space-y-1.5 text-sm">
+        {jobs.map((j) => (
+          <li key={j.name} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <Clock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+            <span className="font-medium text-slate-200">{j.name}</span>
+            <span className="text-xs text-slate-500">{every(j.every_secs)}</span>
+            {j.paused ? (
+              <span className="rounded bg-red-950/60 px-1.5 py-0.5 text-[10px] text-red-300">Paused after {j.failures} errors</span>
+            ) : j.running ? (
+              <span className="rounded bg-slate-800 px-1.5 py-0.5 text-[10px] text-slate-300">Running</span>
+            ) : j.failures > 0 ? (
+              <span className="rounded bg-amber-950/60 px-1.5 py-0.5 text-[10px] text-amber-300">
+                {j.failures} {j.failures === 1 ? "error" : "errors"} in a row
+              </span>
+            ) : null}
+            <span className="text-xs text-slate-500">
+              {j.last_ok_at ? <>last ran fine {when(j.last_ok_at)}</> : j.last_run_at ? <>last ran {when(j.last_run_at)}</> : <>not run yet</>}
+              {on && !j.paused && <> · next {when(j.next_run_at)}</>}
+            </span>
+            <button
+              className={`${ghostBtn} py-0.5`}
+              disabled={!on || j.running}
+              title={on ? undefined : "Turn the add-on on to run its jobs"}
+              onClick={() =>
+                void act(() => apiSend("POST", `/api/v1/admin/addons/${encodeURIComponent(slug)}/jobs/${encodeURIComponent(j.name)}/run`))
+              }
+            >
+              <Play className="h-3 w-3" /> {j.paused ? "Resume" : "Run now"}
+            </button>
+            {j.last_error && <p className="w-full pl-5 text-xs text-red-400">{j.last_error}</p>}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

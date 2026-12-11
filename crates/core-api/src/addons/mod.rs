@@ -12,9 +12,11 @@
 //! lockdown, the add-on on) and then handed to its `handle-request` with the caller.
 
 pub mod cli;
+pub mod net;
 pub mod package;
 pub mod pages;
 pub mod runtime;
+pub mod schedule;
 
 use axum::{
     Json, Router,
@@ -58,6 +60,10 @@ pub fn router() -> Router<AppState> {
         .route("/admin/addons/{slug}", axum::routing::delete(uninstall))
         .route("/admin/addons/{slug}/status", put(set_status))
         .route("/admin/addons/{slug}/logs", get(logs))
+        .route(
+            "/admin/addons/{slug}/jobs/{name}/run",
+            post(schedule::run_now),
+        )
         .merge(pages::api_router())
         .route(
             "/addons/{slug}",
@@ -93,6 +99,7 @@ struct AddonView {
     capabilities: Vec<Capability>,
     used_bytes: i64,
     quota_bytes: i64,
+    jobs: Vec<schedule::JobView>,
     installed_at: chrono::DateTime<chrono::Utc>,
     updated_at: chrono::DateTime<chrono::Utc>,
     uninstalled_at: Option<chrono::DateTime<chrono::Utc>>,
@@ -129,6 +136,7 @@ async fn list(
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
+    let mut jobs = schedule::views(&state.db).await.map_err(db_error)?;
     Ok(Json(
         rows.into_iter()
             .filter_map(|r| {
@@ -145,6 +153,7 @@ async fn list(
                     status: r.7,
                     capabilities: package::capabilities(&m),
                     used_bytes: r.12,
+                    jobs: jobs.extract_if(.., |j| j.addon_id == r.0).collect(),
                     quota_bytes: i64::from(m.storage.quota_mb) * 1024 * 1024,
                     installed_at: r.9,
                     updated_at: r.10,
@@ -208,7 +217,15 @@ async fn installed(db: &PgPool, slug: &str) -> Result<Option<Installed>, AdminEr
 async fn review(state: &AppState, upload_id: Uuid, bytes: Vec<u8>) -> Result<Review, AdminError> {
     let pkg = tokio::task::spawn_blocking(move || {
         let pkg = package::read(&bytes)?;
-        let compiled = runtime::prepare(&pkg.wasm, pkg.wasm_sha256).err();
+        let compiled = match runtime::prepare(&pkg.wasm, pkg.wasm_sha256) {
+            Ok(pre) if !pkg.manifest.jobs.is_empty() && !runtime::runs_jobs(&pre) => Some(
+                "addon.toml lists jobs, but addon.wasm can't run them: build it for the \
+                 addon-with-jobs world, which exports run-job"
+                    .to_string(),
+            ),
+            Ok(_) => None,
+            Err(e) => Some(e),
+        };
         Ok::<_, String>((pkg, compiled))
     })
     .await
@@ -556,6 +573,7 @@ async fn install(
     .await
     .map_err(db_error)?;
     sync_permissions(&mut tx, &m).await?;
+    schedule::sync(&mut tx, id, &m).await.map_err(db_error)?;
     sqlx::query("DELETE FROM addon_uploads WHERE id = $1")
         .bind(input.upload_id)
         .execute(&mut *tx)
@@ -876,8 +894,10 @@ async fn call(
     };
     let target = runtime::Target {
         id,
+        slug: slug.clone(),
         wasm_sha256: sha,
         quota_mb: m.storage.quota_mb,
+        hosts: m.network.hosts.clone(),
     };
     let req = runtime::Request {
         method: method.as_str().to_string(),

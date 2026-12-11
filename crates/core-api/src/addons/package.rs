@@ -475,14 +475,14 @@ pub fn capabilities(m: &Manifest) -> Vec<Capability> {
     }
     for j in &m.jobs {
         out.push(Capability {
-            text: format!("Runs '{}' every {}", j.name, j.every),
-            active: false,
+            text: format!("Runs '{}' every {}", j.name, every_words(&j.every)),
+            active: true,
         });
     }
     if !m.network.hosts.is_empty() {
         out.push(Capability {
             text: format!("Talks to {}", m.network.hosts.join(", ")),
-            active: false,
+            active: true,
         });
     }
     if m.sovrel.members {
@@ -505,6 +505,23 @@ pub fn capabilities(m: &Manifest) -> Vec<Capability> {
         });
     }
     out
+}
+
+/// `5m` as "5 minutes", `1h` as "hour".
+fn every_words(every: &str) -> String {
+    let Some((n, unit)) = every.split_at_checked(every.len().saturating_sub(1)) else {
+        return every.to_string();
+    };
+    let unit = match unit {
+        "m" => "minute",
+        "h" => "hour",
+        "d" => "day",
+        _ => return every.to_string(),
+    };
+    match n {
+        "1" => unit.to_string(),
+        _ => format!("{n} {unit}s"),
+    }
 }
 
 /// Builds a package from a folder holding `addon.toml`, `addon.wasm` and optionally `ui/`.
@@ -637,7 +654,14 @@ esi_categories = ["killmails"]
             caps.iter()
                 .any(|c| c.text == "Adds a page: Kill feed" && c.active)
         );
-        assert!(caps.iter().any(|c| c.text == "Talks to zkillboard.com"));
+        assert!(
+            caps.iter()
+                .any(|c| c.text == "Talks to zkillboard.com" && c.active)
+        );
+        assert!(
+            caps.iter()
+                .any(|c| c.text == "Runs 'poll' every 5 minutes" && c.active)
+        );
         assert!(caps.iter().any(|c| {
             c.text
                 .starts_with("Adds the permission addon.zkill-feed.view")

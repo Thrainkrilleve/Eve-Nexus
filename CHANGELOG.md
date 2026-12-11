@@ -5,6 +5,16 @@
 
 ## Unreleased
 
+### New
+
+- **Add-on jobs and network.** An add-on can run background jobs on a schedule (every minute
+  at the shortest, 60 seconds per run) and fetch from the hosts it lists, which the admin
+  approves at install: https only, public addresses only, no redirects followed. Each add-on's
+  card on Admin → Add-ons lists its jobs with their last and next run; a job that fails five
+  times in a row is paused until an admin resumes it. Add-ons built for requests only keep
+  working; ones with jobs build for the new `addon-with-jobs` world. The example add-on reads
+  EVE's server status. Migration 0051.
+
 ## v0.4.0 (2026-12-10)
 
 ### Upgrading from v0.3.0

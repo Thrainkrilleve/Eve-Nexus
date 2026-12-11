@@ -6,8 +6,10 @@
 //! - **No reach.** WASI gives a clock and random numbers only: no files, environment,
 //!   arguments, sockets or name lookups. Everything else is the `sovrel:addon` imports, which
 //!   Sovrel answers for that one add-on.
-//! - **Limits.** 64 MB of memory per instance; 5 seconds of wall time per request (epoch
-//!   interruption, ticked every 100 ms); at most [`CONCURRENCY`] calls of one add-on at once.
+//! - **Limits.** 64 MB of memory per instance; 5 seconds of wall time per request and 60 per
+//!   job (epoch interruption, ticked every 100 ms); at most [`CONCURRENCY`] calls of one add-on
+//!   at once, requests and jobs together.
+//! - **Network.** `fetch` reaches only the hosts the admin approved ([`super::net`]).
 //! - **Compiled once.** A component is compiled the first time it runs in this process (or at
 //!   install) and kept by the sha256 of its `addon.wasm`.
 //!
@@ -32,10 +34,14 @@ wasmtime::component::bindgen!({
 
 pub use sovrel::addon::host::Level;
 use sovrel::addon::kv::Op;
+pub use sovrel::addon::net::{HttpRequest, HttpResponse};
 pub use sovrel::addon::types::Caller;
 
 pub const MEMORY_BYTES: usize = 64 * 1024 * 1024;
 pub const REQUEST_SECONDS: u64 = 5;
+pub const JOB_SECONDS: u64 = 60;
+/// The export a component needs to run jobs (the `addon-with-jobs` world).
+pub const RUN_JOB: &str = "run-job";
 pub const CONCURRENCY: usize = 4;
 const TICK: Duration = Duration::from_millis(100);
 /// How long a call waits for a free slot before the request is refused.
@@ -106,6 +112,14 @@ pub fn prepare(wasm: &[u8], sha: [u8; 32]) -> Result<AddonPre<Ctx>, String> {
     Ok(pre)
 }
 
+/// Whether the component can run jobs.
+pub fn runs_jobs(pre: &AddonPre<Ctx>) -> bool {
+    pre.instance_pre()
+        .component()
+        .get_export_index(None, RUN_JOB)
+        .is_some()
+}
+
 /// What the store holds for one call.
 pub struct Ctx {
     wasi: WasiCtx,
@@ -114,6 +128,8 @@ pub struct Ctx {
     caller: Option<Caller>,
     logs: Vec<(Level, String)>,
     addon_id: Uuid,
+    slug: String,
+    hosts: Vec<String>,
     quota_bytes: i64,
     db: PgPool,
     rt: tokio::runtime::Handle,
@@ -129,6 +145,14 @@ impl WasiView for Ctx {
 }
 
 impl sovrel::addon::types::Host for Ctx {}
+
+impl sovrel::addon::net::Host for Ctx {
+    fn fetch(&mut self, req: HttpRequest) -> Result<HttpResponse, String> {
+        let (id, slug, hosts) = (self.addon_id, self.slug.clone(), self.hosts.clone());
+        self.rt
+            .block_on(async move { super::net::fetch(id, &slug, &hosts, req).await })
+    }
+}
 
 impl sovrel::addon::host::Host for Ctx {
     fn get_caller(&mut self) -> Option<Caller> {
@@ -290,8 +314,11 @@ impl sovrel::addon::kv::Host for Ctx {
 /// One add-on, ready to call.
 pub struct Target {
     pub id: Uuid,
+    pub slug: String,
     pub wasm_sha256: [u8; 32],
     pub quota_mb: u32,
+    /// `network.hosts` from its manifest.
+    pub hosts: Vec<String>,
 }
 
 #[derive(Debug)]
@@ -312,6 +339,35 @@ pub async fn handle(
     caller: Caller,
     request: Request,
 ) -> Result<Response, CallError> {
+    match invoke(db, target, Work::Request(caller, request)).await? {
+        Done::Response(r) => Ok(r),
+        Done::Job(_) => unreachable!("a request answers with a response"),
+    }
+}
+
+/// Runs one of the add-on's jobs: `Ok(Err(..))` is the job's own error.
+pub async fn run_job(
+    db: &PgPool,
+    target: &Target,
+    name: String,
+) -> Result<Result<(), String>, CallError> {
+    match invoke(db, target, Work::Job(name)).await? {
+        Done::Job(r) => Ok(r),
+        Done::Response(_) => unreachable!("a job answers with its result"),
+    }
+}
+
+enum Work {
+    Request(Caller, Request),
+    Job(String),
+}
+
+enum Done {
+    Response(Response),
+    Job(Result<(), String>),
+}
+
+async fn invoke(db: &PgPool, target: &Target, work: Work) -> Result<Done, CallError> {
     let slot = {
         let mut slots = runtime().slots.lock().expect("slot lock");
         slots
@@ -360,28 +416,53 @@ pub async fn handle(
             .table_elements(100_000)
             .trap_on_grow_failure(true)
             .build(),
-        caller: Some(caller),
+        caller: match &work {
+            Work::Request(c, _) => Some(c.clone()),
+            Work::Job(_) => None,
+        },
         logs: Vec::new(),
         addon_id: target.id,
+        slug: target.slug.clone(),
+        hosts: target.hosts.clone(),
         quota_bytes: i64::from(target.quota_mb) * 1024 * 1024,
         db: db.clone(),
         rt: tokio::runtime::Handle::current(),
     };
     let engine = runtime().engine.clone();
+    let seconds = match work {
+        Work::Request(..) => REQUEST_SECONDS,
+        Work::Job(_) => JOB_SECONDS,
+    };
     let (result, mut logs) = tokio::task::spawn_blocking(move || {
         let mut store = Store::new(&engine, ctx);
         store.limiter(|c| &mut c.limits);
-        store.set_epoch_deadline(REQUEST_SECONDS * 1000 / TICK.as_millis() as u64);
+        store.set_epoch_deadline(seconds * 1000 / TICK.as_millis() as u64);
         store.epoch_deadline_trap();
-        let result = pre
-            .instantiate(&mut store)
-            .and_then(|addon| addon.call_handle_request(&mut store, &request));
+        let result = match work {
+            Work::Request(_, request) => pre
+                .instantiate(&mut store)
+                .and_then(|addon| addon.call_handle_request(&mut store, &request))
+                .map(Done::Response),
+            Work::Job(name) => pre
+                .instance_pre()
+                .instantiate(&mut store)
+                .and_then(|instance| {
+                    instance.get_typed_func::<(&str,), (Result<(), String>,)>(&mut store, RUN_JOB)
+                })
+                .and_then(|f| f.call(&mut store, (name.as_str(),)))
+                .map(|(r,)| Done::Job(r)),
+        };
         let logs = std::mem::take(&mut store.data_mut().logs);
         (result, logs)
     })
     .await
     .map_err(|e| CallError::Failed(e.to_string()))?;
 
+    let what = if seconds == JOB_SECONDS {
+        "job"
+    } else {
+        "request"
+    };
     let outcome = result.map_err(|e| {
         if e.downcast_ref::<wasmtime::Trap>() == Some(&wasmtime::Trap::Interrupt) {
             CallError::TimedOut
@@ -393,12 +474,12 @@ pub async fn handle(
     match &outcome {
         Err(CallError::TimedOut) => logs.push((
             Level::Error,
-            format!("Sovrel stopped a request that ran longer than {REQUEST_SECONDS} seconds"),
+            format!("Sovrel stopped a {what} that ran longer than {seconds} seconds"),
         )),
         Err(CallError::Failed(why)) => logs.push((
             Level::Error,
             format!(
-                "Sovrel stopped a request: {}",
+                "Sovrel stopped a {what}: {}",
                 why.chars().take(500).collect::<String>()
             ),
         )),
