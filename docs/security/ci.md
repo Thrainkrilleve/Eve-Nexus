@@ -16,7 +16,7 @@ version that commit was. Dependabot's `github-actions` updates keep those pins c
 | Sovrel CI / SPDX headers | pull request and push to `main` | `scripts/check_spdx.py` | a first-party source file has no AGPL header |
 | Sovrel CI / Frontend | pull request and push to `main`. A docs-only diff exits 0 without building | `npm ci`, `npm audit --audit-level=high`, `npm run build` | a high or critical npm advisory, or a type or build error |
 | Sovrel CI / cargo-deny | pull request and push to `main`. A diff that does not touch Rust or `Cargo.lock` exits 0 | `cargo deny check` (`deny.toml`): vulnerabilities, licenses, bans, sources. The 0.22.2 musl binary is checksum-pinned into `CARGO_HOME/bin` | a vulnerability, a disallowed license, or a crate that is not from crates.io |
-| Sovrel CI / Backend | pull request and push to `main`. A docs-only diff exits 0 | Rust 1.100.1 (must be 1.94 or newer), `cargo fmt`, Clippy `-D warnings`, `cargo test` against Postgres 17. Self-hosted uses the compose service `postgres` on the `ci` network. GitHub-hosted starts Postgres with Docker | format, lint, or test failure |
+| Sovrel CI / Backend | pull request and push to `main`. A docs-only diff exits 0 | Rust 1.100.1 (must be 1.94 or newer), `cargo fmt`, Clippy `-D warnings`, `cargo test` against Postgres 18. Self-hosted uses the compose service `postgres` on the `ci` network. GitHub-hosted starts Postgres with Docker | format, lint, or test failure |
 | CodeQL | push to `main`, nightly, and every pull request | Rust and JavaScript/TypeScript, `build-mode: none` | the analysis itself fails |
 | Gitleaks | pull request and push to `main` | open-source gitleaks CLI, checksum-pinned, scans the checked-out tree | a secret finding |
 | Trivy | push to `main`, nightly, and pull requests that touch dependencies or Dockerfiles. Other pull requests exit 0 | `trivy fs` on the repository. No image build | a CRITICAL or HIGH vulnerability that has a fix |
@@ -118,7 +118,8 @@ Turn these on in the repository settings. This change does not set them.
    - `SPDX headers`
    - `Frontend (React + TypeScript)`
    - `cargo-deny`
-   - `Backend (Rust + Postgres 17)`
+   - `Backend (Rust + Postgres 17)` (the name is kept so this rule still matches; the job runs
+     Postgres 18)
    - `Analyze (rust)`
    - `Analyze (javascript-typescript)`
    - `gitleaks`
@@ -197,7 +198,7 @@ published on the host. There is no named volume.
 | Service | Role |
 |---|---|
 | `runner` | Ephemeral runner, uid 1001. One job, then it exits and Compose starts it again. The work directory is wiped first. Read-only root, `cap_drop: ALL`, `no-new-privileges`. Hard cap 6 GB and 4 CPUs (`RUNNER_MEMORY`, `RUNNER_CPUS`). CPU share 256, against the default 1024, so production wins when the host is busy. `$HOME` is a 1 GB tmpfs, so large caches are bind mounts: Cargo and the cargo-deny advisory DB (`/opt/cargo`), rustup (`/opt/rustup`), npm (`/opt/npm`), Trivy DB (`/opt/trivy`, about 1 GB), and the CodeQL bundle (`/opt/toolcache`). Gitleaks is only its CLI and stays under `$HOME`. |
-| `postgres` | Postgres 17 for `cargo test`, uid 70, 1 GB, 1 CPU, CPU share 128. Not published. The backend job reaches it as host `postgres` on the `ci` network. GitHub-hosted jobs do not use this container; they start Postgres with Docker. |
+| `postgres` | Postgres 18 for `cargo test`, uid 70, 1 GB, 1 CPU, CPU share 128. Not published. The backend job reaches it as host `postgres` on the `ci` network. GitHub-hosted jobs do not use this container; they start Postgres with Docker. |
 
 Trivy uses the CLI (`trivy fs`). It does not build images. That misses packages
 that exist only inside a built image. The release workflow still builds images
@@ -220,8 +221,12 @@ entries on its own. You can also delete them under Settings → Actions → Runn
    sudo install -d -o 1001 -g 1001 -m 0750 \
      ~/ci-runner-data/cargo ~/ci-runner-data/rustup ~/ci-runner-data/npm \
      ~/ci-runner-data/trivy ~/ci-runner-data/toolcache ~/ci-runner-data/work
-   sudo install -d -o 70 -g 70 -m 0700 ~/ci-runner-data/postgres
+   sudo install -d -o 70 -g 70 -m 0700 ~/ci-runner-data/postgres-18
    ```
+
+   The test database has a folder per Postgres major and is never upgraded. A runner set up
+   on Postgres 17 needs `postgres-18` created as above; its old `postgres` folder can be
+   deleted.
 
    On docker-ce, `/srv/ci-runner` can replace `~/ci-runner-data`. On Docker
    Desktop, that path has to be added under Settings → Resources → File sharing

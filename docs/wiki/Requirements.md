@@ -2,7 +2,7 @@
 
 ## Server
 
-Sovrel runs in Docker. Docker Compose starts Sovrel, PostgreSQL 17 and the backup service for
+Sovrel runs in Docker. Docker Compose starts Sovrel, PostgreSQL 18 and the backup service for
 you, so there is nothing else to install.
 
 | | Minimum | Recommended |

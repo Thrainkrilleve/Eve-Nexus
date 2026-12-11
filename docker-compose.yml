@@ -24,7 +24,9 @@ name: sovrel
 
 services:
   postgres:
-    image: postgres:17.12-alpine
+    # A new major can't read the old major's data: move with scripts/upgrade-postgres.sh,
+    # never by changing this tag alone (docs/wiki/Operations.md, "Upgrading PostgreSQL").
+    image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: sovrel_owner
@@ -32,7 +34,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env (letters and digits only)}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?Set POSTGRES_APP_PASSWORD in .env (letters and digits only)}
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      # Postgres 18 and later keep each major's data in <major>/docker under this one mount. An
+      # install made on Postgres 17 has its data at the volume's root, and the 18 image refuses
+      # to start on it until scripts/upgrade-postgres.sh has moved it.
+      - pgdata:/var/lib/postgresql
       - ./docker/postgres/init-app-role.sh:/docker-entrypoint-initdb.d/10-app-role.sh:ro
     # No ports: Postgres is only reachable on the sovrel network.
     healthcheck:
@@ -106,7 +111,8 @@ services:
   # docs/wiki/Operations.md#backups. Copy that folder off the server; the vault key in .env is
   # backed up separately, never next to the dumps.
   backup:
-    image: postgres:17.12-alpine
+    # Same tag as postgres: pg_dump refuses a server newer than itself.
+    image: postgres:18.7-alpine
     restart: unless-stopped
     depends_on:
       postgres:

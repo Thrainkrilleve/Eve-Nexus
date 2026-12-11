@@ -59,7 +59,7 @@ services:
 
   # Test database for cargo test. Not published on the host.
   postgres:
-    image: postgres:17.12-alpine
+    image: postgres:18.7-alpine
     restart: unless-stopped
     user: "70:70"
     environment:
@@ -68,7 +68,8 @@ services:
       POSTGRES_DB: sovrel_test
       PGDATA: /var/lib/postgresql/data
     volumes:
-      - ${CI_DATA_DIR:-./data}/postgres:/var/lib/postgresql/data
+      # One folder per major: a test database isn't upgraded, it's started again empty.
+      - ${CI_DATA_DIR:-./data}/postgres-18:/var/lib/postgresql/data
     read_only: true
     tmpfs:
       - /tmp:rw,nosuid,size=64m,mode=1777

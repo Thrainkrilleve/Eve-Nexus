@@ -5,6 +5,16 @@
 
 ## Unreleased
 
+### Upgrading
+
+- **PostgreSQL moves from 17 to 18, and this needs a manual step.** Check out the release, then
+  run `scripts/upgrade-postgres.sh run` **before** `docker compose up -d`. It dumps the database,
+  keeps the Postgres 17 data in the volume for a rollback, restores into Postgres 18 and checks
+  every table's row count. The 18 image refuses to start on 17's data, so starting first loses
+  nothing; run the script then. See Operations → Upgrading PostgreSQL. The `pgdata` volume is now
+  mounted at `/var/lib/postgresql`, the 18 image's layout.
+- A self-hosted CI runner needs a `postgres-18` data folder (docs/security/ci.md).
+
 ### New
 
 - **Add-on jobs and network.** An add-on can run background jobs on a schedule (every minute
