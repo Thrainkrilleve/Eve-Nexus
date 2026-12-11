@@ -125,6 +125,20 @@ and connecting or disconnecting is logged.
 
 ![Corporation wallets](docs/screenshots/corp-wallets.png)
 
+### Operations
+
+- **Structures:** fuel and attack alerts posted to Discord.
+- **Timer board:** timers per corporation, alliance or coalition page, filled in from your
+  reinforced structures and notifications, with Discord reminders and pings.
+- **Fleets and PAPs:** fleet tracking, PAP links and statistics.
+- **Doctrines and fittings:** import from an EFT paste or saved fittings, ship stats for each
+  fit, push fits to pilots' in-game fittings, and see who can fly what.
+- **SRP:** pilots claim losses, and leaders approve, reject and mark them paid.
+- **Buyback:** pilots get a quote for their items, and Sovrel matches the contract they make in
+  game.
+
+Each module can be turned off on Admin → Organisation.
+
 ---
 
 ## For admins
@@ -142,6 +156,8 @@ each. Choose which kinds of data Sovrel asks pilots for.
   "Member", and everyone else is a "Guest". Each State can require certain permissions from EVE
   and comes with its own Discord role.
 - **Groups** add extra access on top, and their own Discord roles too.
+- Linked pilots' Discord nicknames are set to their main character's name (an admin can turn
+  this off).
 - Pilots are checked again every hour. Someone who leaves your corp loses access without
   anyone having to do anything.
 
@@ -180,9 +196,29 @@ time, so someone who leaves your alliance loses access to those tools too. Pilot
 each tool asks for and can cut it off on **Connected Services**.
 
 Those tools can also read what the pilot agreed to share, like their characters, State and
-groups, through a small read API. This is how add-ons will plug in. The details for tool
-builders are in the [OIDC provider](docs/design/oidc-provider.md) and
-[read API](docs/design/read-api.md) pages.
+groups, through a small read API. The details for tool builders are in the
+[OIDC provider](docs/design/oidc-provider.md) and [read API](docs/design/read-api.md) pages.
+
+### Add-ons
+
+Admins can install add-ons on **Admin → Add-ons**, from a signed package file or a web address.
+Each one runs walled off from the rest of Sovrel. It gets only what the install screen lists
+and the admin approves: its own pages in the menu, its own storage, background jobs, the web
+addresses it may reach, the member list, posting to a Discord channel, or borrowing a pilot's EVE
+access. Borrowing EVE access also needs each pilot's agreement, and pilots can stop it on
+**Connected Services**. Anyone can write one: [Writing add-ons](docs/wiki/Writing-Add-ons.md)
+covers the `sovrel-addon` kit and its templates, and the
+[Kill feed](examples/addons/zkill-feed) example posts the organisation's kills to Discord.
+
+### Moving from Alliance Auth
+
+An exporter installed in Alliance Auth (or run once from its shell) writes one file, and
+**Admin → Import** brings it in: accounts, characters, States, groups and their members,
+pending group requests, Discord links and smart groups. You see a preview before anything
+changes. Pilots sign in with EVE once more and land in their imported account. Data from
+Alliance Auth's other apps (fleets, SRP, doctrines, timers and so on) doesn't come across yet.
+See the [import design](docs/design/aa-import.md) and the
+[exporter's instructions](integrations/allianceauth/README.md).
 
 ### Putting it online
 
@@ -215,14 +251,13 @@ The full details are in the [threat model](docs/security/threat-model.md) and th
 
 ## What's next
 
-Coming up, in this order:
+Coming up:
 
-- **Operations:** timer board, structures, fleets and PAPs, doctrines and fittings, and SRP.
-- **Moving from Alliance Auth:** bring your existing install's data across.
-- **Add-ons** that anyone can write and admins can install, running safely walled off from the
-  rest of Sovrel.
+- **More from Alliance Auth:** data from its apps (blacklist, fleets and PAPs, doctrines, SRP,
+  timers, applications, buyback settings), then the character history CorpTools keeps.
 - **An admin screen** for updates, backups, logs and health checks.
-- **A setup wizard** for new installs.
+- **Maps:** your own pilots, your corporation or alliance, and wormholes.
+- **A setup wizard** for new installs, last.
 
 See the [roadmap](docs/ROADMAP.md) for the full list.
 

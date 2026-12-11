@@ -2,12 +2,17 @@
 
 Working roadmap for the repository.
 
-## Where things stand (2026-12-10)
+## Where things stand (2026-12-11)
 
+- **On `main`, not released yet:** add-ons slices 3 to 5 (background jobs and the network;
+  reading Sovrel, ESI loans and Discord posts; the `sovrel-addon` author kit and the Kill feed
+  add-on), and a hardening pass on add-ons. See the
+  [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md#unreleased).
 - **Released:** [v0.4.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.4.0): add-ons
   installed inside Sovrel (a WebAssembly sandbox, signed packages, their own API, storage and
   pages), custom menus, apps in the menu, apps added from their manifest, scopes that follow
-  features with module switches, smart groups, the Alliance Auth import and the Guest lockdown.
+  features with module switches, smart groups, the Alliance Auth import (slice 1: identity,
+  and smart groups) and the Guest lockdown.
   Before it, [v0.3.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.3.0): Phase 4
   operations (structures, timer board, fleets and PAPs, doctrines with a fit simulator, SRP,
   buyback), holding corporations, the ESI token loan for apps, recruiting pages and
@@ -23,9 +28,10 @@ Working roadmap for the repository.
 - **Add-on path proven (2026-12-08):** an outside test app signed in with Sovrel and read the
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
-- **Now:** the scope model change ([design](design/scope-model.md)). Slice 1 shipped in v0.2.1;
-  slice 2 (reminders for Requested categories, the Members & Compliance column) and slice 3 (the
-  HR snapshot) are built, with [recruiting pages and applications](design/recruitment.md).
+- **Next:** the rest of the Alliance Auth import (slice 2, app data, and slice 3, held
+  history), the IT / admin operations screen and the setup wizard, in the
+  [build order](#build-order-agreed-2026-12-05). The [scope model change](design/scope-model.md)
+  is done: slice 1 shipped in v0.2.1, slices 2 and 3 in v0.3.0.
 - **Phase 4 operations, done:** [Structures](design/structures.md) and the
   [timer board](design/timers.md), [fleets and PAPs](design/fleets.md),
   [doctrines](design/doctrines.md), [SRP](design/srp.md) and [buyback](design/buyback.md) are
@@ -39,7 +45,8 @@ Working roadmap for the repository.
 | v0.2.0: read API v1, privacy policy page, reports kept until retention, MFA fixes, telemetry receiver, docs refresh | Done |
 | v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose), scope model slice 1 (identity-only sign-in, per-category sharing) and a faster multi-arch release build | Done |
 | v0.3.0: Phase 4 operations, holding corporations, ESI token loan, recruitment and the HR snapshot (scope model slices 2 and 3), local admin account, automatic backups, languages | Done |
-| v0.4.0: add-ons (slices 1 and 2: runtime, install, pages), custom menus, apps in the menu, app manifests, scopes follow features, smart groups, Alliance Auth import, Guest lockdown | Done |
+| v0.4.0: add-ons (slices 1 and 2: runtime, install, pages), custom menus, apps in the menu, app manifests, scopes follow features, smart groups, Alliance Auth import (slice 1: identity, and smart groups), Guest lockdown | Done |
+| Unreleased on `main`: add-ons slices 3 to 5 (jobs and network; reading Sovrel, ESI loans, Discord; author kit and Kill feed), add-on hardening, Alliance Auth exporter relicensed to MIT | Built, not released |
 | Documentation site built from `docs/` with MkDocs, published on Read the Docs | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
@@ -238,19 +245,23 @@ What comes after the OIDC provider, in this order:
    install and import it into Sovrel, mainly to get a large real data set and see what breaks.
    [Design](design/aa-import.md) agreed 2026-12-10: an AA plugin exports (read only, no
    tokens), Sovrel imports identity first, then app data, then held pilot history. Slice 1
-   (identity) is built and tested on a real AA 5.6 export (123 users, 341 characters).
+   (identity) is built and tested on a real AA 5.6 export (123 users, 341 characters). AA's
+   smart groups (`securegroups`) come across too, as Sovrel smart groups. Slice 2 (app data:
+   blacklist, fleets and PAPs, doctrines, SRP, timers, HR applications, buyback settings,
+   BigBrother notes) and slice 3 (held history from CorpTools) are not started. The exporter
+   in `integrations/allianceauth` is MIT, not AGPL, because it runs inside Alliance Auth.
 5. **Add-ons (decided 2026-12-07).** Both paths, in this order. First, separate apps that
    integrate through OIDC and the read API; that works now, and proving it comes first. Then
    add-ons that anyone can write and admins install from inside Sovrel, like Alliance Auth
    apps, run in a sandbox (WebAssembly first) so an add-on can't reach more than it is given.
-   A guide and a template for authors come with it. A first add-on, and the live map of New
-   Eden, come after that.
+   A guide and a template for authors come with it. The live map of New Eden comes after
+   that.
    [Design](design/addons.md) agreed 2026-12-10, in five slices. Slice 1 (runtime and install:
    packages, signatures, the sandbox, the add-on's own API, storage and log) and slice 2
    (pages in a sandboxed frame, the bridge, menu entries), slice 3 (jobs on a schedule,
    `fetch` to approved hosts), slice 4 (members, ESI loans with pilot consent, Discord
    posts) and slice 5 (the `sovrel-addon` kit, Rust and TypeScript templates, the wiki guide
-   and the Kill feed add-on) are built.
+   and the Kill feed add-on, the first add-on beyond the example) are built.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
    Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases
@@ -314,7 +325,7 @@ exists. To ship one, build the API, add the page to `PAGES` in `web/src/App.tsx`
 | Operations | Doctrines & Fittings: EFT or in-game import, save to game, who can fly ([design](design/doctrines.md)) | `/ops/doctrines` | done (Phase 4) |
 | Personal | Recruitment: open recruiting pages, my applications ([design](design/recruitment.md)) | `/recruitment`, `/join` | done |
 | Management | Applications: per-corporation forms and recruiters, recruiting page editor ([design](design/recruitment.md)) | `/hr/applications` | done |
-| Management | HR Recruitment Queue | `/hr/queue` | 3 |
+| Management | HR Recruitment Queue | `/hr/queue` | done |
 | Management | Members & Compliance (was ESI Compliance Monitor) | `/leadership/members` | done (coalition step 5) |
 | Management | SRP Payout Queue: approve, reject, mark paid, CSV ([design](design/srp.md)) | `/manage/srp` | done (Phase 4) |
 | Admin | OIDC Client Registry | `/admin/oidc` | done |

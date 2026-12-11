@@ -3,7 +3,7 @@
 
 # Alliance Auth import
 
-Status: **agreed** (2026-12-10). Slice 1 (identity) built; tested on a real AA 5.6 export. Build order step 4 ([roadmap](../ROADMAP.md)).
+Status: **agreed** (2026-12-10). Slice 1 (identity) built, with smart groups; tested on a real AA 5.6 export. Slices 2 and 3 not started. Build order step 4 ([roadmap](../ROADMAP.md)).
 
 A corporation or alliance running Alliance Auth (AA) moves to Sovrel without starting over:
 the accounts, characters, States, groups and the history its apps hold come along. It also
@@ -44,6 +44,9 @@ to add the app.
 
 **Built (slice 1):** the exporter reads core AA (users, mains, characters and owner hashes,
 ownership records, States, groups, memberships, requests, permissions) and the Discord service.
+It also reads AA's smart groups (`securegroups`) and their filters, which become Sovrel
+[smart groups](smart-groups.md): filters Sovrel can express become rules, and the rest are listed
+in the preview.
 Groups imported from AA keep their members as *manual* memberships, so Sovrel's State sweep
 doesn't remove them from groups whose States they can't join. A Sovrel State with the same name
 as an AA State is updated in place, so the accounts, groups and app rules on it stay attached.
@@ -80,9 +83,9 @@ Sovrel refuses a file with an unknown format version or a wrong checksum.
 | BigBrother (`aa_bb`) notes and compliance tickets | Notes in the HR history | Text and author, dated. |
 | CorpTools character history | Held history (see below) | Wallet journal, transactions, contracts, mail headers, notifications, contacts, killmails, corporation history. |
 
-**Not imported, named in the report:** smart groups (`securegroups`) and their filters, kill
-tracker, industry hubs, mining taxes, ledgers, skill farm, pinger, pipelines and workflows,
-the forum, analytics, caches (`eveuniverse`, `eve_sde`) and anything else unknown.
+**Not imported, named in the report:** kill tracker, industry hubs, mining taxes, ledgers,
+skill farm, pinger, pipelines and workflows, the forum, analytics, caches (`eveuniverse`,
+`eve_sde`) and anything else unknown.
 
 ### Held character history
 
