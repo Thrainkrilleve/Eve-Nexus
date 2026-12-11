@@ -4,6 +4,7 @@
 mod aa_import;
 mod account;
 mod account_activity;
+mod addons;
 mod admin;
 mod affiliation;
 mod api;
@@ -180,6 +181,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     if std::env::args().nth(1).as_deref() == Some("--health") {
         std::process::exit(container_health());
     }
+    if std::env::args().nth(1).as_deref() == Some("addon") {
+        let args: Vec<String> = std::env::args().skip(2).collect();
+        std::process::exit(addons::cli::run(&args));
+    }
     if std::env::args().nth(1).as_deref() == Some("admin") {
         let args: Vec<String> = std::env::args().skip(2).collect();
         std::process::exit(tokio::runtime::Runtime::new()?.block_on(local_admin_cli::run(&args)));
@@ -317,6 +322,7 @@ async fn async_main(
         .merge(smart_groups::router())
         .merge(scopes::router())
         .merge(modules::router())
+        .merge(addons::router())
         .merge(org::router())
         .merge(home::router())
         .merge(pilot::router())
@@ -429,6 +435,9 @@ fn spawn_session_cleanup(db: PgPool) {
                 }
                 Ok(_) => {}
                 Err(e) => tracing::warn!(error = %e, "Session cleanup failed"),
+            }
+            if let Err(e) = addons::purge(&db).await {
+                tracing::warn!(error = %e, "Add-on cleanup failed");
             }
             if let Err(e) = oidc::purge_expired(&db).await {
                 tracing::warn!(error = %e, "OIDC cleanup failed");

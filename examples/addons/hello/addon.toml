@@ -1,0 +1,16 @@
+# SPDX-FileCopyrightText: 2026 Thrainkrilleve
+# SPDX-License-Identifier: AGPL-3.0-only
+
+slug = "hello"
+name = "Hello"
+version = "0.1.0"
+description = "Greets the pilot and counts their visits. An example add-on."
+author = "Sovrel"
+homepage = "https://github.com/Thrainkrilleve/Sovrel"
+sovrel_version = ">=0.3"
+
+[permissions]
+reset = "Reset everyone's visit counts"
+
+[storage]
+quota_mb = 1

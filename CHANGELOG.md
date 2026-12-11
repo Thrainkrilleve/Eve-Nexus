@@ -7,6 +7,14 @@
 
 ### New
 
+- **Add-ons, first version.** Admin → Add-ons installs add-ons from a package file or an https
+  address. Each runs as WebAssembly in a sandbox with time, memory and storage limits, and has
+  its own API at `/api/v1/addons/<slug>/`, its own storage and its own permissions in Access
+  Control. The install screen lists what it asks for in plain words and checks its Ed25519
+  signature (the key is remembered; a new key needs accepting). Installing needs
+  `admin.addons.manage` and a passkey. `core-api addon keygen` and `core-api addon pack` build
+  and sign packages; `examples/addons/hello` is an example. Pages, jobs, network access and
+  reading Sovrel come next.
 - **Scopes follow features.** EVE scope categories are now **Automatic** by default: a module
   that's on or an app that borrows a category makes it Requested, and it drops back to Optional
   when nothing needs it. Levels set by hand stay as set. Admin → Organisation shows what needs

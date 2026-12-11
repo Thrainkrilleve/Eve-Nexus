@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 
 import {
+  Puzzle,
   Activity,
   Fingerprint,
   Building2,
@@ -102,6 +103,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: "nav.users", to: "/admin/users", icon: UserCog, permission: "admin.users.view", live: true },
       { label: "nav.access", to: "/admin/states", icon: ShieldCheck, permission: "admin.states.manage", live: true },
       { label: "nav.oidc", to: "/admin/oidc", icon: KeyRound, permission: "admin.oidc.manage", live: true },
+      { label: "nav.addons", to: "/admin/addons", icon: Puzzle, permission: "admin.addons.manage", live: true },
       { label: "nav.checks", to: "/admin/checks", icon: ShieldCheck, permission: "reporter.manage", live: true },
       { label: "nav.blacklist", to: "/admin/blacklist", icon: ScrollText, permission: "blacklist.manage", live: true },
       { label: "nav.audit", to: "/admin/audit", icon: ScrollText, permission: "admin.audit.view", live: true },

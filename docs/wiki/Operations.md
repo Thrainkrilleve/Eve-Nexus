@@ -830,6 +830,67 @@ revocation, and end-session addresses. ID tokens are ES256; validate them agains
 `state` are slugs. A pilot who loses the State or group, or who is blacklisted, cannot get a
 new token.
 
+## Add-ons
+
+**Admin → Add-ons** (`admin.addons.manage`) installs add-ons: features anyone can write that
+run inside Sovrel, in a sandbox. An add-on is a WebAssembly component. It reaches only what it
+declared and you approved: no files, no network (yet), no environment, and none of Sovrel's own
+tables. See the [design](../design/addons.md).
+
+This version runs an add-on's **own API and storage**. Pages, scheduled jobs, network access and
+reading Sovrel's members or ESI come in later versions; a package may already declare them, and
+the install screen shows them as "not active yet".
+
+### Installing
+
+1. **Upload** a `.sovrel-addon` package, or paste an `https://` address to one (public addresses
+   only, no redirects, 20 MB at most). Nothing is installed yet.
+2. **Read the review:** name, author, version and the signing key's fingerprint, then everything
+   it asks for in plain words, and any problem. A package whose signature doesn't match its files,
+   or whose code isn't a Sovrel add-on, can't be installed.
+3. **Install.** It asks for your passkey. An unsigned package needs "I trust this package without
+   a signature" ticked.
+
+The first install remembers the signing key. An update signed by a different key is shown in red
+and needs "Accept the new signing key"; only accept it if the author told you they changed keys.
+An update lists what it asks for that the installed version didn't.
+
+### Running
+
+- Pilots reach an add-on at `/api/v1/addons/<slug>/...`. Sovrel checks the session first: Guests
+  and signed-out visitors never reach it. The add-on is told who is calling (account, main
+  character, State) and which of its own permissions they hold.
+- Its permissions (`addon.<slug>.<code>`) appear in **Access Control** like any other; grant them
+  to States or groups.
+- **Limits:** 5 seconds per request, 64 MB of memory, 4 requests at once (others wait, then get
+  503), 1 MB per request and answer, storage up to the package's `storage.quota_mb`. A request
+  that breaks a limit is stopped (504 or 502); Sovrel and other add-ons keep running.
+- **Log:** the add-on's own log lines and every stopped request, the last 1,000, under **Log** on
+  its card.
+- **Turn off** answers 404 on its API and keeps everything. **Remove** deletes its code and its
+  permissions (with every grant of them) and keeps its data for 30 days, so installing it again
+  brings the data back; tick "Delete its data now" to delete it at once.
+
+Its data is in Sovrel's database, so every backup has it. Audit log: `addon.installed`,
+`addon.updated`, `addon.enabled`, `addon.disabled`, `addon.uninstalled`.
+
+### Writing one
+
+The interface is `crates/core-api/wit/sovrel-addon.wit` (`sovrel:addon@0.1.0`). The example in
+`examples/addons/hello` (Rust) greets the pilot, counts visits in storage and checks a
+permission. A package is a zip of `addon.toml`, `addon.wasm` and optionally `ui/`:
+
+```sh
+rustup target add wasm32-wasip2
+cd examples/addons/hello && cargo build --release --target wasm32-wasip2
+core-api addon keygen my-addon.key          # once; keep it secret
+core-api addon pack <folder> hello-0.1.0.sovrel-addon --key my-addon.key
+```
+
+`<folder>` holds `addon.toml` and the built `.wasm` renamed to `addon.wasm`. In Docker, run the
+commands with `docker compose exec sovrel core-api addon ...`. Templates, a guide and a
+`sovrel-addon` tool come later.
+
 ## Access control
 
 States, their rules and permissions, and Groups are managed on

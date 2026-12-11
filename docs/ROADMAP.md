@@ -240,6 +240,8 @@ What comes after the OIDC provider, in this order:
    apps, run in a sandbox (WebAssembly first) so an add-on can't reach more than it is given.
    A guide and a template for authors come with it. A first add-on, and the live map of New
    Eden, come after that.
+   [Design](design/addons.md) agreed 2026-12-10, in five slices. Slice 1 (runtime and install:
+   packages, signatures, the sandbox, the add-on's own API, storage and log) is built.
 6. **IT / admin operations screen.** An admin screen that automates install, update,
    backup and restore, health, logs, the tunnel, and config checks for the people running
    Sovrel, modelled on existing Alliance Auth admin tooling. Includes versioned releases

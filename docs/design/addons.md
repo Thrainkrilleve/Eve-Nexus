@@ -3,7 +3,7 @@
 
 # Add-ons installed inside Sovrel
 
-Status: proposed 2026-12-10, for agreement. Choices already made: an add-on can have its own
+Status: agreed 2026-12-10. Slice 1 (runtime and install) built 2026-12-10. Choices made: an add-on can have its own
 pages, its own API and data, background jobs, and read Sovrel and borrow ESI; admins install
 from an upload or a URL; network access only to hosts the add-on declares.
 
@@ -35,7 +35,7 @@ name = "zKill feed"
 version = "1.2.0"
 author = "Example Corp"
 homepage = "https://github.com/example/zkill-feed"
-sovrel = ">=0.4, <0.6"          # Sovrel versions it was built for
+sovrel_version = ">=0.4, <0.6"  # Sovrel versions it was built for
 
 [[pages]]                        # entries in the nav, drawn from ui/
 path = "feed"                    # shown at /addons/zkill-feed/feed
@@ -132,7 +132,7 @@ Host calls, each checked against what the admin approved:
 
 | Call | Needs | Returns |
 |---|---|---|
-| `caller()` | always | the pilot making the request (not in jobs) |
+| `get-caller()` | always | the pilot making the request (not in jobs) |
 | `characters(account)` | always, for the caller; `members` for anyone | characters as in the read API |
 | `members(filter)` | `members` | every active account's main, corp, alliance, State and groups |
 | `groups()`, `states()` | `members` | slugs and names |
@@ -153,8 +153,9 @@ seconds per call, 600 calls a minute per add-on. Every other host is refused.
 ## Limits and isolation
 
 - **Runtime:** [Wasmtime](https://wasmtime.dev) with the component model. Each call gets a fresh
-  instance from a pre-compiled module (compiled once at install and cached).
-- **CPU:** fuel/epoch interruption: 5 seconds per request, 60 per job; a runaway add-on is
+  instance from a pre-compiled module (compiled when the package is checked, and again the first
+  time it runs after Sovrel restarts; kept in memory by the sha256 of `addon.wasm`).
+- **CPU:** epoch interruption (ticked every 100 ms): 5 seconds per request, 60 per job; a runaway add-on is
   stopped, not Sovrel.
 - **Memory:** 64 MB per instance.
 - **Concurrency:** at most 4 calls of one add-on at once; extra requests wait, then answer 503.
@@ -179,10 +180,13 @@ Sovrel publishes:
 ## Data
 
 - `addons (id, slug UNIQUE, name, version, author, homepage, signing_key, status
-  enabled|disabled|pending_approval, manifest JSONB, approved JSONB, installed_by,
-  installed_at, updated_at)`.
-- `addon_packages (addon_id, version, wasm BYTEA, ui BYTEA, compiled BYTEA, sha256,
+  enabled|disabled|uninstalled, manifest JSONB, approved JSONB, installed_by,
+  installed_at, updated_at, uninstalled_at)`.
+- `addon_packages (addon_id, version, package BYTEA, wasm BYTEA, sha256, is_current,
   uploaded_at)`, keeping the current and previous version so an update can be rolled back.
+  `package` is the file as uploaded, so `ui/` travels with it.
+- `addon_uploads (id, package, source_url, created_by, created_at, expires_at)`: a package
+  being reviewed, for 30 minutes.
 - `addon_kv (addon_id, key, value BYTEA, updated_at)`, primary key `(addon_id, key)`.
 - `addon_jobs (addon_id, name, every, next_run_at, last_ok_at, failures, paused)`.
 - `addon_logs (addon_id, at, level, line)`, trimmed to 1,000 per add-on.
