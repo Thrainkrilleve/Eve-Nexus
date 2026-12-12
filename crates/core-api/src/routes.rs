@@ -724,6 +724,18 @@ pub const GUARDED: &[GuardedRoute] = &[
         handler: "check_now",
         guard: "must_manage(",
     },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/programs/{id}",
+        handler: "program_detail",
+        guard: "must_manage(",
+    },
+    GuardedRoute {
+        file: "buyback.rs",
+        path: "/buyback/places",
+        handler: "search_places",
+        guard: "must_manage_any(",
+    },
 ];
 
 /// Routes that live next to the guarded ones and do not return another pilot's data.

@@ -41,6 +41,10 @@ pub const CONFIG_KEY: &str = "org.scope_categories";
 /// but a token may omit it: skills and clones still load, and the page asks the pilot to grant it.
 pub const STRUCTURE_NAMES_SCOPE: &str = "esi-universe.read_structures.v1";
 
+/// Searching stations and structures by name (`/characters/{id}/search`). The Find stations and
+/// structures category; structure names ride along with it, so results can be named.
+pub const SEARCH_STRUCTURES_SCOPE: &str = "esi-search.search_structures.v1";
+
 pub struct Category {
     pub key: &'static str,
     pub label: &'static str,
@@ -198,6 +202,15 @@ pub const CATEGORIES: &[Category] = &[
         sensitive: false,
         required: false,
         scopes: &[crate::doctrines::READ_SCOPE, crate::doctrines::WRITE_SCOPE],
+    },
+    Category {
+        key: "places",
+        label: "Find stations and structures",
+        description: "Search stations and the structures you can dock at by name, for example to pick where buyback contracts go.",
+        who: "Nobody: Sovrel only uses it when you search for a place",
+        sensitive: false,
+        required: false,
+        scopes: &[SEARCH_STRUCTURES_SCOPE],
     },
 ];
 
@@ -364,7 +377,7 @@ pub fn scopes_of(keys: &[&str]) -> Vec<String> {
     }
     // Structure names ride along with skills. They are not in that category's required
     // list: an older token without them still shows skills and clones.
-    if keys.contains(&"skills") {
+    if keys.contains(&"skills") || keys.contains(&"places") {
         out.insert(STRUCTURE_NAMES_SCOPE.to_string());
     }
     out.into_iter().collect()

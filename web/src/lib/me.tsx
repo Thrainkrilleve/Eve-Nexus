@@ -103,11 +103,12 @@ const PAGE_MODULE: Record<string, string> = {
   "/srp": "srp",
   "/manage/srp": "srp",
   "/ops/buyback": "buyback",
+  "/manage/buyback": "buyback",
 };
 
 /** Whether a page's module is turned off. */
 export function moduleOff(me: Me | null, path: string): boolean {
-  const m = PAGE_MODULE[path] ?? (path.startsWith("/ops/fleets/") ? "fleets" : undefined);
+  const m = PAGE_MODULE[path] ?? (path.startsWith("/ops/fleets/") ? "fleets" : path.startsWith("/manage/buyback/") ? "buyback" : undefined);
   return !!m && !!me?.modules_off?.includes(m);
 }
 

@@ -3,8 +3,8 @@
 
 //! Buyback (migration 0041, docs/design/buyback.md).
 //!
-//! - **Programs:** one per org unit. Leaders of the unit, and members of it holding
-//!   `ops.buyback.manage`, set it up: the character pilots contract to (one of the manager's own,
+//! - **Programs:** one per org unit. Members or leaders of the unit holding
+//!   `ops.buyback.manage` (*Run buyback programs*) set it up; leading alone isn't enough: the character pilots contract to (one of the manager's own,
 //!   sharing *Contracts*), where to contract, the share of the Jita buy price paid, and how long
 //!   a quote holds.
 //! - **Quotes:** a pilot in the unit pastes items (EVE's inventory copy, or `Name x 10` lines) and
@@ -20,7 +20,7 @@ use crate::{
     AppState,
     admin::{AdminError, audit, bad, db_error, not_found},
     client_ip::ClientIp,
-    org, pilot,
+    org, pilot, scopes,
     session::{self, CurrentAccount},
     tokens::{self, RefreshError},
 };
@@ -36,6 +36,8 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::time::Duration;
+use tokio::task::JoinSet;
 use uuid::Uuid;
 
 pub const MANAGE: &str = "ops.buyback.manage";
@@ -45,6 +47,11 @@ const HUB: &str = "jita";
 const FORGE_REGION: i64 = 10000002;
 const JITA_4_4: i64 = 60003760;
 const PRICE_TTL_MINUTES: i64 = 60;
+/// ESI price reads in flight at once for one quote.
+const PRICE_FETCHES: usize = 8;
+/// How long a quote waits for ESI prices before answering with what it has. Well under
+/// Cloudflare's 100-second proxy timeout.
+const PRICE_DEADLINE: Duration = Duration::from_secs(40);
 const MAX_TYPES: usize = 200;
 const MAX_PASTE: usize = 100_000;
 /// Expired quotes are still looked for this long, to flag a late contract.
@@ -58,6 +65,8 @@ pub fn router() -> Router<AppState> {
             "/buyback/units/{unit}",
             put(save_program).delete(remove_program),
         )
+        .route("/buyback/programs/{id}", get(program_detail))
+        .route("/buyback/places", get(search_places))
         .route("/buyback/programs/{id}/quote", post(quote))
         .route("/buyback/programs/{id}/quotes", get(program_quotes))
         .route("/buyback/programs/{id}/check", post(check_now))
@@ -129,14 +138,18 @@ struct Reach {
     manageable: BTreeSet<Uuid>,
 }
 
+/// Who can do what. Running a program needs `ops.buyback.manage` (superadmins hold every
+/// permission): holders run programs for the pages they belong to or lead. Leading a page
+/// alone doesn't let anyone start one. Pure.
 fn reach(members: Vec<Uuid>, led: Vec<Uuid>, manages: bool) -> Reach {
+    let members: BTreeSet<Uuid> = members.into_iter().chain(led).collect();
     Reach {
-        manageable: led
-            .iter()
-            .chain(if manages { members.iter() } else { [].iter() })
-            .copied()
-            .collect(),
-        members: members.into_iter().chain(led).collect(),
+        manageable: if manages {
+            members.clone()
+        } else {
+            BTreeSet::new()
+        },
+        members,
     }
 }
 
@@ -166,6 +179,18 @@ async fn program_for(
         .ok_or_else(|| not_found("Buyback program"))
 }
 
+/// Refuses anyone who can't run a program anywhere.
+fn must_manage_any(reach: &Reach) -> Result<(), AdminError> {
+    if reach.manageable.is_empty() {
+        Err((
+            StatusCode::FORBIDDEN,
+            "Running buyback programs needs the Run buyback programs permission".to_string(),
+        ))
+    } else {
+        Ok(())
+    }
+}
+
 fn must_manage(reach: &Reach, unit: Uuid) -> Result<(), AdminError> {
     if reach.manageable.contains(&unit) {
         Ok(())
@@ -184,12 +209,112 @@ struct Order {
     price: f64,
 }
 
-/// Best Jita 4-4 buy price per type (None: nobody buys it there), read from ESI when the stored
-/// one is older than an hour.
-async fn jita_buy(
-    state: &AppState,
+/// The best buy price in Jita 4-4 among a region's orders; None when nobody buys there. Pure.
+fn best_jita_buy(orders: &[Order]) -> Option<f64> {
+    orders
+        .iter()
+        .filter(|o| o.location_id == JITA_4_4)
+        .map(|o| o.price)
+        .fold(None, |m: Option<f64>, p| Some(m.map_or(p, |m| m.max(p))))
+}
+
+/// Jita prices for a quote.
+struct Prices {
+    /// Best Jita 4-4 buy per type (None: nobody buys it there).
+    known: HashMap<i32, Option<f64>>,
+    /// Types not priced before the deadline, or whose ESI read failed. Pricing again picks up
+    /// where this left off, because every price that arrived was stored.
+    pending: Vec<i32>,
+    /// Why the first failed read failed, if one did.
+    error: Option<String>,
+}
+
+/// Runs `fetch` for every type, at most `limit` at a time, and stops waiting at `deadline`.
+/// Returns what arrived, the types still missing (sorted) and the first error. Pure apart
+/// from `fetch`.
+async fn fetch_bounded<F, Fut>(
     types: &[i32],
-) -> Result<HashMap<i32, Option<f64>>, AdminError> {
+    limit: usize,
+    deadline: Duration,
+    fetch: F,
+) -> (HashMap<i32, Option<f64>>, Vec<i32>, Option<String>)
+where
+    F: Fn(i32) -> Fut,
+    Fut: std::future::Future<Output = Result<Option<f64>, String>> + Send + 'static,
+{
+    let stop = tokio::time::Instant::now() + deadline;
+    let mut queue = types.iter().copied();
+    let mut running: JoinSet<(i32, Result<Option<f64>, String>)> = JoinSet::new();
+    let mut known = HashMap::new();
+    let mut error = None;
+    let spawn = |running: &mut JoinSet<_>, t: i32| {
+        let fut = fetch(t);
+        running.spawn(async move { (t, fut.await) });
+    };
+    for t in queue.by_ref().take(limit.max(1)) {
+        spawn(&mut running, t);
+    }
+    loop {
+        match tokio::time::timeout_at(stop, running.join_next()).await {
+            Ok(Some(Ok((t, Ok(price))))) => {
+                known.insert(t, price);
+            }
+            Ok(Some(Ok((_, Err(e))))) => {
+                error.get_or_insert(e);
+            }
+            // A panicked fetch: its type stays pending.
+            Ok(Some(Err(_))) => {}
+            Ok(None) => break,
+            // Out of time: whatever is still running is dropped (stored prices are kept).
+            Err(_) => break,
+        }
+        if let Some(t) = queue.next() {
+            spawn(&mut running, t);
+        }
+    }
+    running.abort_all();
+    let mut pending: Vec<i32> = types
+        .iter()
+        .copied()
+        .filter(|t| !known.contains_key(t))
+        .collect();
+    pending.sort_unstable();
+    pending.dedup();
+    (known, pending, error)
+}
+
+/// Reads one type's Jita buy price from ESI (every page of the region's buy orders for it)
+/// and stores it.
+async fn fetch_jita_buy(state: AppState, type_id: i32) -> Result<Option<f64>, String> {
+    let path = format!("/markets/{FORGE_REGION}/orders?order_type=buy&type_id={type_id}");
+    let orders: Vec<Order> = state
+        .esi
+        .get_all_x_pages::<Order>(&path, &format!("pilot-nocache:{path}"), None, None)
+        .await
+        .map_err(|e| pilot::describe(&e))?
+        .map(|p| p.items)
+        .unwrap_or_default();
+    let best = best_jita_buy(&orders);
+    sqlx::query(
+        "INSERT INTO market_hub_prices (type_id, hub, buy_max, fetched_at)
+         VALUES ($1, $2, $3, NOW())
+         ON CONFLICT (type_id, hub) DO UPDATE SET buy_max = $3, fetched_at = NOW()",
+    )
+    .bind(type_id)
+    .bind(HUB)
+    .bind(best)
+    .execute(&state.db)
+    .await
+    .map_err(|e| e.to_string())?;
+    Ok(best)
+}
+
+/// Best Jita 4-4 buy price per type, read from ESI when the stored one is older than an hour.
+///
+/// Prices are read several at a time and the request stops waiting after
+/// [`PRICE_DEADLINE`], so a long paste can't hold the page (or a proxy's timeout) for
+/// minutes. Types not priced in time come back as pending.
+async fn jita_buy(state: &AppState, types: &[i32]) -> Result<Prices, AdminError> {
     let fresh: Vec<(i32, Option<f64>)> = sqlx::query_as(
         "SELECT type_id, buy_max FROM market_hub_prices
          WHERE hub = $1 AND type_id = ANY($2)
@@ -201,42 +326,35 @@ async fn jita_buy(
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
-    let mut out: HashMap<i32, Option<f64>> = fresh.into_iter().collect();
-    for &t in types {
-        if out.contains_key(&t) {
-            continue;
-        }
-        let orders: Vec<Order> = pilot::esi_get(
-            state,
-            &format!("/markets/{FORGE_REGION}/orders?order_type=buy&type_id={t}"),
-            None,
-        )
-        .await
-        .map_err(|e| {
-            bad(format!(
-                "Could not read Jita prices: {}",
-                pilot::describe(&e)
-            ))
-        })?;
-        let best = orders
-            .iter()
-            .filter(|o| o.location_id == JITA_4_4)
-            .map(|o| o.price)
-            .fold(None, |m: Option<f64>, p| Some(m.map_or(p, |m| m.max(p))));
-        sqlx::query(
-            "INSERT INTO market_hub_prices (type_id, hub, buy_max, fetched_at)
-             VALUES ($1, $2, $3, NOW())
-             ON CONFLICT (type_id, hub) DO UPDATE SET buy_max = $3, fetched_at = NOW()",
-        )
-        .bind(t)
-        .bind(HUB)
-        .bind(best)
-        .execute(&state.db)
-        .await
-        .map_err(db_error)?;
-        out.insert(t, best);
+    let mut known: HashMap<i32, Option<f64>> = fresh.into_iter().collect();
+    let missing: Vec<i32> = types
+        .iter()
+        .copied()
+        .filter(|t| !known.contains_key(t))
+        .collect();
+    if missing.is_empty() {
+        return Ok(Prices {
+            known,
+            pending: Vec::new(),
+            error: None,
+        });
     }
-    Ok(out)
+    let (got, pending, error) = fetch_bounded(&missing, PRICE_FETCHES, PRICE_DEADLINE, |t| {
+        fetch_jita_buy(state.clone(), t)
+    })
+    .await;
+    if got.is_empty()
+        && known.is_empty()
+        && let Some(e) = &error
+    {
+        return Err(bad(format!("Could not read Jita prices: {e}")));
+    }
+    known.extend(got);
+    Ok(Prices {
+        known,
+        pending,
+        error,
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -307,6 +425,8 @@ struct MyCharacter {
     character_id: i64,
     character_name: String,
     shares_contracts: bool,
+    /// Can search stations and structures (Find stations and structures).
+    shares_places: bool,
 }
 
 #[derive(Serialize)]
@@ -365,12 +485,15 @@ async fn overview(
     let characters: Vec<MyCharacter> = sqlx::query_as(
         "SELECT c.character_id, c.character_name,
                 COALESCE(t.status IN ('valid', 'missing_scopes') AND $2 = ANY(t.granted_scopes), FALSE)
-                    AS shares_contracts
+                    AS shares_contracts,
+                COALESCE(t.status IN ('valid', 'missing_scopes') AND $3 = ANY(t.granted_scopes), FALSE)
+                    AS shares_places
          FROM characters c LEFT JOIN esi_tokens t USING (character_id)
          WHERE c.account_id = $1 ORDER BY c.is_main DESC, c.character_name",
     )
     .bind(viewer.account_id)
     .bind(CONTRACTS_SCOPE)
+    .bind(scopes::SEARCH_STRUCTURES_SCOPE)
     .fetch_all(&state.db)
     .await
     .map_err(db_error)?;
@@ -553,6 +676,10 @@ struct QuoteView {
     unknown: Vec<String>,
     /// Items nobody buys in Jita: leave them out of the contract.
     not_bought: Vec<String>,
+    /// Items whose Jita price didn't arrive in time: pricing again finishes them.
+    pending: Vec<String>,
+    /// Why an ESI price read failed, when one did and items are still pending.
+    price_error: Option<String>,
     /// Set when accepted.
     quote: Option<QuoteRow>,
 }
@@ -636,10 +763,16 @@ async fn quote(
         .map_err(db_error)?;
     let types: Vec<i32> = merged.keys().copied().collect();
     let prices = jita_buy(&state, &types).await?;
+    let pending: Vec<String> = prices
+        .pending
+        .iter()
+        .filter_map(|t| merged.get(t).map(|(name, _)| name.clone()))
+        .collect();
     let items: Vec<QuotedItem> = merged
         .into_iter()
+        .filter(|(t, _)| prices.known.contains_key(t))
         .map(|(t, (name, quantity))| {
-            let jita = prices.get(&t).copied().flatten();
+            let jita = prices.known.get(&t).copied().flatten();
             QuotedItem {
                 type_id: t,
                 name,
@@ -661,6 +794,8 @@ async fn quote(
         rate_percent: rate,
         unknown,
         not_bought,
+        pending,
+        price_error: prices.error.filter(|_| !prices.pending.is_empty()),
         quote: None,
     };
     if !input.accept {
@@ -670,6 +805,12 @@ async fn quote(
         return Err(bad(format!(
             "EVE has no item called: {}. Fix or remove those lines first.",
             view.unknown.join(", ")
+        )));
+    }
+    if !view.pending.is_empty() {
+        return Err(bad(format!(
+            "Sovrel is still getting Jita prices for: {}. Price it again in a moment.",
+            view.pending.join(", ")
         )));
     }
     if !view.not_bought.is_empty() {
@@ -823,6 +964,272 @@ async fn program_quotes(
         problems,
         matched_30d_isk,
     }))
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/buyback/programs/{id}: a program's page (managers)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, sqlx::FromRow)]
+struct TopItem {
+    type_id: i32,
+    name: String,
+    quantity: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct TopSeller {
+    pilot_name: Option<String>,
+    quotes: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Day {
+    day: chrono::NaiveDate,
+    quotes: i64,
+    isk: i64,
+}
+
+#[derive(Serialize, sqlx::FromRow)]
+struct Stats {
+    open: i64,
+    open_isk: i64,
+    problems: i64,
+    matched_30d: i64,
+    matched_30d_isk: i64,
+    matched_isk: i64,
+    sellers_30d: i64,
+    expired_30d: i64,
+}
+
+#[derive(Serialize)]
+struct ProgramDetail {
+    program: ProgramRow,
+    stats: Stats,
+    /// Matched in the last 30 days, by ISK paid.
+    top_items: Vec<TopItem>,
+    top_sellers: Vec<TopSeller>,
+    /// Matched ISK per day for the last 30 days (days with none left out).
+    days: Vec<Day>,
+}
+
+async fn program_detail(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Path(id): Path<Uuid>,
+) -> Result<Json<ProgramDetail>, AdminError> {
+    let reach = reach_of(&state, &viewer).await?;
+    let (unit, _) = program_for(&state, &reach, id).await?;
+    must_manage(&reach, unit)?;
+    let mut program: ProgramRow = sqlx::query_as(
+        "SELECT p.id, p.unit_id, u.name AS unit_name, p.name, p.receiver_character_id,
+                c.character_name AS receiver_name, p.location, p.rate_percent, p.quote_hours,
+                p.enabled, p.last_error, p.checked_at
+         FROM buyback_programs p JOIN org_units u ON u.id = p.unit_id
+         LEFT JOIN characters c ON c.character_id = p.receiver_character_id
+         WHERE p.id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
+    program.can_manage = true;
+    let stats: Stats = sqlx::query_as(
+        "SELECT COUNT(*) FILTER (WHERE status = 'open') AS open,
+                COALESCE(SUM(total) FILTER (WHERE status = 'open'), 0)::bigint AS open_isk,
+                COUNT(*) FILTER (WHERE status = 'problem') AS problems,
+                COUNT(*) FILTER (WHERE status = 'matched' AND matched_at > NOW() - INTERVAL '30 days')
+                    AS matched_30d,
+                COALESCE(SUM(total) FILTER (WHERE status = 'matched'
+                                            AND matched_at > NOW() - INTERVAL '30 days'), 0)::bigint
+                    AS matched_30d_isk,
+                COALESCE(SUM(total) FILTER (WHERE status = 'matched'), 0)::bigint AS matched_isk,
+                COUNT(DISTINCT account_id) FILTER (WHERE status = 'matched'
+                                                   AND matched_at > NOW() - INTERVAL '30 days')
+                    AS sellers_30d,
+                COUNT(*) FILTER (WHERE status = 'expired' AND expires_at > NOW() - INTERVAL '30 days')
+                    AS expired_30d
+         FROM buyback_quotes WHERE program_id = $1",
+    )
+    .bind(id)
+    .fetch_one(&state.db)
+    .await
+    .map_err(db_error)?;
+    let top_items: Vec<TopItem> = sqlx::query_as(
+        "SELECT (i->>'type_id')::int AS type_id, MAX(i->>'name') AS name,
+                SUM((i->>'quantity')::bigint)::bigint AS quantity,
+                FLOOR(SUM((i->>'quantity')::float8 * (i->>'unit_price')::float8))::bigint AS isk
+         FROM buyback_quotes q, jsonb_array_elements(q.items) i
+         WHERE q.program_id = $1 AND q.status = 'matched'
+           AND q.matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY 1 ORDER BY isk DESC LIMIT 10",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let top_sellers: Vec<TopSeller> = sqlx::query_as(
+        "SELECT m.character_name AS pilot_name, COUNT(*) AS quotes,
+                SUM(q.total)::bigint AS isk
+         FROM buyback_quotes q
+         LEFT JOIN characters m ON m.account_id = q.account_id AND m.is_main
+         WHERE q.program_id = $1 AND q.status = 'matched'
+           AND q.matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY q.account_id, m.character_name ORDER BY isk DESC LIMIT 10",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let days: Vec<Day> = sqlx::query_as(
+        "SELECT (matched_at AT TIME ZONE 'UTC')::date AS day, COUNT(*) AS quotes,
+                SUM(total)::bigint AS isk
+         FROM buyback_quotes
+         WHERE program_id = $1 AND status = 'matched' AND matched_at > NOW() - INTERVAL '30 days'
+         GROUP BY 1 ORDER BY 1",
+    )
+    .bind(id)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    Ok(Json(ProgramDetail {
+        program,
+        stats,
+        top_items,
+        top_sellers,
+        days,
+    }))
+}
+
+// ---------------------------------------------------------------------------
+// GET /api/v1/buyback/places?character_id=&q=: find a station or structure (managers)
+// ---------------------------------------------------------------------------
+
+#[derive(Deserialize)]
+struct PlaceQuery {
+    character_id: i64,
+    q: String,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+struct Place {
+    id: i64,
+    name: String,
+    /// "station" or "structure".
+    kind: &'static str,
+}
+
+#[derive(Deserialize, Default)]
+struct SearchHits {
+    #[serde(default)]
+    station: Vec<i64>,
+    #[serde(default)]
+    structure: Vec<i64>,
+}
+
+/// Search results per kind, at most this many each.
+const MAX_PLACES: usize = 20;
+
+/// Places sorted by name, stations first on a tie; names the search didn't match left out
+/// (ESI matches anywhere in the name, and so does this). Pure.
+fn places_from(
+    q: &str,
+    stations: HashMap<i64, String>,
+    structures: HashMap<i64, String>,
+) -> Vec<Place> {
+    let needle = q.to_lowercase();
+    let mut out: Vec<Place> = stations
+        .into_iter()
+        .map(|(id, name)| Place {
+            id,
+            name,
+            kind: "station",
+        })
+        .chain(structures.into_iter().map(|(id, name)| Place {
+            id,
+            name,
+            kind: "structure",
+        }))
+        .filter(|p| p.name.to_lowercase().contains(&needle))
+        .collect();
+    out.sort_by(|a, b| a.name.cmp(&b.name).then(a.kind.cmp(b.kind)));
+    out
+}
+
+async fn search_places(
+    State(state): State<AppState>,
+    viewer: CurrentAccount,
+    Query(query): Query<PlaceQuery>,
+) -> Result<Json<Vec<Place>>, AdminError> {
+    let reach = reach_of(&state, &viewer).await?;
+    must_manage_any(&reach)?;
+    let q = query.q.trim();
+    if q.chars().count() < 3 || q.chars().count() > 100 {
+        return Err(bad("Type at least 3 letters of the station or structure"));
+    }
+    let granted: Option<Vec<String>> = sqlx::query_scalar(
+        "SELECT t.granted_scopes FROM characters c
+         LEFT JOIN esi_tokens t ON t.character_id = c.character_id
+                                AND t.status IN ('valid', 'missing_scopes')
+         WHERE c.character_id = $1 AND c.account_id = $2",
+    )
+    .bind(query.character_id)
+    .bind(viewer.account_id)
+    .fetch_optional(&state.db)
+    .await
+    .map_err(db_error)?
+    .ok_or_else(|| not_found("Character"))?;
+    let granted = granted.unwrap_or_default();
+    if !granted.iter().any(|s| s == scopes::SEARCH_STRUCTURES_SCOPE) {
+        return Err(bad(
+            "That character doesn't share Find stations and structures. Share it, then search again.",
+        ));
+    }
+    let token = tokens::access_token(&state, query.character_id)
+        .await
+        .map_err(|_| bad("That character's EVE login stopped working. Sign in with it again."))?
+        .token;
+    let search: String = url::form_urlencoded::byte_serialize(q.as_bytes()).collect();
+    let hits: SearchHits = pilot::esi_get(
+        &state,
+        &format!(
+            "/characters/{}/search?categories=station,structure&search={search}&strict=false",
+            query.character_id
+        ),
+        Some(&token),
+    )
+    .await
+    .map_err(|e| bad(format!("EVE search failed: {}", pilot::describe(&e))))?;
+    let station_ids: Vec<i64> = hits.station.into_iter().take(MAX_PLACES).collect();
+    let stations: HashMap<i64, String> =
+        esi_engine::structures::resolve_stations(&state.names, &station_ids)
+            .await
+            .map_err(db_error)?
+            .into_iter()
+            .map(|(id, n)| (id, n.name))
+            .collect();
+    let asks: Vec<esi_engine::structures::StructureAsk> = hits
+        .structure
+        .into_iter()
+        .take(MAX_PLACES)
+        .map(|structure_id| esi_engine::structures::StructureAsk {
+            structure_id,
+            solar_system_id: None,
+        })
+        .collect();
+    let structure_token = granted
+        .iter()
+        .any(|s| s == scopes::STRUCTURE_NAMES_SCOPE)
+        .then_some(token.as_str());
+    let structures = state
+        .names
+        .resolve_structures(query.character_id, structure_token, &asks)
+        .await
+        .map_err(db_error)?
+        .names;
+    Ok(Json(places_from(q, stations, structures)))
 }
 
 // ---------------------------------------------------------------------------
@@ -1011,6 +1418,7 @@ async fn check_program_contracts(
     .fetch_all(db)
     .await
     .map_err(|e| e.to_string())?;
+    let mut unread: Vec<String> = Vec::new();
     for OpenQuote {
         id,
         account_id: account,
@@ -1031,7 +1439,9 @@ async fn check_program_contracts(
         else {
             continue;
         };
-        let contract_items: Vec<EsiContractItem> = pilot::esi_get(
+        // One contract that can't be read must not hold up every other quote of the program:
+        // note it and go on; the next sweep tries it again.
+        let contract_items: Vec<EsiContractItem> = match pilot::esi_get(
             state,
             &format!(
                 "/characters/{receiver}/contracts/{}/items",
@@ -1040,8 +1450,20 @@ async fn check_program_contracts(
             Some(&token),
         )
         .await
-        .map_err(|e| pilot::describe(&e))?;
-        let quoted: Vec<QuotedItem> = serde_json::from_value(items).map_err(|e| e.to_string())?;
+        {
+            Ok(i) => i,
+            Err(e) => {
+                unread.push(format!("{code}: {}", pilot::describe(&e)));
+                continue;
+            }
+        };
+        let quoted: Vec<QuotedItem> = match serde_json::from_value(items) {
+            Ok(q) => q,
+            Err(e) => {
+                unread.push(format!("{code}: {e}"));
+                continue;
+            }
+        };
         let problems = contract_problems(&quoted, total, expires_at, contract, &contract_items);
         let matched = problems.is_empty();
         sqlx::query(
@@ -1075,6 +1497,14 @@ async fn check_program_contracts(
         .execute(db)
         .await
         .map_err(|e| e.to_string())?;
+    }
+    if !unread.is_empty() {
+        return fail(format!(
+            "Could not read the items of {} contract(s), will try again: {}",
+            unread.len(),
+            unread.join("; ")
+        ))
+        .await;
     }
     sqlx::query("UPDATE buyback_programs SET last_error = NULL, checked_at = NOW() WHERE id = $1")
         .bind(program)
@@ -1295,6 +1725,125 @@ mod tests {
         assert_eq!(total_of(&[a]), 2);
         let (x, y) = (random_code(), random_code());
         assert!(x.starts_with("BB-") && x.len() == 11 && x != y);
+    }
+
+    #[test]
+    fn best_buy_is_jita_4_4_only() {
+        let orders = vec![
+            Order {
+                location_id: JITA_4_4,
+                price: 4.0,
+            },
+            Order {
+                location_id: 60008494,
+                price: 9.0,
+            },
+            Order {
+                location_id: JITA_4_4,
+                price: 5.5,
+            },
+        ];
+        assert_eq!(best_jita_buy(&orders), Some(5.5));
+        assert_eq!(best_jita_buy(&orders[1..2]), None);
+        assert_eq!(best_jita_buy(&[]), None);
+    }
+
+    /// Regression: prices were read one type at a time with no limit on the total, so a long
+    /// paste kept "Price it" waiting for minutes (and past Cloudflare's proxy timeout).
+    #[tokio::test(start_paused = true)]
+    async fn prices_are_read_in_parallel_and_stop_at_the_deadline() {
+        let types: Vec<i32> = (1..=80).collect();
+        let started = tokio::time::Instant::now();
+        let (known, pending, error) =
+            fetch_bounded(&types, 8, Duration::from_secs(40), |t| async move {
+                tokio::time::sleep(Duration::from_secs(1)).await;
+                Ok(Some(f64::from(t)))
+            })
+            .await;
+        assert_eq!(known.len(), 80);
+        assert!(pending.is_empty() && error.is_none());
+        // 80 one-second reads, 8 at a time: 10 seconds, not 80.
+        assert_eq!(started.elapsed().as_secs(), 10);
+
+        // Slow ESI: whatever isn't back by the deadline is pending, and the call returns.
+        let started = tokio::time::Instant::now();
+        let (known, pending, _) =
+            fetch_bounded(&types, 8, Duration::from_secs(40), |t| async move {
+                tokio::time::sleep(Duration::from_secs(if t <= 8 { 1 } else { 600 })).await;
+                Ok(None)
+            })
+            .await;
+        assert_eq!(started.elapsed().as_secs(), 40);
+        assert_eq!(known.len(), 8);
+        assert_eq!(pending, (9..=80).collect::<Vec<_>>());
+
+        // A failed read leaves its type pending and reports why; the others still arrive.
+        let (known, pending, error) =
+            fetch_bounded(&types[..3], 8, Duration::from_secs(40), |t| async move {
+                if t == 2 {
+                    Err("ESI returned status 503".to_string())
+                } else {
+                    Ok(Some(1.0))
+                }
+            })
+            .await;
+        assert_eq!(known.len(), 2);
+        assert_eq!(pending, vec![2]);
+        assert_eq!(error.as_deref(), Some("ESI returned status 503"));
+    }
+
+    /// Decided rule: running a program needs the permission. Leading a page alone isn't enough.
+    #[test]
+    fn only_permission_holders_run_programs() {
+        let (a, b, c) = (Uuid::from_u128(1), Uuid::from_u128(2), Uuid::from_u128(3));
+        let leader = reach(vec![a], vec![b], false);
+        assert!(leader.manageable.is_empty());
+        assert!(must_manage(&leader, b).is_err());
+        assert!(must_manage_any(&leader).is_err());
+        // A leader still sees (and can sell to) the programs of the pages they lead.
+        assert_eq!(leader.members, BTreeSet::from([a, b]));
+
+        let holder = reach(vec![a], vec![b], true);
+        assert_eq!(holder.manageable, BTreeSet::from([a, b]));
+        assert!(must_manage(&holder, a).is_ok() && must_manage(&holder, c).is_err());
+        assert!(must_manage_any(&holder).is_ok());
+    }
+
+    #[test]
+    fn places_are_named_sorted_and_filtered() {
+        let stations = HashMap::from([
+            (
+                60003760,
+                "Jita IV - Moon 4 - Caldari Navy Assembly Plant".to_string(),
+            ),
+            (
+                60000001,
+                "Perimeter II - Moon 1 - Spacelane Patrol".to_string(),
+            ),
+        ]);
+        let structures = HashMap::from([
+            (
+                1_035_466_617_946,
+                "Jita - Tranquility Trading Tower".to_string(),
+            ),
+            (1_000_000_000_001, "Perimeter structure".to_string()),
+        ]);
+        let found = places_from("JITA", stations, structures);
+        assert_eq!(
+            found,
+            vec![
+                Place {
+                    id: 1_035_466_617_946,
+                    name: "Jita - Tranquility Trading Tower".into(),
+                    kind: "structure"
+                },
+                Place {
+                    id: 60003760,
+                    name: "Jita IV - Moon 4 - Caldari Navy Assembly Plant".into(),
+                    kind: "station"
+                },
+            ]
+        );
     }
 
     #[test]
