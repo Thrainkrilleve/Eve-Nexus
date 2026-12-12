@@ -182,9 +182,24 @@ interface StatsView {
     character_id: number | null;
     name: string;
     shares_skills: boolean;
+    /** Implants and boosters flown with: the active clone's, unless changed. */
+    augments: number[];
     stats: ShipStats | null;
   }[];
 }
+interface AugmentSlot {
+  slot: number;
+  choices: { type_id: number; name: string }[];
+}
+/** Every implant and booster in the simulator's data, by slot. */
+interface AugmentsView {
+  available: boolean;
+  implants?: AugmentSlot[];
+  boosters?: AugmentSlot[];
+}
+/** Implants and boosters changed on the page, by profile ("all-v" or a character id). */
+type AugmentOverrides = Record<string, number[]>;
+const profileKey = (id: number | null) => (id === null ? "all-v" : String(id));
 interface GameFitting {
   name: string;
   ship_name: string;
@@ -1348,6 +1363,66 @@ function SimPanel({
   );
 }
 
+/** One select per implant or booster slot, for the profile shown. */
+function AugmentPanel({
+  catalog,
+  chosen,
+  onChange,
+}: {
+  catalog: AugmentsView;
+  chosen: number[];
+  onChange: (next: number[]) => void;
+}) {
+  const groups: [string, string, AugmentSlot[]][] = [
+    ["implants", "Implants", catalog.implants ?? []],
+    ["boosters", "Boosters and consumables", catalog.boosters ?? []],
+  ];
+  return (
+    <div className="space-y-1 rounded-lg bg-surface p-2 text-xs">
+      {groups.map(([key, title, slots]) => (
+        <div key={key}>
+          <h4 className="text-[11px] font-medium uppercase tracking-wide text-slate-500">
+            {title}
+          </h4>
+          <ul className="divide-y divide-slate-800">
+            {slots.map((slot) => {
+              const ids = new Set(slot.choices.map((c) => c.type_id));
+              const current = chosen.find((c) => ids.has(c)) ?? 0;
+              return (
+                <li
+                  key={slot.slot}
+                  className="flex items-center justify-between gap-2 py-0.5"
+                >
+                  <span className="shrink-0 text-slate-500">
+                    Slot {slot.slot}
+                  </span>
+                  <select
+                    className={`${input} min-w-0 max-w-[22rem] flex-1 py-0.5`}
+                    value={current}
+                    aria-label={`${title} slot ${slot.slot}`}
+                    onChange={(e) => {
+                      const pick = Number(e.target.value);
+                      const rest = chosen.filter((c) => !ids.has(c));
+                      onChange(pick ? [...rest, pick] : rest);
+                    }}
+                  >
+                    <option value={0}>Empty</option>
+                    {slot.choices.map((c) => (
+                      <option key={c.type_id} value={c.type_id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** Ship stats from the fit simulator (docs/design/fit-simulator.md). */
 function FitStats({ id }: { id: string }) {
   const [view, setView] = useState<StatsView | null>(null);
@@ -1356,13 +1431,22 @@ function FitStats({ id }: { id: string }) {
   /** The fit as the simulator sets it up, for Reset. */
   const [defaults, setDefaults] = useState<SimSetting[]>([]);
   const [settings, setSettings] = useState<SimSetting[]>([]);
+  const [overrides, setOverrides] = useState<AugmentOverrides>({});
+  const [catalog, setCatalog] = useState<AugmentsView | null>(null);
   const [busy, setBusy] = useState(false);
   const latest = useRef(0);
+
+  useEffect(() => {
+    apiGet<AugmentsView>("/api/v1/doctrines/augments")
+      .then(setCatalog)
+      .catch(() => setCatalog(null));
+  }, []);
 
   useEffect(() => {
     setView(null);
     setPick(0);
     setError(null);
+    setOverrides({});
     latest.current += 1;
     apiGet<StatsView>(`/api/v1/doctrines/fits/${id}/stats`)
       .then((v) => {
@@ -1374,12 +1458,20 @@ function FitStats({ id }: { id: string }) {
   }, [id]);
 
   /** Sends the settings; only the answer to the last one sent is shown. */
-  const simulate = (next: SimSetting[]) => {
+  const simulate = (
+    next: SimSetting[],
+    nextOverrides: AugmentOverrides = overrides,
+  ) => {
     setSettings(next);
+    setOverrides(nextOverrides);
     const n = ++latest.current;
     setBusy(true);
     apiSend<StatsView>("POST", `/api/v1/doctrines/fits/${id}/stats`, {
       items: next,
+      augments: Object.entries(nextOverrides).map(([key, types]) => ({
+        character_id: key === "all-v" ? null : Number(key),
+        types,
+      })),
     })
       .then((v) => {
         if (n !== latest.current || !v) return;
@@ -1451,23 +1543,38 @@ function FitStats({ id }: { id: string }) {
           ))}
         </select>
         <span className="text-[11px] text-slate-500">
-          Modules as set below, no implants or boosts, even damage. Data{" "}
+          Modules, implants and boosters as set below (a character starts with
+          its active clone's implants), no fleet boosts, even damage. Data{" "}
           {view.data_version}, by EVEShip.fit.
         </span>
       </div>
       <div className="@container">
         <div className="grid items-start gap-2 @4xl:grid-cols-2">
-          {view.items.length > 0 && settings.length === view.items.length && (
-            <SimPanel
-              items={view.items}
-              settings={settings}
-              busy={busy}
-              onChange={(i, next) =>
-                simulate(settings.map((s, j) => (j === i ? next : s)))
-              }
-              onReset={() => simulate(defaults)}
-            />
-          )}
+          <div className="space-y-2">
+            {view.items.length > 0 && settings.length === view.items.length && (
+              <SimPanel
+                items={view.items}
+                settings={settings}
+                busy={busy}
+                onChange={(i, next) =>
+                  simulate(settings.map((s, j) => (j === i ? next : s)))
+                }
+                onReset={() => simulate(defaults, {})}
+              />
+            )}
+            {catalog?.available && profile?.shares_skills && (
+              <AugmentPanel
+                catalog={catalog}
+                chosen={profile.augments}
+                onChange={(next) =>
+                  simulate(settings, {
+                    ...overrides,
+                    [profileKey(profile.character_id)]: next,
+                  })
+                }
+              />
+            )}
+          </div>
           {!s ? (
             <p className="text-xs text-slate-400">
               {profile?.name} doesn't share Skills & clones, so there's nothing
@@ -1569,7 +1676,7 @@ function FitStats({ id }: { id: string }) {
                   <Stat label="Lock range" value={km(s.lock_range)} />
                   <Stat
                     label="Scan resolution"
-                    value={`${whole(s.scan_resolution)} mm`}
+                    value={`${Math.floor(s.scan_resolution).toLocaleString()} mm`}
                   />
                   <Stat
                     label="Max targets"

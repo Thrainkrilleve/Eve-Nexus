@@ -11,6 +11,8 @@
 //!   sets up an imported fit ([`Engine::simulation`]): drones launched up to what the ship can
 //!   control, one of each limited group running, ammo loaded. The fit page can then change any
 //!   module's state, charge or drone count ([`Sim::apply`]).
+//! - **Implants and boosters:** every published implant and booster in the data, by slot
+//!   ([`Engine::augments`]); a profile flies with the ones it is given ([`Engine::stats_with`]).
 //! - **Stats:** read from the engine's attributes by name, including the ones EVEShip.fit adds
 //!   (DPS, volley, EHP, align time, capacitor stability).
 
@@ -27,6 +29,10 @@ use tokio::sync::Mutex;
 
 /// Skills are category 16 in the SDE.
 const SKILL_CATEGORY: i32 = 16;
+/// Implants and boosters (boosters include cerebral accelerators and other consumables).
+const IMPLANT_CATEGORY: i32 = 20;
+/// More implants and boosters than anyone can plug in at once; only stops abuse.
+pub const MAX_AUGMENTS: usize = 64;
 const DRONE_CATEGORY: i32 = 18;
 const FIGHTER_CATEGORY: i32 = 87;
 const CHARGE_GROUPS: [&str; 5] = [
@@ -51,6 +57,8 @@ pub struct Engine {
     sde: Sde,
     /// Published types by group, built on first use: where the charges for a module are found.
     by_group: OnceLock<HashMap<i32, Vec<i32>>>,
+    /// Every published implant and booster, built on first use.
+    augments: OnceLock<Augments>,
 }
 
 static LOADED: RwLock<Option<Arc<Engine>>> = RwLock::new(None);
@@ -118,6 +126,7 @@ impl Engine {
             version,
             sde,
             by_group: OnceLock::new(),
+            augments: OnceLock::new(),
         }
     }
 
@@ -376,10 +385,97 @@ impl Engine {
             .map(|(id, _)| id)
     }
 
-    /// The stats of `fit` flown with `skills`.
+    /// Every published implant and booster in the data, by slot: implants by `implantness`
+    /// (1 to 10, and the odd cosmetic slot), boosters by `boosterness` (which takes in
+    /// cerebral accelerators and other consumables). Each slot's choices are sorted by name.
+    pub fn augments(&self) -> &Augments {
+        self.augments.get_or_init(|| {
+            let mut implants: BTreeMap<u16, Vec<Choice>> = BTreeMap::new();
+            let mut boosters: BTreeMap<u16, Vec<Choice>> = BTreeMap::new();
+            for t in self
+                .sde
+                .types()
+                .filter(|t| t.published() && t.category_id() == IMPLANT_CATEGORY)
+            {
+                let choice = Choice {
+                    type_id: t.id(),
+                    name: t.name().to_string(),
+                };
+                if let Some(slot) = self.own(t.id(), "implantness") {
+                    implants.entry(slot as u16).or_default().push(choice);
+                } else if let Some(slot) = self.own(t.id(), "boosterness") {
+                    boosters.entry(slot as u16).or_default().push(choice);
+                }
+            }
+            let slots = |m: BTreeMap<u16, Vec<Choice>>| {
+                m.into_iter()
+                    .map(|(slot, mut choices)| {
+                        choices.sort_by(|a, b| a.name.cmp(&b.name));
+                        AugmentSlot { slot, choices }
+                    })
+                    .collect()
+            };
+            Augments {
+                implants: slots(implants),
+                boosters: slots(boosters),
+            }
+        })
+    }
+
+    /// Where an implant or booster goes; `None` for anything else.
+    fn augment_slot(&self, type_id: i32) -> Option<Slot> {
+        let t = self.sde.get_type(type_id)?;
+        if !t.published() || t.category_id() != IMPLANT_CATEGORY {
+            return None;
+        }
+        if let Some(n) = self.own(type_id, "implantness") {
+            return u8::try_from(n as i64).ok().map(Slot::Implant);
+        }
+        self.own(type_id, "boosterness")
+            .and_then(|n| u16::try_from(n as i64).ok())
+            .map(Slot::Booster)
+    }
+
+    /// The implants and boosters of `ids` that can be plugged in together: anything that is
+    /// not one is dropped, and of two for the same slot the later one stays.
+    pub fn clean_augments(&self, ids: &[i32]) -> Vec<i32> {
+        let mut by_slot: Vec<(Slot, i32)> = Vec::new();
+        for &id in ids.iter().take(MAX_AUGMENTS) {
+            let Some(slot) = self.augment_slot(id) else {
+                continue;
+            };
+            by_slot.retain(|(s, _)| *s != slot);
+            by_slot.push((slot, id));
+        }
+        by_slot.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// The stats of `fit` flown with `skills` and no implants or boosters, for the tests.
+    #[cfg(test)]
     pub fn stats(&self, fit: &Fit, skills: &BTreeMap<i32, u8>) -> Stats {
+        self.stats_with(fit, skills, &[])
+    }
+
+    /// The stats of `fit` flown with `skills` and the implants and boosters of `augments`
+    /// (see [`Engine::clean_augments`]). Boosters run without side effects.
+    pub fn stats_with(&self, fit: &Fit, skills: &BTreeMap<i32, u8>, augments: &[i32]) -> Stats {
         let mut fit = fit.clone();
         fit.character.skills = skills.clone();
+        for id in self.clean_augments(augments) {
+            if let Some(slot) = self.augment_slot(id) {
+                fit.items.push(FitItem {
+                    type_id: id,
+                    slot,
+                    quantity: 1,
+                    state: State::Active,
+                    charge: None,
+                    mutation: None,
+                    fighter_abilities: None,
+                    booster_side_effects: Default::default(),
+                    spool: None,
+                });
+            }
+        }
         let calc = calculate(
             &self.sde,
             &fit,
@@ -470,11 +566,13 @@ impl Engine {
             .violations
             .iter()
             .flatten()
+            // The fighter bay is worked out below. Cargo is left out: a fit's cargo list is a
+            // suggestion, and one copied from EVE can list more than the hold takes.
             .filter(|v| {
                 !matches!(
                     v.rule,
                     Rule::Resource {
-                        resource: Resource::FighterBay,
+                        resource: Resource::FighterBay | Resource::CargoBay,
                         ..
                     }
                 )
@@ -701,6 +799,21 @@ fn slot_label(slot: Slot) -> Option<&'static str> {
 pub struct Choice {
     pub type_id: i32,
     pub name: String,
+}
+
+/// One implant or booster slot and what can go in it.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct AugmentSlot {
+    pub slot: u16,
+    pub choices: Vec<Choice>,
+}
+
+/// Every implant and booster a pilot can fly with, by slot.
+#[derive(Serialize, Debug, Clone, PartialEq)]
+pub struct Augments {
+    pub implants: Vec<AugmentSlot>,
+    /// Boosters, cerebral accelerators and other consumables.
+    pub boosters: Vec<AugmentSlot>,
 }
 
 /// A module or drone stack of a simulated fit, as the fit page shows it.
@@ -1533,6 +1646,173 @@ Equite I x44
                 "{:?}",
                 over.problems
             );
+        }
+
+        /// A Caiman as EVE's fitting window copies it: launchers without charges, ammo, cap
+        /// charges and fighters listed with the rest of the hold.
+        const CAIMAN: &str = "[Caiman, The Feeder]
+Caldari Navy Ballistic Control System
+Caldari Navy Ballistic Control System
+Caldari Navy Ballistic Control System
+Imperial Navy Drone Damage Amplifier
+Imperial Navy Drone Damage Amplifier
+
+CONCORD Capital Shield Extender
+Capital F-RX Compact Capacitor Booster
+Dark Blood Capital Capacitor Booster
+Dread Guristas Multispectrum Shield Hardener
+CONCORD Capital Shield Booster
+Dread Guristas Shield Boost Amplifier
+Dread Guristas Shield Boost Amplifier
+
+Siege Module II
+Fighter Support Unit II
+TE-2100 Ample XL Torpedo Launcher
+TE-2100 Ample XL Torpedo Launcher
+TE-2100 Ample XL Torpedo Launcher
+
+Capital Ancillary Current Router II
+Capital EM Shield Reinforcer II
+Capital Thermal Shield Reinforcer II
+
+
+
+
+Guristas Nova XL Torpedo x600
+Navy Cap Booster 3200 x31
+Guristas Scourge XL Torpedo x597
+Guristas Inferno XL Torpedo x600
+Guristas Mjolnir XL Torpedo x702
+
+Dragonfly I x27
+Firbolg I x23
+";
+
+        /// Checked against EVE's fitting window for the same ship in siege with two Firbolg
+        /// squadrons out, flown by a pilot with four skills at IV and a Mid-grade Nirvana set
+        /// plus an EG-603. Everything matches but the launchers (see the design doc).
+        #[test]
+        fn a_sieged_caiman_matches_eve() {
+            let Some(e) = engine() else { return };
+            let mut sim = e.simulation(CAIMAN).unwrap();
+            // The torpedoes the hold has most of; two Firbolg squadrons, as EVE had out.
+            let launcher = index_of(&sim, "TE-2100 Ample XL Torpedo Launcher");
+            assert_eq!(
+                sim.items[launcher].charge,
+                Some(type_id(e, "Guristas Mjolnir XL Torpedo"))
+            );
+            let mut settings: Vec<Setting> = sim
+                .items
+                .iter()
+                .map(|i| Setting {
+                    state: Some(i.state),
+                    charge: i.charge,
+                    launched: i.launched,
+                })
+                .collect();
+            settings[index_of(&sim, "Dragonfly I")].launched = Some(0);
+            settings[index_of(&sim, "Firbolg I")].launched = Some(2);
+            sim.apply(&settings).unwrap();
+            let fit = sim.fit();
+
+            let all_v = e.all_skills_v();
+            let s = e.stats(&fit, &all_v);
+            // Without the EG-603 the fit is 508 MW over.
+            assert_eq!(
+                s.problems,
+                vec!["Powergrid over the limit: 791133 of 790625 used".to_string()]
+            );
+            // Siege: XL torpedoes at triple damage and a fifth of the launch time.
+            close(s.volley, 105_807.07, "volley");
+            close(s.dps - s.fighter_dps, 7_506.9, "launcher dps");
+            close(s.fighter_dps, 2_666.9, "fighter dps");
+            close(s.ehp, 1_602_562.69, "ehp");
+            close(s.shield.hp, 330_250.0, "shield");
+            close(s.armor.hp, 134_750.0, "armor");
+            close(s.hull.hp, 187_500.0, "hull");
+            let pct = |r: [f64; 4]| r.map(|x| (x * 1000.0).round() / 10.0);
+            assert_eq!(pct(s.shield.resists), [65.2, 72.2, 70.0, 75.0]);
+            assert_eq!(pct(s.armor.resists), [50.0, 45.0, 25.0, 10.0]);
+            close(s.capacitor, 72_250.0, "capacitor");
+            assert!(s.capacitor_stable.is_some(), "capacitor stable");
+            close(s.repairs.shield_boost.hp, 6_277.54, "shield boost");
+            close(s.lock_range, 143_750.0, "lock range");
+            close(s.max_targets, 7.0, "max targets");
+            // EVE's fitting window drops the fraction: 93 mm.
+            close(s.scan_resolution, 93.75, "scan resolution");
+            close(s.signature_radius, 14_024.05, "signature");
+            close(s.align_time, 254.02, "align");
+            close(s.powergrid.total, 790_625.0, "powergrid");
+            close(s.cpu.total, 1_325.0, "cpu");
+            close(s.calibration.used, 300.0, "calibration");
+            close(s.fighter_tubes.used, 2.0, "tubes");
+            close(s.fighter_bay.total, 50_000.0, "fighter bay");
+
+            // The pilot EVE showed has Caldari Dreadnought, Fighters, Fighter Hangar Management
+            // and a 5%-a-level agility skill (Advanced Spaceship Command, Capital Ships or
+            // Evasive Maneuvering) at IV.
+            let mut iv = all_v.clone();
+            for name in [
+                "Caldari Dreadnought",
+                "Fighters",
+                "Fighter Hangar Management",
+                "Advanced Spaceship Command",
+            ] {
+                iv.insert(type_id(e, name), 4);
+            }
+            // And Mid-grade Nirvana Alpha to Epsilon in slots 1 to 5, 'Squire' Power Grid
+            // Management EG-603 in slot 6.
+            let implants: Vec<i32> = [
+                "Mid-grade Nirvana Alpha",
+                "Mid-grade Nirvana Beta",
+                "Mid-grade Nirvana Gamma",
+                "Mid-grade Nirvana Delta",
+                "Mid-grade Nirvana Epsilon",
+                "Inherent Implants 'Squire' Power Grid Management EG-603",
+            ]
+            .map(|n| type_id(e, n))
+            .to_vec();
+            assert_eq!(e.clean_augments(&implants), implants);
+            let t = e.stats_with(&fit, &iv, &implants);
+            assert!(t.problems.is_empty(), "{:?}", t.problems);
+            // EVE: align 270.96 s, fighter bay 48,000 m³, fighters 2,560.2 DPS.
+            close(
+                (t.align_time * 100.0).round() / 100.0,
+                270.96,
+                "align at IV",
+            );
+            close(t.fighter_bay.total, 48_000.0, "fighter bay at IV");
+            close(t.fighter_dps, 2_560.2, "fighters at IV");
+            // EVE: 64 / 71 / 69 / 74.
+            assert_eq!(pct(t.shield.resists), [63.5, 70.8, 68.5, 73.8]);
+            // EVE: shield 417,620, powergrid 814,343.8, EHP 1,832,079. The Nirvana set raises
+            // shield HP; the EG-603 adds 3% powergrid.
+            close(t.shield.hp, 417_628.13, "shield with implants");
+            close(t.powergrid.total, 814_343.75, "powergrid with implants");
+            close(t.ehp.round(), 1_832_080.0, "ehp with implants");
+            // EVE shows 7,859.6 for the launchers (10,419.8 in all); the engine's matches a
+            // hand calculation from the items' attributes. Kept here so a change shows.
+            close(t.dps - t.fighter_dps, 7_506.9, "launchers at IV");
+
+            // Two of the same slot: the later one stays; anything else is dropped.
+            let alpha = type_id(e, "Mid-grade Nirvana Alpha");
+            let high = type_id(e, "High-grade Nirvana Alpha");
+            assert_eq!(
+                e.clean_augments(&[alpha, high, type_id(e, "Ballistic Control System II")]),
+                vec![high]
+            );
+            let catalog = e.augments();
+            assert!(
+                catalog
+                    .implants
+                    .iter()
+                    .any(|s| s.slot == 1 && s.choices.iter().any(|c| c.type_id == alpha))
+            );
+            assert!(catalog.boosters.iter().any(|s| {
+                s.choices
+                    .iter()
+                    .any(|c| c.name == "Standard Cerebral Accelerator")
+            }));
         }
 
         #[test]

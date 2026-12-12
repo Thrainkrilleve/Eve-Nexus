@@ -55,6 +55,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/doctrines", get(list).post(create))
         .route("/doctrines/my-fittings", get(my_fittings))
+        .route("/doctrines/augments", get(augments))
         .route("/doctrines/{id}", put(update).delete(remove))
         .route("/doctrines/{id}/fits", post(add_fit))
         .route(
@@ -1019,6 +1020,9 @@ struct StatsProfile {
     name: String,
     /// False when the character doesn't share Skills & clones: no stats.
     shares_skills: bool,
+    /// The implants and boosters flown with: by default none for "All skills V" and a
+    /// character's active clone for the character.
+    augments: Vec<i32>,
     stats: Option<fitsim::Stats>,
 }
 
@@ -1039,6 +1043,40 @@ struct StatsView {
 struct SimInput {
     /// Index-parallel to `StatsView::items`.
     items: Vec<fitsim::Setting>,
+    /// Implants and boosters to fly a profile with instead of its own. Profiles left out
+    /// keep theirs.
+    #[serde(default)]
+    augments: Vec<ProfileAugments>,
+}
+
+#[derive(Deserialize, Clone)]
+struct ProfileAugments {
+    /// None for "All skills V".
+    character_id: Option<i64>,
+    types: Vec<i32>,
+}
+
+#[derive(Serialize)]
+struct AugmentsView {
+    /// False until the simulator's data file has been fetched.
+    available: bool,
+    data_version: Option<String>,
+    #[serde(flatten)]
+    augments: Option<fitsim::Augments>,
+}
+
+// GET /api/v1/doctrines/augments: every implant and booster the fit page can pick, from the
+// simulator's data. Game data only; the same for everyone signed in.
+async fn augments(
+    State(state): State<AppState>,
+    _viewer: CurrentAccount,
+) -> Result<Json<AugmentsView>, AdminError> {
+    let engine = fitsim::engine(&state.db).await.map_err(db_error)?;
+    Ok(Json(AugmentsView {
+        available: engine.is_some(),
+        data_version: engine.as_ref().map(|e| e.version.clone()),
+        augments: engine.map(|e| e.augments().clone()),
+    }))
 }
 
 async fn fit_stats(
@@ -1048,7 +1086,7 @@ async fn fit_stats(
 ) -> Result<Json<StatsView>, AdminError> {
     let reach = reach_of(&state, &viewer).await?;
     fit_unit(&state, &reach, fit).await?;
-    simulate(&state, viewer.account_id, fit, None).await
+    simulate(&state, viewer.account_id, fit, None, vec![]).await
 }
 
 async fn fit_stats_with(
@@ -1058,12 +1096,25 @@ async fn fit_stats_with(
     Json(input): Json<SimInput>,
 ) -> Result<Json<StatsView>, AdminError> {
     // A battleship has fewer than 30 modules and drone stacks; this only stops abuse.
-    if input.items.len() > 200 {
+    if input.items.len() > 200
+        || input.augments.len() > 100
+        || input
+            .augments
+            .iter()
+            .any(|a| a.types.len() > fitsim::MAX_AUGMENTS)
+    {
         return Err(bad("Too many settings"));
     }
     let reach = reach_of(&state, &viewer).await?;
     fit_unit(&state, &reach, fit).await?;
-    simulate(&state, viewer.account_id, fit, Some(input.items)).await
+    simulate(
+        &state,
+        viewer.account_id,
+        fit,
+        Some(input.items),
+        input.augments,
+    )
+    .await
 }
 
 /// The stats of a fit the caller has checked the viewer may see, for "All skills V" and each
@@ -1073,6 +1124,7 @@ async fn simulate(
     account_id: Uuid,
     fit: Uuid,
     settings: Option<Vec<fitsim::Setting>>,
+    asked: Vec<ProfileAugments>,
 ) -> Result<Json<StatsView>, AdminError> {
     let mut view = StatsView {
         available: false,
@@ -1114,6 +1166,32 @@ async fn simulate(
     for (c, s, l) in rows {
         skills.entry(c).or_default().insert(s, l.clamp(0, 5) as u8);
     }
+    // The active clone's implants, stored with the skills (pilot.rs `skills_snapshot`).
+    let clones: Vec<(i64, Option<serde_json::Value>)> = sqlx::query_as(
+        "SELECT character_id, data -> 'implants' FROM character_snapshots
+         WHERE character_id = ANY($1) AND section = 'skills'",
+    )
+    .bind(&ids)
+    .fetch_all(&state.db)
+    .await
+    .map_err(db_error)?;
+    let mut implants: HashMap<i64, Vec<i32>> = clones
+        .into_iter()
+        .filter_map(|(c, v)| Some((c, serde_json::from_value(v?).ok()?)))
+        .collect();
+    let asked = move |id: Option<i64>| {
+        asked
+            .iter()
+            .rev()
+            .find(|a| a.character_id == id)
+            .map(|a| a.types.clone())
+    };
+    let mut wanted: HashMap<Option<i64>, Vec<i32>> = HashMap::new();
+    wanted.insert(None, asked(None).unwrap_or_default());
+    for &id in &ids {
+        let own = implants.remove(&id).unwrap_or_default();
+        wanted.insert(Some(id), asked(Some(id)).unwrap_or(own));
+    }
     // A few milliseconds per profile; off the async threads all the same.
     type Outcome = (Option<String>, Vec<fitsim::SimItem>, Vec<StatsProfile>);
     let outcome = tokio::task::spawn_blocking(move || -> Result<Outcome, String> {
@@ -1131,19 +1209,35 @@ async fn simulate(
             sim.apply(&settings)?;
         }
         let parsed = sim.fit();
+        let augments_of =
+            |id: Option<i64>| engine.clean_augments(wanted.get(&id).map_or(&[][..], |v| &v[..]));
+        let all_v = augments_of(None);
         let mut out = vec![StatsProfile {
             character_id: None,
             name: "All skills V".into(),
             shares_skills: true,
-            stats: Some(engine.stats(&parsed, &engine.all_skills_v())),
+            stats: Some(engine.stats_with(&parsed, &engine.all_skills_v(), &all_v)),
+            augments: all_v,
         }];
         for (id, name, shares) in chars {
-            let stats =
-                shares.then(|| engine.stats(&parsed, skills.get(&id).unwrap_or(&BTreeMap::new())));
+            // A character that doesn't share Skills & clones shows no implants either.
+            let augments = if shares {
+                augments_of(Some(id))
+            } else {
+                vec![]
+            };
+            let stats = shares.then(|| {
+                engine.stats_with(
+                    &parsed,
+                    skills.get(&id).unwrap_or(&BTreeMap::new()),
+                    &augments,
+                )
+            });
             out.push(StatsProfile {
                 character_id: Some(id),
                 name,
                 shares_skills: shares,
+                augments,
                 stats,
             });
         }
