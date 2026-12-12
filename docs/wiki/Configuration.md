@@ -30,7 +30,7 @@ passwords, `SOVREL_DOMAIN` for Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connecto
 | `DATABASE_URL` | **yes** | set by Compose | PostgreSQL connection string for the API role. Compose sets it to `postgres://sovrel_app:<POSTGRES_APP_PASSWORD>@postgres:5432/sovrel`. That role does not own the tables. **Secret** (contains the password). |
 | `DATABASE_MIGRATE_URL` | **yes** | set by Compose | Connection string for the schema owner. Migrations run as this role at startup; `DATABASE_URL` is only used afterwards. Compose sets it to `postgres://sovrel_owner:<POSTGRES_PASSWORD>@postgres:5432/sovrel`. Sovrel won't start without it (only a development database may use one role, see [Development](Development.md#running-locally)). **Secret.** |
 | `VAULT_MASTER_KEYS` | **yes** | — | Encryption key(s) for stored ESI tokens, `1:<64 hex chars>`. Several keys are comma-separated: `1:<hex>,2:<hex>`. The highest version encrypts; all listed versions can decrypt. Also derives the key for sign-in cookies. **Secret. Back it up.** |
-| `EVE_CLIENT_ID` | **yes** | empty | Client ID of your EVE application. Sign-in fails while it's empty (System Health warns). |
+| `EVE_CLIENT_ID` | **yes** | empty | Client ID of your EVE application. Sign-in fails while it's empty (the IT page warns). |
 | `EVE_CLIENT_SECRET` | **yes** | — | Secret Key of your EVE application. Sovrel won't start without it. **Secret.** |
 | `PUBLIC_URL` | **yes** | — | The exact address pilots use (`http://localhost:8080` for local testing), without a trailing slash. Drives the SSO callback (`PUBLIC_URL/sso/callback`), the OIDC issuer, secure cookies (on when it starts with `https://`) and the cross-site check on sign-out and consent. |
 | `SOURCE_URL` | no | `https://github.com/Thrainkrilleve/Sovrel` | Repository linked from the web UI so people using this install can get its source (AGPL section 13). Must be an `http` or `https` URL with no username or password. A value that isn't is ignored. |
@@ -47,13 +47,13 @@ passwords, `SOVREL_DOMAIN` for Caddy, `CLOUDFLARE_TUNNEL_TOKEN` for the connecto
 | `DISCORD_BOT_TOKEN` | for Discord | not set | The app's bot token (Bot → Reset Token). **Secret.** |
 | `DISCORD_GUILD_ID` | for Discord | not set | ID of your Discord server (Developer Mode on, right-click the server → Copy Server ID). |
 | `DISCORD_SET_NICKNAMES` | no | `true` | `false` stops Sovrel setting members' server nicknames to their main character's name. |
-| `AFFILIATION_INTERVAL_MINUTES` | no | `60` | How often each character's corporation and alliance are re-checked, 60 to 1440. CCP caches this data for an hour, so lower values wouldn't help. A pilot who leaves the corporation loses access within this interval plus up to an hour (System Health shows the worst case). Raise it only for very large installs. |
+| `AFFILIATION_INTERVAL_MINUTES` | no | `60` | How often each character's corporation and alliance are re-checked, 60 to 1440. CCP caches this data for an hour, so lower values wouldn't help. A pilot who leaves the corporation loses access within this interval plus up to an hour (the IT page shows the worst case). Raise it only for very large installs. |
 | `OIDC_AUTHORIZE_PER_MINUTE` | no | `30` | How many `/oauth/authorize` requests one client IP may make in a minute. Separate from the EVE sign-in limit. 1 to 10000. |
 | `OIDC_TOKEN_PER_MINUTE` | no | `120` | How many `/oauth/token` and `/oauth/revoke` requests one client id from one IP may make in a minute. 1 to 10000. |
 | `OIDC_TOKEN_IP_PER_MINUTE` | no | `60` | How many of those requests one IP may make in a minute, whatever client id it sends. Stops a caller from rotating ids to force a password hash on every try. 1 to 10000. |
 | `OIDC_JWKS_PER_MINUTE` | no | `60` | How many `/oauth/jwks` requests one client IP may make in a minute. 1 to 10000. |
-| `TELEMETRY_URL` | no | the project's receiver | Where the opt-in daily usage report goes. `off` disables it for this install, whatever the switch on System Health says. Any other value must be an `https://` URL with no username or password, or Sovrel won't start. Nothing is sent until a superadmin turns the report on. See [Telemetry](Telemetry.md). |
-| `UPDATE_CHECK` | no | `on` | Once a day Sovrel asks GitHub for the latest Sovrel release, and System Health says when a newer one is out. Nothing about this install is sent. `off` stops it. See [Telemetry → Update check](Telemetry.md#update-check). |
+| `TELEMETRY_URL` | no | the project's receiver | Where the opt-in daily usage report goes. `off` disables it for this install, whatever the switch on the IT page says. Any other value must be an `https://` URL with no username or password, or Sovrel won't start. Nothing is sent until a superadmin turns the report on. See [Telemetry](Telemetry.md). |
+| `UPDATE_CHECK` | no | `on` | Once a day Sovrel asks GitHub for the latest Sovrel release, and the IT page says when a newer one is out. Nothing about this install is sent. `off` stops it. See [Telemetry → Update check](Telemetry.md#update-check). |
 | `BACKUP_DIR` | no | `./backups` | Docker Compose: the folder the `backup` service writes daily database backups to. Copy it off the server. See [Operations → Backups](Operations.md#backups). |
 | `BACKUP_HOUR` | no | `3` | Docker Compose: the hour (UTC, 0 to 23) of the daily backup. |
 | `BACKUP_KEEP_DAYS` | no | `14` | Docker Compose: backups older than this many days are deleted; the newest three always stay. |
@@ -131,9 +131,9 @@ Register each app on **Admin → OIDC Clients**. The steps and an example client
 
 ## Checking your settings
 
-Sign in as a superadmin and open **Admin → System Health**. It shows the public URL, the callback
+Sign in as a superadmin and open **Admin → IT**. It shows the public URL, the callback
 Sovrel expects, the imported static data release, and how it sees your connection: client IP,
 protocol, and whether your proxy is trusted. It also warns about common mistakes. Every warning
-is explained in [Troubleshooting → System Health warnings](Troubleshooting.md#system-health-warnings).
+is explained in [Troubleshooting → IT page warnings](Troubleshooting.md#it-page-warnings).
 
 The server log never prints secrets. At startup it logs the EVE client id, never the secret.

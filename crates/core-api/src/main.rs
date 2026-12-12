@@ -23,6 +23,7 @@ mod fleets;
 mod groups;
 mod home;
 mod hr_snapshot;
+mod it;
 mod jobs;
 mod leadership;
 mod local_admin;
@@ -347,6 +348,7 @@ async fn async_main(
         .merge(reporter::api::router())
         .merge(tunnel::router())
         .merge(emergency::router())
+        .merge(it::router())
         .merge(mfa::router())
         .merge(local_admin::router())
         .merge(telemetry::router())
@@ -584,7 +586,15 @@ fn spawn_sde_sync(http: reqwest::Client, db: PgPool) {
         let dogma = DogmaFileUpdater::new(http.clone(), db.clone());
         let updater = SdeUpdater::new(http, db);
         loop {
-            let mut wait = match updater.sync_if_outdated().await {
+            it::sde_started();
+            let result = updater.sync_if_outdated().await;
+            it::sde_finished(
+                result
+                    .as_ref()
+                    .map(|imported| *imported)
+                    .map_err(|e| e.to_string()),
+            );
+            let mut wait = match result {
                 Ok(_) => SDE_CHECK_INTERVAL,
                 Err(e) => {
                     tracing::warn!(
@@ -603,7 +613,11 @@ fn spawn_sde_sync(http: reqwest::Client, db: PgPool) {
                 );
                 wait = SDE_RETRY_AFTER_FAILURE;
             }
-            tokio::time::sleep(wait).await;
+            // The IT page can ask for a check sooner.
+            tokio::select! {
+                () = tokio::time::sleep(wait) => {}
+                () = it::sde_wake().notified() => {}
+            }
         }
     });
 }

@@ -4,13 +4,13 @@ Find your symptom, then follow the fix. Error messages are quoted exactly as Sov
 them, so you can search this page for them (Ctrl+F). Still stuck? See [Getting Help](Getting-Help.md).
 
 **First, always:** check the server log (`docker compose logs --since 15m sovrel`) for
-`WARN`/`ERROR` lines, and open **Admin → System Health** if you can sign in.
+`WARN`/`ERROR` lines, and open **Admin → IT** if you can sign in.
 
 - [Server won't start](#server-wont-start)
 - [Sign-in problems](#sign-in-problems)
 - [Signed in, but…](#signed-in-but)
 - [Names and data](#names-and-data)
-- [System Health warnings](#system-health-warnings)
+- [IT page warnings](#it-page-warnings)
 
 ---
 
@@ -65,7 +65,7 @@ signed release image (check `SOVREL_IMAGE`).
 
 ### CCP's page says the redirect/callback is invalid
 The callback registered on developers.eveonline.com must equal `PUBLIC_URL` + `/sso/callback`
-**exactly**: same `http`/`https`, same host, same port, no trailing slash. System Health shows the
+**exactly**: same `http`/`https`, same host, same port, no trailing slash. The IT page shows the
 callback Sovrel is using.
 
 ### `EVE SSO rejected the sign-in`
@@ -159,7 +159,7 @@ The page or API needs a permission the account doesn't have. Expected for normal
 ## Names and data
 
 ### Items, systems or regions show as numbers (`#30000142`)
-CCP's static data hasn't been imported. System Health shows "not imported yet". Check the log:
+CCP's static data hasn't been imported. The IT page shows "not imported yet". Check the log:
 - `SDE import committed` means it worked; reload the page.
 - `SDE sync failed; will retry at the next interval` means the server can't reach `sde.evetech.net`,
   or the database refused the import. The error text says which. It retries every 6 hours, or at
@@ -182,12 +182,12 @@ persists, check <https://status.eveonline.com> and outbound access to `esi.evete
 
 ---
 
-## System Health warnings
+## IT page warnings
 
 ### "PUBLIC_URL uses HTTPS but no trusted proxy reported X-Forwarded-Proto: https…"
 Sovrel can't confirm the connection is HTTPS. Either the proxy doesn't send `X-Forwarded-Proto`
 (add `proxy_set_header X-Forwarded-Proto $scheme;` in nginx), or the proxy's IP isn't in
-`TRUSTED_PROXIES`. Compare "Connecting peer" on the System Health page with `TRUSTED_PROXIES`.
+`TRUSTED_PROXIES`. Compare "Connecting peer" on the IT page with `TRUSTED_PROXIES`.
 Compose trusts only its own Caddy and `cloudflared`; a proxy of your own goes in
 `TRUSTED_PROXIES_EXTRA` ([Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run)).
 

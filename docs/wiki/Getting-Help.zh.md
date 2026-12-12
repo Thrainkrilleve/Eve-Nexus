@@ -22,12 +22,12 @@
 **What I expected:**
 
 **Setup:**
-- Sovrel version: (shown on Admin → System Health, or the release tag you checked out)
+- Sovrel version: (shown on Admin → IT, or the release tag you checked out)
 - Image: (the `SOVREL_IMAGE` digest, if set)
 - OS and Docker: (e.g. Ubuntu 24.04 with Docker Engine, Windows 11 with Docker Desktop)
 - In front of Sovrel: (Cloudflare Tunnel / built-in Caddy / my own proxy / nothing)
 
-**System Health:** (screenshot of Admin → System Health, if you can sign in)
+**IT page:** (screenshot of Admin → IT, if you can sign in)
 
 **Log:** (the 20–30 lines around the error, see "Sharing logs safely")
 
@@ -82,7 +82,7 @@ docker compose logs --no-color --since 15m sovrel | ForEach-Object { $_ -replace
 | 如果……多半是**配置**问题 | 如果……多半是 **bug** |
 |---|---|
 | 在这次安装上从来没正常过 | 原来正常，升级后（没改配置）坏了 |
-| 系统状态显示警告 | 日志中出现带数据库消息的 `ERROR`，或者崩溃/panic |
+| IT 运维显示警告 | 日志中出现带数据库消息的 `ERROR`，或者崩溃/panic |
 | 故障排除中列出了这个错误 | 在全新的测试安装上同样的步骤也失败 |
 
 用 **bug-report** 标签报告 bug，或在 Sovrel 仓库提交 GitHub issue，使用同一个模板。崩溃或 panic

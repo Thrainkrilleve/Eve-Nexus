@@ -125,7 +125,7 @@ werden nach einem erfolgreichen Lauf gelöscht, aber die neuesten drei bleiben i
 Fehlschlägen nie die letzten guten Kopien entfernt. Ein fehlgeschlagenes Backup wird stündlich wiederholt.
 Ordner, Uhrzeit und Tage änderst du mit `BACKUP_DIR`, `BACKUP_HOUR` und `BACKUP_KEEP_DAYS` in der `.env`.
 
-- **Systemzustand** zeigt das letzte gute Backup und warnt, wenn der letzte Lauf fehlgeschlagen ist oder
+- Die **IT-Seite** zeigt das letzte gute Backup und warnt, wenn der letzte Lauf fehlgeschlagen ist oder
   es seit 36 Stunden kein gutes Backup gab. Das Log des Dienstes hat die Details:
   `docker compose logs backup`.
 - **Die Backups liegen auf demselben Server wie die Datenbank.** Kopiere den Ordner zusätzlich woanders
@@ -215,9 +215,35 @@ enthalten Charakter-IDs und IP-Adressen. Kürze sie, wenn du Logs öffentlich po
 | Prüfung | Wer sie sieht | Wofür |
 |---|---|---|
 | `GET /api/v1/health` | Alle | Uptime-Monitore und Load Balancer. `200 {"status":"ok"}`, wenn die Datenbank erreichbar ist, sonst `503`. Verrät sonst nichts. |
-| **Admin → Systemzustand** | Superadmins und `admin.system.view` | Datenbank, Release der statischen Daten, öffentliche URL und Callback, Proxy-/IP-Erkennung und Konfigurationswarnungen |
+| **Admin → IT** | Superadmins und `admin.system.view` | Datenbank, Release der statischen Daten, öffentliche URL und Callback, Proxy-/IP-Erkennung und Konfigurationswarnungen, Backups, Hintergrund-Jobs |
 
 Richte einen Uptime-Monitor (UptimeRobot, Uptime Kuma, Healthchecks…) auf `https://auth.example.com/api/v1/health`.
+
+### Die IT-Seite
+
+**Admin → IT** zeigt, wie es der Installation geht. Sie liest nur; Wiederherstellungen,
+Backup-Kopien und Updates laufen auf dem Server mit den Befehlen aus dieser Anleitung, nie über
+eine Webseite. Ihr Abschnitt **Host commands** listet die gängigen, zum Kopieren bereit.
+
+- **Background jobs:** für jede Warteschlange, wie viele Jobs warten, nach einem Fehler erneut
+  versuchen, laufen und fehlgeschlagen sind. Ein Job, der fehlschlägt, versucht es erneut und
+  wartet jedes Mal länger. Einer, dem die Versuche ausgehen, steht mit seinem letzten Fehler unter
+  **Failed jobs** und wird nach einer Woche gelöscht.
+- **Server:** das Datenbankschema (die neueste angewendete Migration), wann die statischen
+  EVE-Daten zuletzt geprüft wurden, und der Wartungsmodus.
+
+Einige Aktionen bleiben auf der Seite. Jede hat ihre eigene Berechtigung, du kannst also eine
+vergeben, ohne die anderen; ein Superadmin hat alle. Jede Nutzung steht im Audit-Log.
+
+| Aktion | Berechtigung | Was sie tut |
+|---|---|---|
+| **Retry** bei einem fehlgeschlagenen Job | `it.retry_job` | Gibt dem Job seine Versuche zurück und startet ihn sofort |
+| **Check static data now** | `it.trigger_sde_import` | Sucht jetzt nach einem neuen SDE-Release statt bei der nächsten sechsstündlichen Prüfung, und importiert es |
+| **Re-check Discord roles** | `it.trigger_discord_sync` | Stellt für jeden Piloten mit verknüpftem Discord eine Rollenprüfung in die Warteschlange. Nur sichtbar, wenn Discord eingerichtet ist |
+| **Turn maintenance on / off** | `it.maintenance_mode` | Wartungsmodus wie unter Admin → Emergency, mit einer Rückfrage statt eines getippten Satzes |
+
+Solange der Wartungsmodus an ist, bleiben die IT-Seite und ihr Wartungsschalter erreichbar, damit
+du ihn wieder ausschalten kannst. Ihre anderen Aktionen warten, bis er aus ist.
 
 ## Hintergrundaufgaben
 
@@ -229,7 +255,7 @@ Was Sovrel von selbst tut, damit es dich in den Logs nicht überrascht:
 | Abgelaufene Sitzungen löschen | Stündlich (Sitzungen halten 14 Tage) |
 | Cloudflare-IP-Bereiche aktualisieren | Täglich, nur mit `TRUST_CLOUDFLARE_IPS=true` |
 | Charakternamen, Corps, Allianzen nachschlagen | Wenn eine Seite sie braucht, 7 Tage zwischengespeichert |
-| Corporation / Allianz jedes Charakters neu prüfen und States der Konten aktualisieren | Jeder Charakter alle `AFFILIATION_INTERVAL_MINUTES` (Standard 60; Durchlauf alle 5 Minuten, 1000 Charaktere pro ESI-Aufruf). CCP speichert diese Daten eine Stunde zwischen, ein Pilot, der die Corporation verlässt, verliert den Zugang also innerhalb des Intervalls plus bis zu einer Stunde, nicht sofort. Der Systemzustand zeigt den schlimmsten Fall. |
+| Corporation / Allianz jedes Charakters neu prüfen und States der Konten aktualisieren | Jeder Charakter alle `AFFILIATION_INTERVAL_MINUTES` (Standard 60; Durchlauf alle 5 Minuten, 1000 Charaktere pro ESI-Aufruf). CCP speichert diese Daten eine Stunde zwischen, ein Pilot, der die Corporation verlässt, verliert den Zugang also innerhalb des Intervalls plus bis zu einer Stunde, nicht sofort. Die IT-Seite zeigt den schlimmsten Fall. |
 | ESI-Tokens erneuern | Jedes Token täglich, bis zu 100 pro Durchlauf, wodurch es auch auf den neuesten Vault-Schlüssel umzieht. Access-Tokens bleiben bis eine Minute vor Ablauf im Speicher, damit Jobs nicht bei jedem ESI-Aufruf ein Token erneuern. Ein Token, das CCP ablehnt, wird als **revoked** markiert; das eines übertragenen Charakters als **owner changed** (beides landet im Audit-Log). Der Pilot meldet sich mit dem Charakter erneut an, um das zu beheben. |
 | Kontaktlisten für standingbasierte States lesen | Alle 30 Minuten pro Corp / Allianz, die in einer `standing_min`-Regel steht |
 | Eine fehlgeschlagene Corporation-Abfrage aus der Anmeldung wiederholen | Innerhalb von Sekunden, mit Backoff |

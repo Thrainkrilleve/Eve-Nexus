@@ -7,13 +7,13 @@ CCP sie zeigen, du kannst also auf dieser Seite danach suchen (Strg+F). Kommst d
 Siehe [Hilfe bekommen](Getting-Help.md).
 
 **Zuerst, immer:** Prüfe das Server-Log (`docker compose logs --since 15m sovrel`) auf Zeilen mit
-`WARN`/`ERROR` und öffne **Admin → Systemzustand**, wenn du dich anmelden kannst.
+`WARN`/`ERROR` und öffne **Admin → IT**, wenn du dich anmelden kannst.
 
 - [Der Server startet nicht](#server-wont-start)
 - [Probleme bei der Anmeldung](#sign-in-problems)
 - [Angemeldet, aber …](#signed-in-but)
 - [Namen und Daten](#names-and-data)
-- [Warnungen im Systemzustand](#system-health-warnings)
+- [Warnungen auf der IT-Seite](#it-page-warnings)
 
 ---
 
@@ -73,7 +73,7 @@ das signierte Release-Image (prüfe `SOVREL_IMAGE`).
 ### Die Seite von CCP sagt, der Redirect/Callback sei ungültig
 Der auf developers.eveonline.com registrierte Callback muss **genau** `PUBLIC_URL` +
 `/sso/callback` sein: dasselbe `http`/`https`, derselbe Host, derselbe Port, kein abschließender
-Schrägstrich. Der Systemzustand zeigt den Callback, den Sovrel nutzt.
+Schrägstrich. Die IT-Seite zeigt den Callback, den Sovrel nutzt.
 
 ### `EVE SSO rejected the sign-in`
 CCP hat den Login-Code abgelehnt. Meist ist `EVE_CLIENT_ID` oder `EVE_CLIENT_SECRET` falsch, oder
@@ -176,7 +176,7 @@ erwartet.
 ## Namen und Daten
 
 ### Items, Systeme oder Regionen erscheinen als Zahlen (`#30000142`)
-Die statischen Daten von CCP wurden nicht importiert. Der Systemzustand zeigt „not imported
+Die statischen Daten von CCP wurden nicht importiert. Die IT-Seite zeigt „not imported
 yet“. Prüfe das Log:
 - `SDE import committed` heißt, es hat geklappt; lade die Seite neu.
 - `SDE sync failed; will retry at the next interval` heißt, der Server erreicht
@@ -204,13 +204,13 @@ erneut. Hält es an, prüfe <https://status.eveonline.com> und den ausgehenden Z
 
 ---
 
-## Warnungen im Systemzustand
+## Warnungen auf der IT-Seite
 
 ### „PUBLIC_URL uses HTTPS but no trusted proxy reported X-Forwarded-Proto: https…“
 Sovrel kann nicht bestätigen, dass die Verbindung HTTPS ist. Entweder sendet der Proxy
 `X-Forwarded-Proto` nicht (füge in nginx `proxy_set_header X-Forwarded-Proto $scheme;` hinzu),
 oder die IP des Proxys steht nicht in `TRUSTED_PROXIES`. Vergleiche „Connecting peer“ auf der
-Seite Systemzustand mit `TRUSTED_PROXIES`. Compose vertraut nur seinem eigenen Caddy und
+IT-Seite mit `TRUSTED_PROXIES`. Compose vertraut nur seinem eigenen Caddy und
 `cloudflared`; ein eigener Proxy gehört in `TRUSTED_PROXIES_EXTRA`
 ([Installation, Option C](Installation.md#option-c-a-reverse-proxy-you-already-run)).
 

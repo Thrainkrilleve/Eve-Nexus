@@ -11,7 +11,7 @@ sehen, wie viele Installationen laufen, welche Versionen sie nutzen und ob sie a
 
 ## Ein- oder ausschalten
 
-**Systemzustand** → **Anonymous usage report** → **Send the daily report**. Nur ein Superadmin kann
+**Admin → IT** → **Anonymous usage report** → **Send the daily report**. Nur ein Superadmin kann
 das ändern, Sovrel fragt vorher nach deinem zweiten Faktor, und die Änderung wird ins
 Audit-Log geschrieben. Dieselbe Karte zeigt den nächsten Bericht genau so, wie er gesendet würde.
 
@@ -55,7 +55,7 @@ als ein Jahr sind, werden gelöscht.
 
 Getrennt vom Bericht und standardmäßig an: Einmal am Tag fragt Sovrel GitHub, welches
 Sovrel-Release das neueste ist (`api.github.com/repos/Thrainkrilleve/Sovrel/releases/latest`).
-Der **Systemzustand** zeigt die Version dieses Servers und, falls es eines gibt, ein neueres Release mit
+Die **IT-Seite** zeigt die Version dieses Servers und, falls es eines gibt, ein neueres Release mit
 einem Link zu seinen Release Notes.
 
 Die Anfrage sendet nichts über deine Installation: keine ID, Version, Domain oder

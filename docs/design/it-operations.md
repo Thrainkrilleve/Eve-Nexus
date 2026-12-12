@@ -3,7 +3,7 @@
 
 # IT operations
 
-Status: **design, reworked 2026-12-11.** Mostly not built. The [What exists today](#what-exists-today)
+Status: **design, reworked 2026-12-11.** The IT page's first read-outs and actions are built (December 2026); the host tool isn't. The [What exists today](#what-exists-today)
 table says which parts are already built. This replaces the 2026-12-06 design, which put
 update, restore and backup-export buttons on a web page and ran updates through a sidecar that
 held the Docker socket.
@@ -176,7 +176,7 @@ the web.
 
 ## The IT page
 
-System Health grows into the IT page (`admin.system.view` to read). It reads; it doesn't run
+System Health grew into the IT page (`admin.system.view` to read; Admin → IT, still at `/admin/health`). It reads; it doesn't run
 host work.
 
 | Shows | Source | Status |
@@ -186,21 +186,23 @@ host work.
 | Last backup, and whether it failed or is late | The `backup` service's status | Built |
 | Whether the last backup reached offsite | The `backup` service's status | Planned |
 | Update policy, last update, the services it recreated, its result, a rollback if there was one | Written by `sovrel update` | Planned |
-| Image digest and schema version | The running process | Planned |
-| Job queue: waiting, failed, each failure's last error | `background_jobs` | Planned |
+| Schema version | `_sqlx_migrations` | Built |
+| Image digest | The running process | Planned. The process can't see its own digest; `sovrel update` will record it |
+| Job queue: waiting, retrying, running, failed, each failure's last error | `background_jobs` | Built (`it.rs`) |
+| The static data check: last run, result, running now | The SDE loop, in memory | Built |
 | Tunnel: connected, restarts | The `cloudflared` service (Sovrel no longer runs the connector, so how it reads this is open) | Planned |
 | Disk free on the backup volume | The `backup` service's status | Planned |
-| **Commands**: a pop-out cheat sheet of the host commands, for the host this install runs on | Static text | Planned |
+| **Commands**: a pop-out cheat sheet of the host commands, for the host this install runs on | Static text | Built for today's `docker compose` commands. Switches to `sovrel …` as the host tool lands |
 
 **Actions that stay on the page,** each with its own permission, the same-origin check and an
 audit row:
 
 | Action | Permission | Status |
 |---|---|---|
-| Retry a failed job | `it.retry_job` | Planned |
-| Run the SDE import now | `it.trigger_sde_import` | Planned |
-| Run a Discord sync now | `it.trigger_discord_sync` | Planned. A per-user re-sync exists on Admin → Users |
-| Maintenance mode on or off | `admin.emergency.revoke` today | Built, on Admin → Emergency with a typed phrase. Moves to the IT page with its own `it.maintenance_mode` |
+| Retry a failed job | `it.retry_job` | Built |
+| Run the SDE import now | `it.trigger_sde_import` | Built: wakes the SDE loop, which imports only a newer release |
+| Run a Discord sync now | `it.trigger_discord_sync` | Built: marks every linked account due and queues the sweep. A per-user re-sync is on Admin → Users |
+| Maintenance mode on or off | `it.maintenance_mode` | Built, with a confirmation. Admin → Emergency keeps its own switch with a typed phrase. In maintenance the page and this switch stay open |
 | The anonymous usage report switch | superadmin | Built, on System Health |
 
 **Logs stay on the host** (`sovrel logs`). The old plan's in-app log ring needed secrets masked

@@ -22,12 +22,12 @@
 **What I expected:**
 
 **Setup:**
-- Sovrel version: (shown on Admin → System Health, or the release tag you checked out)
+- Sovrel version: (shown on Admin → IT, or the release tag you checked out)
 - Image: (the `SOVREL_IMAGE` digest, if set)
 - OS and Docker: (e.g. Ubuntu 24.04 with Docker Engine, Windows 11 with Docker Desktop)
 - In front of Sovrel: (Cloudflare Tunnel / built-in Caddy / my own proxy / nothing)
 
-**System Health:** (screenshot of Admin → System Health, if you can sign in)
+**IT page:** (screenshot of Admin → IT, if you can sign in)
 
 **Log:** (the 20–30 lines around the error, see "Sharing logs safely")
 

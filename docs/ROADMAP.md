@@ -303,7 +303,9 @@ What comes after the OIDC provider, in this order:
    every service whose image changed and stops on a PostgreSQL major, which is
    `sovrel upgrade postgres` (today `scripts/upgrade-postgres.sh`). Automatic database backups
    moved ahead of it (2026-12-08): a daily `backup` service in Docker Compose, shown on
-   System Health.
+   System Health. The IT page came next (2026-12-11): System Health became Admin → IT, with the
+   job queue, failed jobs and retry, a static data check, a Discord re-check, maintenance mode
+   and the host command cheat sheet. The `sovrel` host tool is still to build.
 7. **Setup wizard,** last, tested on a fresh `docker compose up`.
 
 ## Phase 4 details (added 2026-12-08)

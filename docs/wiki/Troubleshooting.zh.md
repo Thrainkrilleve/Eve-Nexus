@@ -6,13 +6,13 @@
 还是解决不了？见[获取帮助](Getting-Help.md)。
 
 **首先，每次都要**：查看服务器日志（`docker compose logs --since 15m sovrel`）中的 `WARN`/`ERROR` 行，
-如果能登录，打开**系统管理 → 系统状态**。
+如果能登录，打开**系统管理 → IT 运维**。
 
 - [服务器无法启动](#server-wont-start)
 - [登录问题](#sign-in-problems)
 - [已登录，但……](#signed-in-but)
 - [名称和数据](#names-and-data)
-- [系统状态警告](#system-health-warnings)
+- [IT 运维警告](#it-page-warnings)
 
 ---
 
@@ -58,7 +58,7 @@ Compose 在启动任何东西之前就停止了：`.env` 中某个每个安装�
 
 ### CCP 的页面说 redirect/callback 无效
 在 developers.eveonline.com 上注册的回调必须**完全**等于 `PUBLIC_URL` + `/sso/callback`：同样的 `http`/`https`、
-同样的主机、同样的端口，末尾没有斜杠。系统状态会显示 Sovrel 正在使用的回调地址。
+同样的主机、同样的端口，末尾没有斜杠。IT 运维会显示 Sovrel 正在使用的回调地址。
 
 ### `EVE SSO rejected the sign-in`
 CCP 拒绝了登录码。通常是 `EVE_CLIENT_ID` 或 `EVE_CLIENT_SECRET` 错误，或者在 CCP 网站上重新生成了密钥却没有更新 `.env`。
@@ -138,7 +138,7 @@ EVE 应用不允许 Sovrel 请求的某个权限范围。打开**系统管理 �
 ## 名称和数据
 
 ### 物品、星系或星域显示为数字（`#30000142`）
-CCP 的静态数据还没有导入。系统状态显示“not imported yet”。查看日志：
+CCP 的静态数据还没有导入。IT 运维显示“not imported yet”。查看日志：
 - `SDE import committed` 表示导入成功；重新加载页面。
 - `SDE sync failed; will retry at the next interval` 表示服务器无法访问 `sde.evetech.net`，或数据库拒绝了导入。
   错误文字会说明是哪一种。每 6 小时或下次重启时会重试。
@@ -158,11 +158,11 @@ ESI 暂时故障或触发了速率限制。页面会退回显示 ID，稍后重�
 
 ---
 
-## 系统状态警告
+## IT 运维警告
 
 ### "PUBLIC_URL uses HTTPS but no trusted proxy reported X-Forwarded-Proto: https…"
 Sovrel 无法确认连接是 HTTPS。要么代理没有发送 `X-Forwarded-Proto`（在 nginx 中添加 `proxy_set_header X-Forwarded-Proto $scheme;`），
-要么代理的 IP 不在 `TRUSTED_PROXIES` 中。对比系统状态页面上的“Connecting peer”和 `TRUSTED_PROXIES`。
+要么代理的 IP 不在 `TRUSTED_PROXIES` 中。对比 IT 运维页面上的“Connecting peer”和 `TRUSTED_PROXIES`。
 Compose 只信任它自己的 Caddy 和 `cloudflared`；你自己的代理要写入 `TRUSTED_PROXIES_EXTRA`
 （[安装，方案 C](Installation.md#option-c-a-reverse-proxy-you-already-run)）。
 

@@ -254,7 +254,7 @@ location / {
 ```
 
 到已发布端口的连接会从 Docker 网络的网关到达 Sovrel，而 Compose 默认不信任这个网关，所以在你把它列出来之前，
-Sovrel 会忽略这些请求头。登录后打开**系统管理 → 系统状态**：它会把这个地址显示为“Connecting peer”。把它写入 `.env`，
+Sovrel 会忽略这些请求头。登录后打开**系统管理 → IT 运维**：它会把这个地址显示为“Connecting peer”。把它写入 `.env`，
 然后运行 `docker compose up -d`：
 
 ```ini
@@ -264,12 +264,12 @@ TRUSTED_PROXIES_EXTRA=<connecting peer>
 方案 B 不需要这一步。
 
 **无论选择哪种方案**：`PUBLIC_URL` 必须是飞行员输入的确切地址，EVE 应用的回调必须是 `PUBLIC_URL/sso/callback`。
-切换之后，打开**系统管理 → 系统状态**。它应该显示 `Detected protocol: https`，并且没有任何警告。
+切换之后，打开**系统管理 → IT 运维**。它应该显示 `Detected protocol: https`，并且没有任何警告。
 
 ## 7. 最终检查
 
 - [ ] `https://auth.example.com` 能打开，并且用手机移动数据（在你的网络之外）可以正常使用 **Sign in with EVE Online**。
-- [ ] **系统管理 → 系统状态**显示 Status `ok`、Database `connected`、一个 SDE 版本、协议 `https`，并且没有警告。
+- [ ] **系统管理 → IT 运维**显示 Status `ok`、Database `connected`、一个 SDE 版本、协议 `https`，并且没有警告。
 - [ ] 关联小号正常：**角色与令牌 → + Link Alt Character**。
 - [ ] `VAULT_MASTER_KEYS` 和 EVE 密钥已保存在你的密码管理器中。
 - [ ] `backup` 服务已写入第一份备份，并且备份文件夹会被复制到服务器之外（[运维 → 备份](Operations.md#backups)）。
