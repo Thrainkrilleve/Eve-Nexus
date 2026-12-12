@@ -45,19 +45,19 @@ Sovrel 通过 Docker Compose 运行：仓库中的 `docker-compose.yml` 会启�
 ```bash
 git clone https://github.com/Thrainkrilleve/Sovrel.git
 cd Sovrel
-git checkout v0.4.0
+git checkout v0.5.0
 ```
 
 版本标签受保护，不能移动或删除。[版本发布页面](https://github.com/Thrainkrilleve/Sovrel/releases)列出了所有标签。
 
 Sovrel 从已签名的发布镜像运行：Compose 会拉取它，你的服务器上除了小小的 `cloudflared` 连接器镜像
 （来自 `docker/cloudflared/Dockerfile`）之外不构建任何东西。每个版本都会把镜像发布到 `ghcr.io/thrainkrilleve/sovrel`，
-支持 `linux/amd64` 和 `linux/arm64`，并以版本号作为标签（例如 `v0.4.0`）。发布工作流使用 GitHub 的 OIDC 身份，
+支持 `linux/amd64` 和 `linux/arm64`，并以版本号作为标签（例如 `v0.5.0`）。发布工作流使用 GitHub 的 OIDC 身份，
 通过 [cosign](https://docs.sigstore.dev/) 为它签名，所以无需下载任何密钥：签名证明镜像是由本仓库的发布工作流从 `v*` 标签构建的。
 运行之前先检查：
 
 ```bash
-cosign verify ghcr.io/thrainkrilleve/sovrel:v0.4.0 \
+cosign verify ghcr.io/thrainkrilleve/sovrel:v0.5.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Sovrel/\.github/workflows/release\.yml@refs/tags/v'
 ```

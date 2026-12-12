@@ -701,21 +701,31 @@ außer dem gewählten Ping kann jemanden erwähnen.
 ### Buyback
 
 **Operationen → Buyback** kauft Piloten Items zu einem Anteil des Jita-Preises ab.
+Programme werden unter **Verwaltung → Ankaufprogramme** geführt.
 
-- **Einrichten:** Leiter einer Seite und deren Mitglieder mit `ops.buyback.manage` (*Run buyback
-  programs*) starten ein Programm. Lege fest:
+- **Wer Programme führt:** nur wer `ops.buyback.manage` (*Run buyback programs*) hat, für die
+  Seiten, denen er angehört oder die er leitet. Eine Seite zu leiten reicht allein nicht: Vergib
+  die Berechtigung über eine Gruppe (Superadmins haben sie immer).
+- **Ein Programm starten:** Wähle unter **Ankaufprogramme** bei **Start a program** eine Seite
+  und lege fest:
   - den **Buyback-Charakter**, an den Piloten Verträge schicken (einer deiner eigenen Charaktere, der
     *Contracts* teilt);
-  - wo der Vertrag erstellt wird;
+  - wo der Vertrag erstellt wird. Tippe den Namen oder suche: Teilt der Buyback-Charakter
+    *Find stations and structures*, listet die Suchschaltfläche Stationen und die Strukturen, an
+    denen er andocken kann;
   - den gezahlten Anteil am Jita-Kaufpreis;
   - wie lange Angebote gelten.
+- **Die Seite eines Programms:** Klicke ein Programm an, um seine Zahlen zu sehen (in den letzten
+  30 Tagen und insgesamt angekaufte ISK, offene Angebote, Probleme, ISK pro Tag, Top-Items und
+  Top-Verkäufer), seine Angebote und seine Einstellungen.
 - **Verkaufen:** Piloten fügen Items ein (EVEs Inventarkopie oder Zeilen wie `Tritanium x 1000`) und bekommen
-  jedes zum Anteil des Programms am besten Kaufauftrag in Jita 4-4 bepreist. Annehmen liefert einen Code. Der
-  Pilot erstellt dann einen Item-Exchange-Vertrag an den Buyback-Charakter, der genau die
+  jedes zum Anteil des Programms am besten Kaufauftrag in Jita 4-4 bepreist. Bei einer langen Liste
+  können einige Items noch auf ihren Preis warten: Drücke **Price it again**. Annehmen liefert einen
+  Code. Der Pilot erstellt dann einen Item-Exchange-Vertrag an den Buyback-Charakter, der genau die
   Summe verlangt, mit dem Code in der Beschreibung.
 - **Prüfen:** Alle 5 Minuten liest Sovrel die Verträge des Buyback-Charakters und markiert jedes
   Angebot als **matched** oder **problem** mit dem Grund (falscher Preis, fehlende oder zusätzliche Items, zu
-  spät erstellt). Verwalter sehen jedes Angebot; **Check contracts now** liest sofort. Nimm den Vertrag
+  spät erstellt). **Check contracts now** auf der Seite des Programms liest sofort. Nimm den Vertrag
   wie gewohnt im Spiel an.
 - Programmänderungen, Angebote, Stornierungen und Prüfungen werden im Audit-Log protokolliert.
 

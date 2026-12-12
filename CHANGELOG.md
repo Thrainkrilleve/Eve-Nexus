@@ -3,9 +3,23 @@
 
 # Changelog
 
-## Unreleased
+## v0.5.0 (2026-12-12)
 
-### Upgrading
+### Upgrading from v0.4.0
+
+This release moves PostgreSQL from 17 to 18 and switches Compose to the signed release image, so
+follow these steps in order. Operations → Upgrading has the details.
+
+1. **Back up first:** `docker compose exec backup backup.sh now`. Two migrations (0051 add-on
+   jobs, 0052 add-on reads) run automatically at start.
+2. **Check out `v0.5.0`** (`git fetch --tags && git checkout v0.5.0`). Its `docker-compose.yml`
+   pulls the signed image instead of building Sovrel: verify it with `cosign verify` and put the
+   digest in `SOVREL_IMAGE` in `.env` (Installation, step 2). If you made a
+   `docker-compose.override.yml` to run the signed image on v0.4.0, delete it.
+3. **Move the database to PostgreSQL 18 before starting:** `scripts/upgrade-postgres.sh run`.
+   Then `docker compose up -d` (add `--profile caddy` if you use it). More below.
+4. **New optional settings in `.env`:** `SOVREL_IMAGE` (step 2) and `TRUSTED_PROXIES_EXTRA` (a
+   proxy of your own on the host). Nothing else needs changing.
 
 - **Buyback: only `ops.buyback.manage` holders run programs now.** Page leaders no longer can
   without it. Grant *Run buyback programs* through a group to whoever should run them.
