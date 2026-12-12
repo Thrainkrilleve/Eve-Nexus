@@ -3,7 +3,7 @@
 
 # Install telemetry (opt-in)
 
-Status: built (December 2026). `crates/core-api/src/telemetry.rs`, the card on System Health,
+Status: built (December 2026). `crates/core-api/src/telemetry.rs`, the card on the IT page,
 and the receiver in `telemetry/worker/`.
 
 ## Why
@@ -14,7 +14,7 @@ answers those three questions and nothing else.
 
 ## Rules
 
-1. **Off by default.** A superadmin turns it on from System Health. Nothing is sent before
+1. **Off by default.** A superadmin turns it on from the IT page. Nothing is sent before
    that, and nothing is sent after it is turned off.
 2. **The admin sees exactly what is sent.** The card shows the next report as JSON, built by
    the same function that builds the real one.

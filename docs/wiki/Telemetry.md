@@ -10,7 +10,7 @@ installs are running, which versions they run, and whether they are hitting erro
 
 ## Turning it on or off
 
-System Health → **Anonymous usage report** → **Send the daily report**. Only a superadmin can
+Admin → IT → **Anonymous usage report** → **Send the daily report**. Only a superadmin can
 change it, Sovrel asks for your second factor first, and the change is written to the audit
 log. The same card shows the next report exactly as it would be sent.
 
@@ -52,7 +52,7 @@ Reports older than a year are deleted.
 ## Update check
 
 Separate from the report, and on by default: once a day Sovrel asks GitHub which Sovrel release
-is the latest (`api.github.com/repos/Thrainkrilleve/Sovrel/releases/latest`). System Health
+is the latest (`api.github.com/repos/Thrainkrilleve/Sovrel/releases/latest`). The IT page
 shows this server's version and, when there is one, a newer release with a link to its notes.
 
 The request sends nothing about your install: no ID, version, domain or member data. Its

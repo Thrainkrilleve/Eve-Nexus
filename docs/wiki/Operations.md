@@ -123,7 +123,7 @@ are deleted after a good run, but the newest three always stay, so a run of fail
 removes the last good copies. A failed backup is tried again every hour. Change the folder,
 hour and days with `BACKUP_DIR`, `BACKUP_HOUR` and `BACKUP_KEEP_DAYS` in `.env`.
 
-- **System Health** shows the last good backup, and warns when the last run failed or there
+- The **IT** page shows the last good backup, and warns when the last run failed or there
   has been no good backup for 36 hours. The service's log has the details:
   `docker compose logs backup`.
 - **The backups are on the same server as the database.** Copy the folder somewhere else as
@@ -213,9 +213,34 @@ contain character IDs and IP addresses. Trim those if you post logs publicly
 | Check | Who can see it | Use it for |
 |---|---|---|
 | `GET /api/v1/health` | Anyone | Uptime monitors and load balancers. `200 {"status":"ok"}` when the database is reachable, `503` when not. Reveals nothing else. |
-| **Admin → System Health** | Superadmins and `admin.system.view` | Database, static data release, public URL and callback, proxy/IP detection and configuration warnings |
+| **Admin → IT** | Superadmins and `admin.system.view` | Database, static data release, public URL and callback, proxy/IP detection and configuration warnings, backups, background jobs |
 
 Point an uptime monitor (UptimeRobot, Uptime Kuma, Healthchecks…) at `https://auth.example.com/api/v1/health`.
+
+### The IT page
+
+**Admin → IT** shows how the install is doing. It reads; restores, backup copies and updates are
+done on the server with the commands in this guide, never from a web page. Its **Host commands**
+section lists the common ones, ready to copy.
+
+- **Background jobs:** for each queue, how many jobs are waiting, retrying after a failure,
+  running and failed. A job that fails tries again, waiting longer each time. One that runs out of
+  attempts is listed under **Failed jobs** with its last error, and deleted after a week.
+- **Server:** the database schema (the newest migration applied), when the EVE static data was
+  last checked, and maintenance mode.
+
+A few actions stay on the page. Each has its own permission, so you can hand one out without the
+others; a superadmin has them all. Every use is in the audit log.
+
+| Action | Permission | What it does |
+|---|---|---|
+| **Retry** a failed job | `it.retry_job` | Gives the job its attempts back and runs it now |
+| **Check static data now** | `it.trigger_sde_import` | Looks for a new SDE release now instead of at the next six-hourly check, and imports it |
+| **Re-check Discord roles** | `it.trigger_discord_sync` | Queues a role check for every pilot with Discord linked. Shown only when Discord is set up |
+| **Turn maintenance on / off** | `it.maintenance_mode` | Maintenance mode, as on Admin → Emergency, after a confirmation instead of a typed phrase |
+
+While maintenance mode is on, the IT page and its maintenance switch stay open, so you can turn it
+off again. Its other actions wait until it's off.
 
 ## Background behaviour
 
@@ -227,7 +252,7 @@ What Sovrel does on its own, so it doesn't surprise you in the logs:
 | Delete expired sessions | Hourly (sessions last 14 days) |
 | Refresh Cloudflare IP ranges | Daily, only with `TRUST_CLOUDFLARE_IPS=true` |
 | Look up character names, corps, alliances | When a page needs them, cached for 7 days |
-| Re-check every character's corporation / alliance, and update account States | Each character every `AFFILIATION_INTERVAL_MINUTES` (default 60; sweep every 5 minutes, 1000 characters per ESI call). CCP caches this data for an hour, so a pilot who leaves the corporation loses access within the interval plus up to an hour, not instantly. System Health shows the worst case. |
+| Re-check every character's corporation / alliance, and update account States | Each character every `AFFILIATION_INTERVAL_MINUTES` (default 60; sweep every 5 minutes, 1000 characters per ESI call). CCP caches this data for an hour, so a pilot who leaves the corporation loses access within the interval plus up to an hour, not instantly. The IT page shows the worst case. |
 | Refresh ESI tokens | Each token daily, up to 100 per sweep, which also moves it onto the newest vault key. Access tokens are kept in memory until a minute before they expire, so jobs don't refresh a token on every ESI call. A token CCP rejects is marked **revoked**; a transferred character's is marked **owner changed** (both go to the audit log). The pilot signs in with that character again to fix it. |
 | Read contact lists for standings-based States | Every 30 minutes per corp / alliance named in a `standing_min` rule |
 | Retry a failed corporation lookup from sign-in | Within seconds, with backoff |

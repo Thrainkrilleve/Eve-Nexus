@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, ArrowUpCircle, CheckCircle2, RefreshCw } from "lucide-react";
 import { apiGet, apiSend, errorMessage } from "../lib/api";
 import { useMe } from "../lib/me";
+import { CommandSheet, ItOperations } from "./ItOps";
 
 /** Mirrors `AdminHealthResponse` in crates/core-api/src/api.rs. */
 interface AdminHealth {
@@ -43,9 +44,11 @@ interface AdminHealth {
 
 type LoadState = { status: "loading" } | { status: "error"; message: string } | { status: "ready"; data: AdminHealth };
 
-/** Live view of GET /api/v1/admin/health (requires admin.system.view). */
+/** The IT page: GET /api/v1/admin/health and /api/v1/admin/it (admin.system.view). */
 export function SystemHealth() {
   const [state, setState] = useState<LoadState>({ status: "loading" });
+  // Bumped by Refresh so the IT overview loads again too.
+  const [round, setRound] = useState(0);
 
   const load = useCallback(() => {
     setState({ status: "loading" });
@@ -63,11 +66,14 @@ export function SystemHealth() {
     <div className="mx-auto max-w-4xl space-y-5">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-slate-100">System Health</h1>
-          <p className="text-xs text-slate-400">Database, static data and how this server sees your network edge.</p>
+          <h1 className="text-xl font-bold text-slate-100">IT</h1>
+          <p className="text-xs text-slate-400">How this server is doing: backups, background jobs, static data and the network edge.</p>
         </div>
         <button
-          onClick={load}
+          onClick={() => {
+            load();
+            setRound((r) => r + 1);
+          }}
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-xs text-slate-200 hover:border-slate-600"
         >
           <RefreshCw className="h-3.5 w-3.5" /> Refresh
@@ -77,6 +83,8 @@ export function SystemHealth() {
       {state.status === "loading" && <p className="text-xs text-slate-500">Checking…</p>}
       {state.status === "error" && <p className="text-xs text-red-300">Could not load health: {state.message}</p>}
       {state.status === "ready" && <HealthView data={state.data} />}
+      <ItOperations key={round} onChanged={load} />
+      <CommandSheet />
       <TelemetryCard />
     </div>
   );

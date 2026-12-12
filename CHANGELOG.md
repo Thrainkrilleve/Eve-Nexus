@@ -35,6 +35,15 @@ follow these steps in order. Operations → Upgrading has the details.
 
 ### New
 
+- **The IT page.** Admin → System Health is now **Admin → IT**. Besides what it showed before,
+  it lists the background job queue (waiting, retrying, running and failed jobs per queue) and
+  each failed job's last error, with a **Retry** button. It shows the database schema version and
+  the last EVE static data check, and can check for new static data now, re-check every linked
+  pilot's Discord roles, and turn maintenance mode on or off. A **Host commands** section lists
+  the server commands for logs, backups, updates and accounts, ready to copy. Each action has its
+  own permission: `it.retry_job`, `it.trigger_sde_import`, `it.trigger_discord_sync` and
+  `it.maintenance_mode` (Access Control). Superadmins have them all; reading the page is still
+  `admin.system.view`. See Operations → The IT page.
 - **Buyback Programs.** Management → Buyback Programs lists the programs you run and starts new
   ones. Each program has its own page: ISK bought in the last 30 days and all time, open quotes,
   problems, ISK per day, top items and top sellers, its quotes and its settings. Operations →

@@ -20,12 +20,12 @@ Post in the **#sovrel-help** forum, **one post per problem**, using this templat
 **What I expected:**
 
 **Setup:**
-- Sovrel version: (shown on Admin → System Health, or the release tag you checked out)
+- Sovrel version: (shown on Admin → IT, or the release tag you checked out)
 - Image: (the `SOVREL_IMAGE` digest, if set)
 - OS and Docker: (e.g. Ubuntu 24.04 with Docker Engine, Windows 11 with Docker Desktop)
 - In front of Sovrel: (Cloudflare Tunnel / built-in Caddy / my own proxy / nothing)
 
-**System Health:** (screenshot of Admin → System Health, if you can sign in)
+**IT page:** (screenshot of Admin → IT, if you can sign in)
 
 **Log:** (the 20–30 lines around the error, see "Sharing logs safely")
 
@@ -86,7 +86,7 @@ the problem, then collect the log.
 | It's probably **configuration** if… | It's probably a **bug** if… |
 |---|---|
 | It never worked on this install | It worked, then broke after an upgrade with no config change |
-| System Health shows a warning | The log shows `ERROR` with a database message, or a crash/panic |
+| The IT page shows a warning | The log shows `ERROR` with a database message, or a crash/panic |
 | The error is listed in Troubleshooting | The same steps fail on a clean test install |
 
 Report bugs in the **bug-report** tag, or as a GitHub issue on the Sovrel repository, with the same

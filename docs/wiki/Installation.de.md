@@ -313,7 +313,7 @@ location / {
 
 Verbindungen zum veröffentlichten Port erreichen Sovrel vom Gateway des Docker-Netzwerks, dem
 Compose standardmäßig nicht vertraut, also ignoriert Sovrel diese Header, bis du es einträgst.
-Melde dich an und öffne **Admin → Systemzustand**: Dort steht diese Adresse als „Connecting
+Melde dich an und öffne **Admin → IT**: Dort steht diese Adresse als „Connecting
 peer“. Trag sie in `.env` ein und führe `docker compose up -d` aus:
 
 ```ini
@@ -324,12 +324,12 @@ Option B erspart dir diesen Schritt.
 
 **Egal, was du wählst:** `PUBLIC_URL` muss genau die Adresse sein, die Piloten eintippen, und
 der Callback der EVE-Anwendung muss `PUBLIC_URL/sso/callback` sein. Öffne nach dem Umstellen
-**Admin → Systemzustand**. Es sollte `Detected protocol: https` und keine Warnungen melden.
+**Admin → IT**. Es sollte `Detected protocol: https` und keine Warnungen melden.
 
 ## 7. Abschließende Prüfungen
 
 - [ ] `https://auth.example.com` lädt, und **Sign in with EVE Online** funktioniert von einem Handy über mobile Daten (außerhalb deines Netzwerks).
-- [ ] **Admin → Systemzustand** zeigt Status `ok`, Database `connected`, ein SDE-Release, Protokoll `https` und keine Warnungen.
+- [ ] **Admin → IT** zeigt Status `ok`, Database `connected`, ein SDE-Release, Protokoll `https` und keine Warnungen.
 - [ ] Einen Twink verknüpfen funktioniert: **Charaktere & Tokens → + Link Alt Character**.
 - [ ] `VAULT_MASTER_KEYS` und das EVE-Secret liegen in deinem Passwortmanager.
 - [ ] Der Dienst `backup` hat sein erstes Backup geschrieben, und der Backup-Ordner wird vom Server weg kopiert ([Betrieb → Backups](Operations.md#backups)).

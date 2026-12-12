@@ -32,7 +32,7 @@ Datenbankpasswörter, `SOVREL_DOMAIN` für Caddy, `CLOUDFLARE_TUNNEL_TOKEN` für
 | `DATABASE_URL` | **ja** | von Compose gesetzt | PostgreSQL-Verbindungszeichenkette für die API-Rolle. Compose setzt sie auf `postgres://sovrel_app:<POSTGRES_APP_PASSWORD>@postgres:5432/sovrel`. Dieser Rolle gehören die Tabellen nicht. **Geheim** (enthält das Passwort). |
 | `DATABASE_MIGRATE_URL` | **ja** | von Compose gesetzt | Verbindungszeichenkette für den Besitzer des Schemas. Migrationen laufen beim Start als diese Rolle; `DATABASE_URL` wird erst danach genutzt. Compose setzt sie auf `postgres://sovrel_owner:<POSTGRES_PASSWORD>@postgres:5432/sovrel`. Ohne sie startet Sovrel nicht (nur eine Entwicklungsdatenbank darf eine einzige Rolle nutzen, siehe [Entwicklung](Development.md#running-locally)). **Geheim.** |
 | `VAULT_MASTER_KEYS` | **ja** | — | Schlüssel für gespeicherte ESI-Tokens, `1:<64 hex chars>`. Mehrere Schlüssel werden durch Kommas getrennt: `1:<hex>,2:<hex>`. Die höchste Version verschlüsselt; alle aufgeführten Versionen können entschlüsseln. Leitet auch den Schlüssel für Anmelde-Cookies ab. **Geheim. Sichere ihn.** |
-| `EVE_CLIENT_ID` | **ja** | leer | Client ID deiner EVE-Anwendung. Die Anmeldung scheitert, solange sie leer ist (der Systemzustand warnt). |
+| `EVE_CLIENT_ID` | **ja** | leer | Client ID deiner EVE-Anwendung. Die Anmeldung scheitert, solange sie leer ist (die IT-Seite warnt). |
 | `EVE_CLIENT_SECRET` | **ja** | — | Secret Key deiner EVE-Anwendung. Ohne ihn startet Sovrel nicht. **Geheim.** |
 | `PUBLIC_URL` | **ja** | — | Die genaue Adresse, die Piloten nutzen (`http://localhost:8080` für lokale Tests), ohne abschließenden Schrägstrich. Bestimmt den SSO-Callback (`PUBLIC_URL/sso/callback`), den OIDC-Issuer, sichere Cookies (an, wenn sie mit `https://` beginnt) und die Cross-Site-Prüfung bei Abmeldung und Zustimmung. |
 | `SOURCE_URL` | nein | `https://github.com/Thrainkrilleve/Sovrel` | Repository, das in der Weboberfläche verlinkt ist, damit Nutzer dieser Installation an ihren Quellcode kommen (AGPL Abschnitt 13). Muss eine `http`- oder `https`-URL ohne Benutzername oder Passwort sein. Ein anderer Wert wird ignoriert. |
@@ -49,13 +49,13 @@ Datenbankpasswörter, `SOVREL_DOMAIN` für Caddy, `CLOUDFLARE_TUNNEL_TOKEN` für
 | `DISCORD_BOT_TOKEN` | für Discord | nicht gesetzt | Das Bot-Token der App (Bot → Reset Token). **Geheim.** |
 | `DISCORD_GUILD_ID` | für Discord | nicht gesetzt | ID deines Discord-Servers (Entwicklermodus an, Rechtsklick auf den Server → Server-ID kopieren). |
 | `DISCORD_SET_NICKNAMES` | nein | `true` | `false` hindert Sovrel daran, die Server-Nicknames der Mitglieder auf den Namen ihres Mains zu setzen. |
-| `AFFILIATION_INTERVAL_MINUTES` | nein | `60` | Wie oft Corporation und Allianz jedes Charakters neu geprüft werden, 60 bis 1440. CCP cacht diese Daten eine Stunde lang, niedrigere Werte würden also nicht helfen. Ein Pilot, der die Corporation verlässt, verliert den Zugriff innerhalb dieses Intervalls plus bis zu einer Stunde (der Systemzustand zeigt den schlimmsten Fall). Erhöhe es nur für sehr große Installationen. |
+| `AFFILIATION_INTERVAL_MINUTES` | nein | `60` | Wie oft Corporation und Allianz jedes Charakters neu geprüft werden, 60 bis 1440. CCP cacht diese Daten eine Stunde lang, niedrigere Werte würden also nicht helfen. Ein Pilot, der die Corporation verlässt, verliert den Zugriff innerhalb dieses Intervalls plus bis zu einer Stunde (die IT-Seite zeigt den schlimmsten Fall). Erhöhe es nur für sehr große Installationen. |
 | `OIDC_AUTHORIZE_PER_MINUTE` | nein | `30` | Wie viele Anfragen an `/oauth/authorize` eine Client-IP pro Minute stellen darf. Getrennt vom Limit für die EVE-Anmeldung. 1 bis 10000. |
 | `OIDC_TOKEN_PER_MINUTE` | nein | `120` | Wie viele Anfragen an `/oauth/token` und `/oauth/revoke` eine Client-ID von einer IP pro Minute stellen darf. 1 bis 10000. |
 | `OIDC_TOKEN_IP_PER_MINUTE` | nein | `60` | Wie viele dieser Anfragen eine IP pro Minute stellen darf, egal welche Client-ID sie schickt. Verhindert, dass ein Aufrufer IDs durchwechselt, um bei jedem Versuch einen Passwort-Hash zu erzwingen. 1 bis 10000. |
 | `OIDC_JWKS_PER_MINUTE` | nein | `60` | Wie viele Anfragen an `/oauth/jwks` eine Client-IP pro Minute stellen darf. 1 bis 10000. |
-| `TELEMETRY_URL` | nein | der Empfänger des Projekts | Wohin der optionale tägliche Nutzungsbericht geht. `off` schaltet ihn für diese Installation ab, egal was der Schalter im Systemzustand sagt. Jeder andere Wert muss eine `https://`-URL ohne Benutzername oder Passwort sein, sonst startet Sovrel nicht. Nichts wird gesendet, bis ein Superadmin den Bericht einschaltet. Siehe [Telemetrie](Telemetry.md). |
-| `UPDATE_CHECK` | nein | `on` | Einmal am Tag fragt Sovrel GitHub nach dem neuesten Sovrel-Release, und der Systemzustand sagt, wenn ein neueres da ist. Nichts über diese Installation wird gesendet. `off` schaltet es ab. Siehe [Telemetrie → Update-Prüfung](Telemetry.md#update-check). |
+| `TELEMETRY_URL` | nein | der Empfänger des Projekts | Wohin der optionale tägliche Nutzungsbericht geht. `off` schaltet ihn für diese Installation ab, egal was der Schalter auf der IT-Seite sagt. Jeder andere Wert muss eine `https://`-URL ohne Benutzername oder Passwort sein, sonst startet Sovrel nicht. Nichts wird gesendet, bis ein Superadmin den Bericht einschaltet. Siehe [Telemetrie](Telemetry.md). |
+| `UPDATE_CHECK` | nein | `on` | Einmal am Tag fragt Sovrel GitHub nach dem neuesten Sovrel-Release, und die IT-Seite sagt, wenn ein neueres da ist. Nichts über diese Installation wird gesendet. `off` schaltet es ab. Siehe [Telemetrie → Update-Prüfung](Telemetry.md#update-check). |
 | `BACKUP_DIR` | nein | `./backups` | Docker Compose: der Ordner, in den der Dienst `backup` die täglichen Datenbank-Backups schreibt. Kopiere ihn vom Server weg. Siehe [Betrieb → Backups](Operations.md#backups). |
 | `BACKUP_HOUR` | nein | `3` | Docker Compose: die Stunde (UTC, 0 bis 23) des täglichen Backups. |
 | `BACKUP_KEEP_DAYS` | nein | `14` | Docker Compose: Backups, die älter als so viele Tage sind, werden gelöscht; die drei neuesten bleiben immer. |
@@ -136,11 +136,11 @@ unter [Betrieb → OIDC-Clients](Operations.md#oidc-clients-sign-in-with-sovrel)
 
 ## Deine Einstellungen prüfen
 
-Melde dich als Superadmin an und öffne **Admin → Systemzustand**. Dort stehen die öffentliche
+Melde dich als Superadmin an und öffne **Admin → IT**. Dort stehen die öffentliche
 URL, der Callback, den Sovrel erwartet, das importierte Release der statischen Daten und wie
 Sovrel deine Verbindung sieht: Client-IP, Protokoll und ob dein Proxy vertrauenswürdig ist. Es
 warnt auch vor häufigen Fehlern. Jede Warnung wird unter
-[Fehlerbehebung → Warnungen im Systemzustand](Troubleshooting.md#system-health-warnings)
+[Fehlerbehebung → Warnungen auf der IT-Seite](Troubleshooting.md#it-page-warnings)
 erklärt.
 
 Das Server-Log gibt nie Geheimnisse aus. Beim Start schreibt es die EVE-Client-ID ins Log, nie

@@ -882,7 +882,7 @@ async fn revoke_oidc(
     Ok((access, refresh))
 }
 
-async fn set_maintenance_tx(
+pub(crate) async fn set_maintenance_tx(
     tx: &mut sqlx::Transaction<'_, sqlx::Postgres>,
     enabled: bool,
 ) -> Result<(), sqlx::Error> {
@@ -908,7 +908,7 @@ pub async fn read_maintenance(db: &sqlx::PgPool) -> Result<bool, sqlx::Error> {
         .unwrap_or(false))
 }
 
-/// While maintenance is on, pilots cannot use the API. Sign-in, health, and the emergency
+/// While maintenance is on, pilots cannot use the API. Sign-in, health, the IT page and the emergency
 /// actions stay available so a superadmin can get back in and turn it off.
 pub async fn gate(State(state): State<AppState>, request: Request, next: Next) -> Response {
     if !state.maintenance.load(Ordering::Relaxed) {
@@ -929,6 +929,7 @@ pub fn open_during_maintenance(path: &str) -> bool {
     path == "/api/v1/health"
         || path == "/api/v1/me"
         || path.starts_with("/api/v1/admin/emergency")
+        || crate::it::open_during_maintenance(path)
         || (path.starts_with("/api/v1/admin/users/") && path.ends_with("/revoke-esi"))
         || path == "/sso"
         || path.starts_with("/sso/")
@@ -1151,6 +1152,9 @@ pub(crate) mod tests {
         assert!(open_during_maintenance("/admin/emergency"));
         assert!(!open_during_maintenance("/api/v1/accounts/x/mail"));
         assert!(!open_during_maintenance("/oauth/token"));
+        // The IT page and its maintenance switch stay open; its other actions don't.
+        assert!(open_during_maintenance("/api/v1/admin/it/maintenance"));
+        assert!(!open_during_maintenance("/api/v1/admin/it/jobs/1/retry"));
         assert!(!open_during_maintenance("/discord/callback"));
         assert!(!open_during_maintenance(
             "/.well-known/openid-configuration"

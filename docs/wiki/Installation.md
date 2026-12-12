@@ -292,7 +292,7 @@ location / {
 
 Connections to the published port reach Sovrel from the Docker network's gateway, which
 Compose doesn't trust by default, so Sovrel ignores those headers until you list it. Sign in
-and open **Admin → System Health**: it shows that address as "Connecting peer". Put it in
+and open **Admin → IT**: it shows that address as "Connecting peer". Put it in
 `.env` and run `docker compose up -d`:
 
 ```ini
@@ -303,12 +303,12 @@ Option B avoids this step.
 
 **Whichever you choose:** `PUBLIC_URL` must be the exact address pilots type, and the EVE
 application's callback must be `PUBLIC_URL/sso/callback`. After the switch, open
-**Admin → System Health**. It should report `Detected protocol: https` and no warnings.
+**Admin → IT**. It should report `Detected protocol: https` and no warnings.
 
 ## 7. Final checks
 
 - [ ] `https://auth.example.com` loads, and **Sign in with EVE Online** works from a phone on mobile data (outside your network).
-- [ ] **Admin → System Health** shows Status `ok`, Database `connected`, an SDE release, protocol `https`, and no warnings.
+- [ ] **Admin → IT** shows Status `ok`, Database `connected`, an SDE release, protocol `https`, and no warnings.
 - [ ] Linking an alt works: **Characters & Tokens → + Link Alt Character**.
 - [ ] `VAULT_MASTER_KEYS` and the EVE secret are in your password manager.
 - [ ] The `backup` service has written its first backup, and the backup folder is copied off the server ([Operations → Backups](Operations.md#backups)).

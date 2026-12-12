@@ -26,7 +26,7 @@ Sovrel 从环境变量读取设置。使用 Docker Compose 时，把它们写在
 | `DATABASE_URL` | **是** | 由 Compose 设置 | API 角色的 PostgreSQL 连接字符串。Compose 设为 `postgres://sovrel_app:<POSTGRES_APP_PASSWORD>@postgres:5432/sovrel`。该角色不拥有数据表。**机密**（包含密码）。 |
 | `DATABASE_MIGRATE_URL` | **是** | 由 Compose 设置 | 表结构所有者的连接字符串。启动时以该角色运行迁移；之后只使用 `DATABASE_URL`。Compose 设为 `postgres://sovrel_owner:<POSTGRES_PASSWORD>@postgres:5432/sovrel`。没有它 Sovrel 不会启动（只有开发数据库可以只用一个角色，见[开发](Development.md#running-locally)）。**机密。** |
 | `VAULT_MASTER_KEYS` | **是** | — | 已存储 ESI 令牌的加密密钥，格式 `1:<64 hex chars>`。多个密钥用逗号分隔：`1:<hex>,2:<hex>`。版本号最高的用于加密；列出的所有版本都可用于解密。登录 cookie 的密钥也由它派生。**机密。务必备份。** |
-| `EVE_CLIENT_ID` | **是** | 空 | 你的 EVE 应用的 Client ID。为空时无法登录（系统状态会发出警告）。 |
+| `EVE_CLIENT_ID` | **是** | 空 | 你的 EVE 应用的 Client ID。为空时无法登录（IT 运维会发出警告）。 |
 | `EVE_CLIENT_SECRET` | **是** | — | 你的 EVE 应用的 Secret Key。没有它 Sovrel 不会启动。**机密。** |
 | `PUBLIC_URL` | **是** | — | 飞行员使用的确切地址（本地测试用 `http://localhost:8080`），末尾不带斜杠。它决定 SSO 回调（`PUBLIC_URL/sso/callback`）、OIDC issuer、安全 cookie（以 `https://` 开头时开启），以及登出和同意时的跨站检查。 |
 | `SOURCE_URL` | 否 | `https://github.com/Thrainkrilleve/Sovrel` | 网页界面中链接的仓库，让使用这个安装的人可以获取其源代码（AGPL 第 13 条）。必须是不含用户名和密码的 `http` 或 `https` URL。否则该值会被忽略。 |
@@ -43,13 +43,13 @@ Sovrel 从环境变量读取设置。使用 Docker Compose 时，把它们写在
 | `DISCORD_BOT_TOKEN` | Discord 需要 | 未设置 | 该应用的机器人令牌（Bot → Reset Token）。**机密。** |
 | `DISCORD_GUILD_ID` | Discord 需要 | 未设置 | 你的 Discord 服务器的 ID（开启开发者模式，右键点击服务器 → 复制服务器 ID）。 |
 | `DISCORD_SET_NICKNAMES` | 否 | `true` | 设为 `false` 时，Sovrel 不再把成员的服务器昵称设为其主号的名字。 |
-| `AFFILIATION_INTERVAL_MINUTES` | 否 | `60` | 多久重新检查一次每个角色的军团和联盟，60 到 1440。CCP 会把这些数据缓存一小时，所以设得更低没有用。离开军团的飞行员会在这个间隔再加最多一小时内失去访问权限（系统状态会显示最坏情况）。只有非常大的安装才需要调高。 |
+| `AFFILIATION_INTERVAL_MINUTES` | 否 | `60` | 多久重新检查一次每个角色的军团和联盟，60 到 1440。CCP 会把这些数据缓存一小时，所以设得更低没有用。离开军团的飞行员会在这个间隔再加最多一小时内失去访问权限（IT 运维会显示最坏情况）。只有非常大的安装才需要调高。 |
 | `OIDC_AUTHORIZE_PER_MINUTE` | 否 | `30` | 每个客户端 IP 每分钟可以发起多少次 `/oauth/authorize` 请求。与 EVE 登录限制分开。1 到 10000。 |
 | `OIDC_TOKEN_PER_MINUTE` | 否 | `120` | 同一 IP 上的同一个 client id 每分钟可以发起多少次 `/oauth/token` 和 `/oauth/revoke` 请求。1 到 10000。 |
 | `OIDC_TOKEN_IP_PER_MINUTE` | 否 | `60` | 无论发送哪个 client id，一个 IP 每分钟可以发起多少次这类请求。防止调用者轮换 id，迫使每次尝试都做一次密码哈希。1 到 10000。 |
 | `OIDC_JWKS_PER_MINUTE` | 否 | `60` | 每个客户端 IP 每分钟可以发起多少次 `/oauth/jwks` 请求。1 到 10000。 |
-| `TELEMETRY_URL` | 否 | 项目的接收端 | 需主动开启的每日使用报告发往哪里。`off` 会为这个安装禁用它，无论系统状态上的开关如何。其他任何值都必须是不含用户名和密码的 `https://` URL，否则 Sovrel 不会启动。在超级管理员开启报告之前不会发送任何内容。见[遥测](Telemetry.md)。 |
-| `UPDATE_CHECK` | 否 | `on` | Sovrel 每天向 GitHub 查询一次最新的 Sovrel 版本，有更新版本时系统状态会提示。不会发送关于这个安装的任何信息。`off` 关闭此功能。见[遥测 → 更新检查](Telemetry.md#update-check)。 |
+| `TELEMETRY_URL` | 否 | 项目的接收端 | 需主动开启的每日使用报告发往哪里。`off` 会为这个安装禁用它，无论 IT 运维上的开关如何。其他任何值都必须是不含用户名和密码的 `https://` URL，否则 Sovrel 不会启动。在超级管理员开启报告之前不会发送任何内容。见[遥测](Telemetry.md)。 |
+| `UPDATE_CHECK` | 否 | `on` | Sovrel 每天向 GitHub 查询一次最新的 Sovrel 版本，有更新版本时 IT 运维会提示。不会发送关于这个安装的任何信息。`off` 关闭此功能。见[遥测 → 更新检查](Telemetry.md#update-check)。 |
 | `BACKUP_DIR` | 否 | `./backups` | Docker Compose：`backup` 服务写入每日数据库备份的文件夹。把它复制到服务器之外。见[运维 → 备份](Operations.md#backups)。 |
 | `BACKUP_HOUR` | 否 | `3` | Docker Compose：每日备份的时间（UTC 小时，0 到 23）。 |
 | `BACKUP_KEEP_DAYS` | 否 | `14` | Docker Compose：超过这么多天的备份会被删除；最新的三份始终保留。 |
@@ -117,8 +117,8 @@ Sovrel 只会添加或移除你映射到 State 或群组的身份组；成员的
 
 ## 检查你的设置
 
-以超级管理员身份登录，打开**系统管理 → 系统状态**。它会显示公开 URL、Sovrel 期望的回调地址、已导入的静态数据版本，
+以超级管理员身份登录，打开**系统管理 → IT 运维**。它会显示公开 URL、Sovrel 期望的回调地址、已导入的静态数据版本，
 以及它如何看待你的连接：客户端 IP、协议，以及你的代理是否受信任。它还会对常见错误发出警告。每条警告都在
-[故障排除 → 系统状态警告](Troubleshooting.md#system-health-warnings)中有解释。
+[故障排除 → IT 运维警告](Troubleshooting.md#it-page-warnings)中有解释。
 
 服务器日志从不打印机密。启动时它会记录 EVE client id，但绝不会记录 secret。

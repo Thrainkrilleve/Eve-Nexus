@@ -6,13 +6,13 @@
 поэтому их можно искать на этой странице (Ctrl+F). Всё ещё не получается? См. [Помощь](Getting-Help.md).
 
 **Сначала, всегда:** посмотри лог сервера (`docker compose logs --since 15m sovrel`) на строки
-`WARN`/`ERROR` и, если можешь войти, открой **Администрирование → Состояние системы**.
+`WARN`/`ERROR` и, если можешь войти, открой **Администрирование → ИТ**.
 
 - [Сервер не запускается](#server-wont-start)
 - [Проблемы со входом](#sign-in-problems)
 - [Вошёл, но…](#signed-in-but)
 - [Названия и данные](#names-and-data)
-- [Предупреждения Состояния системы](#system-health-warnings)
+- [Предупреждения страницы ИТ](#it-page-warnings)
 
 ---
 
@@ -67,7 +67,7 @@ Compose остановился, ничего не запустив: настро
 
 ### Страница CCP говорит, что redirect/callback неверный
 Callback, зарегистрированный на developers.eveonline.com, должен **в точности** совпадать с `PUBLIC_URL` + `/sso/callback`:
-тот же `http`/`https`, тот же хост, тот же порт, без слеша в конце. Состояние системы показывает
+тот же `http`/`https`, тот же хост, тот же порт, без слеша в конце. Страница ИТ показывает
 callback, который использует Sovrel.
 
 ### `EVE SSO rejected the sign-in`
@@ -161,7 +161,7 @@ dev-сервера Vite задай `PUBLIC_URL=http://localhost:5173`.
 ## Названия и данные
 
 ### Предметы, системы или регионы показываются числами (`#30000142`)
-Статические данные CCP не импортированы. Состояние системы показывает «not imported yet». Проверь лог:
+Статические данные CCP не импортированы. Страница ИТ показывает «not imported yet». Проверь лог:
 - `SDE import committed` значит, что всё получилось; перезагрузи страницу.
 - `SDE sync failed; will retry at the next interval` значит, что сервер не может достучаться до `sde.evetech.net`
   или база отклонила импорт. Текст ошибки говорит, что именно. Повтор каждые 6 часов или при
@@ -184,12 +184,12 @@ ESI на мгновение лёг или упёрся в лимит запро�
 
 ---
 
-## Предупреждения Состояния системы
+## Предупреждения страницы ИТ
 
 ### "PUBLIC_URL uses HTTPS but no trusted proxy reported X-Forwarded-Proto: https…"
 Sovrel не может подтвердить, что соединение идёт по HTTPS. Либо прокси не отправляет `X-Forwarded-Proto`
 (добавь `proxy_set_header X-Forwarded-Proto $scheme;` в nginx), либо IP прокси нет в
-`TRUSTED_PROXIES`. Сравни «Connecting peer» на странице Состояния системы с `TRUSTED_PROXIES`.
+`TRUSTED_PROXIES`. Сравни «Connecting peer» на странице ИТ с `TRUSTED_PROXIES`.
 Compose доверяет только своему Caddy и `cloudflared`; собственный прокси добавляется в
 `TRUSTED_PROXIES_EXTRA` ([Установка, вариант C](Installation.md#option-c-a-reverse-proxy-you-already-run)).
 
