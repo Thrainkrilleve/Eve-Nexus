@@ -51,7 +51,7 @@ Sovrel работает через Docker Compose: `docker-compose.yml` из р�
 ```bash
 git clone https://github.com/Thrainkrilleve/Sovrel.git
 cd Sovrel
-git checkout v0.4.0
+git checkout v0.5.0
 ```
 
 Теги релизов защищены, их нельзя переместить или удалить. Они перечислены на
@@ -60,13 +60,13 @@ git checkout v0.4.0
 Sovrel запускается из подписанного релизного образа: Compose скачивает его, и на твоём сервере ничего не собирается,
 кроме маленького образа коннектора `cloudflared` (из `docker/cloudflared/Dockerfile`).
 Каждый релиз публикует образ в `ghcr.io/thrainkrilleve/sovrel` для `linux/amd64` и
-`linux/arm64` с тегом версии (например, `v0.4.0`). Процесс релиза подписывает его
+`linux/arm64` с тегом версии (например, `v0.5.0`). Процесс релиза подписывает его
 через [cosign](https://docs.sigstore.dev/) с OIDC-идентичностью GitHub, так что скачивать ключ не нужно:
 подпись доказывает, что образ собран процессом релиза этого репозитория из тега
 `v*`. Проверь его перед запуском:
 
 ```bash
-cosign verify ghcr.io/thrainkrilleve/sovrel:v0.4.0 \
+cosign verify ghcr.io/thrainkrilleve/sovrel:v0.5.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Sovrel/\.github/workflows/release\.yml@refs/tags/v'
 ```

@@ -49,7 +49,7 @@ the image:
 ```bash
 git clone https://github.com/Thrainkrilleve/Sovrel.git
 cd Sovrel
-git checkout v0.4.0
+git checkout v0.5.0
 ```
 
 Release tags are protected and can't be moved or deleted. The
@@ -58,13 +58,13 @@ Release tags are protected and can't be moved or deleted. The
 Sovrel runs from the signed release image: Compose pulls it, and nothing is built on your
 server except the small `cloudflared` connector image (from `docker/cloudflared/Dockerfile`).
 Each release publishes the image to `ghcr.io/thrainkrilleve/sovrel` for `linux/amd64` and
-`linux/arm64`, tagged with the version (for example `v0.4.0`). The release workflow signs it
+`linux/arm64`, tagged with the version (for example `v0.5.0`). The release workflow signs it
 with [cosign](https://docs.sigstore.dev/) using GitHub's OIDC identity, so there is no key to
 download: the signature proves the image was built by this repository's release workflow from a
 `v*` tag. Check it before you run it:
 
 ```bash
-cosign verify ghcr.io/thrainkrilleve/sovrel:v0.4.0 \
+cosign verify ghcr.io/thrainkrilleve/sovrel:v0.5.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   --certificate-identity-regexp '^https://github.com/Thrainkrilleve/Sovrel/\.github/workflows/release\.yml@refs/tags/v'
 ```

@@ -2,20 +2,21 @@
 
 Working roadmap for the repository.
 
-## Where things stand (2026-12-11)
+## Where things stand (2026-12-12)
 
-- **On `main`, not released yet (v0.5.0):** add-ons slices 3 to 5 (background jobs and the
-  network; reading Sovrel, ESI loans and Discord posts; the `sovrel-addon` author kit and the
-  Kill feed add-on), a hardening pass on add-ons, and the Alliance Auth exporter relicensed to
-  MIT. Docker Compose with the signed GHCR image is now the only supported install, and the
-  Cloudflare API token for **Admin → Tunnel** is kept sealed with the vault key. **PostgreSQL
-  moves from 17 to 18:** every existing install runs `scripts/upgrade-postgres.sh` once (dump
-  and restore, the 17 data kept for a rollback), which the release notes will say first. CI now
-  guards released migrations, tests the upgrade from the last release, and runs that Postgres
-  upgrade end to end. See the
-  [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md#unreleased) and
+- **Released:** [v0.5.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.5.0): add-ons
+  slices 3 to 5 (background jobs and the network; reading Sovrel, ESI loans and Discord posts;
+  the `sovrel-addon` author kit and the Kill feed add-on), a hardening pass on add-ons, the
+  Alliance Auth exporter relicensed to MIT, Buyback Programs (a page per program, run only by
+  holders of *Run buyback programs*, station and structure search) and Buyback fixes. Docker
+  Compose with the signed GHCR image is the only supported install, and the Cloudflare API token
+  for **Admin → Tunnel** is kept sealed with the vault key. **PostgreSQL moves from 17 to 18:**
+  every existing install runs `scripts/upgrade-postgres.sh` once (dump and restore, the 17 data
+  kept for a rollback), as the release notes say first. CI guards released migrations, tests the
+  upgrade from the last release, and runs that Postgres upgrade end to end. See the
+  [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md) and
   [keeping components current](#keeping-components-current-added-2026-12-11).
-- **Released:** [v0.4.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.4.0): add-ons
+  Before it, [v0.4.0](https://github.com/Thrainkrilleve/Sovrel/releases/tag/v0.4.0): add-ons
   installed inside Sovrel (a WebAssembly sandbox, signed packages, their own API, storage and
   pages), custom menus, apps in the menu, apps added from their manifest, scopes that follow
   features with module switches, smart groups, the Alliance Auth import (slice 1: identity,
@@ -32,6 +33,8 @@ Working roadmap for the repository.
   apps (v1), a privacy policy page, background-check reports kept until retention, MFA fixes and
   a working telemetry receiver. See the [changelog](https://github.com/Thrainkrilleve/Sovrel/blob/main/CHANGELOG.md).
   Each release is a signed container image with an SBOM and build provenance.
+- **Next, v0.6.0:** the IT and admin screens ([IT operations](design/it-operations.md): host
+  commands and a read-only IT page), tested and polished, then released as v0.6.0.
 - **Add-on path proven (2026-12-08):** an outside test app signed in with Sovrel and read the
   read API. It passed the OIDC and read API checklist and a set of "malicious add-on" probes
   (cross-client codes and tokens, forged tokens, scope escalation, redirect tricks, cookie use).
@@ -39,8 +42,8 @@ Working roadmap for the repository.
   Cloudflare Pages at [docs.thrainkrill.space](https://docs.thrainkrill.space/). Read the Docs
   is closed. The site holds how-to pages only; this roadmap, the designs, decisions and the
   threat model stay in the repository.
-- **Next:** release v0.5.0, then the rest of the Alliance Auth import (slice 2, app data, and slice 3, held
-  history), IT operations (host commands and a read-only IT page) and the setup wizard, in the
+- **After v0.6.0:** the rest of the Alliance Auth import (slice 2, app data, and slice 3, held
+  history) and the setup wizard, in the
   [build order](#build-order-agreed-2026-12-05). The [scope model change](design/scope-model.md)
   is done: slice 1 shipped in v0.2.1, slices 2 and 3 in v0.3.0.
 - **Phase 4 operations, done:** [Structures](design/structures.md) and the
@@ -57,7 +60,8 @@ Working roadmap for the repository.
 | v0.2.1: install and operations fixes (required settings checked at startup, update notice on System Health, `TELEMETRY_URL` in Compose), scope model slice 1 (identity-only sign-in, per-category sharing) and a faster multi-arch release build | Done |
 | v0.3.0: Phase 4 operations, holding corporations, ESI token loan, recruitment and the HR snapshot (scope model slices 2 and 3), local admin account, automatic backups, languages | Done |
 | v0.4.0: add-ons (slices 1 and 2: runtime, install, pages), custom menus, apps in the menu, app manifests, scopes follow features, smart groups, Alliance Auth import (slice 1: identity, and smart groups), Guest lockdown | Done |
-| Unreleased on `main` (v0.5.0): add-ons slices 3 to 5 (jobs and network; reading Sovrel, ESI loans, Discord; author kit and Kill feed), add-on hardening, Alliance Auth exporter relicensed to MIT, Docker Compose with the signed image as the only install, the tunnel API token sealed, PostgreSQL 18 with `scripts/upgrade-postgres.sh` | Built, not released |
+| v0.5.0: add-ons slices 3 to 5 (jobs and network; reading Sovrel, ESI loans, Discord; author kit and Kill feed), add-on hardening, Alliance Auth exporter relicensed to MIT, Buyback Programs and fixes, Docker Compose with the signed image as the only install, the tunnel API token sealed, PostgreSQL 18 with `scripts/upgrade-postgres.sh` | Done |
+| v0.6.0: IT and admin screens (host commands, read-only IT page), tested and polished | Next |
 | Documentation site built from `docs/` with Starlight, published on Cloudflare Pages at docs.thrainkrill.space (moved from MkDocs and Read the Docs on 2026-12-11) | Done |
 | OpenSSF Best Practices: passing badge | Done |
 | OpenSSF Best Practices: silver (80% test coverage, reproducible builds, a second maintainer) | Later. Coverage is measured on every push to `main` |
